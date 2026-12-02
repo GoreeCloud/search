@@ -14,3 +14,8 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/local-tools.js
       - run: timeout 100s node tests/browser-smoke.mjs
+      - name: Verify owner-local stdio with the official MCP SDK
+        run: |
+          python3 -m venv "$RUNNER_TEMP/search-mcp-sdk"
+          "$RUNNER_TEMP/search-mcp-sdk/bin/python" -m pip install --disable-pip-version-check 'mcp==2.3.0'
+          "$RUNNER_TEMP/search-mcp-sdk/bin/python" tests/mcp_sdk_smoke.py
