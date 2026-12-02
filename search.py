@@ -99,12 +99,29 @@ def result(item, source):
             "snippet": text("content", 700) or text("description", 700),
             "domain": domain, "source": source}
 
+def searxng_target():
+    """A separately enrolled gateway credential is never sent over plaintext."""
+    base = endpoint("SEARXNG_URL", "http://127.0.0.1:8888")
+    key = os.environ.get("SEARXNG_SERVICE_TOKEN", "")
+    if not key:
+        return base, {}
+    if urllib.parse.urlsplit(base).scheme != "https" or not 32 <= len(key) <= 2048 or not all(
+        char.isascii() and (char.isalnum() or char in "-._~+/=") for char in key
+    ):
+        raise ValueError("invalid SearXNG service credential configuration")
+    if any(hmac.compare_digest(key.encode(), os.environ.get(name, "").encode()) for name in
+           ("SEARCH_API_KEY", "MEILI_SEARCH_KEY", "MEILI_MASTER_KEY")):
+        raise ValueError("SearXNG service credential must be distinct")
+    return base, {"Authorization": "Bearer " + key}
+
+
 def web(q, scope, safe, page, time_range=""):
     fields={"q":q,"format":"json","categories":CATEGORIES[scope],"safesearch":safe,"pageno":page}
     if time_range:fields["time_range"]=time_range
     payload=urllib.parse.urlencode(fields).encode()
-    req = urllib.request.Request(endpoint("SEARXNG_URL", "http://127.0.0.1:8888") + "/search",
-        data=payload, headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
+    base, auth = searxng_target()
+    req = urllib.request.Request(base + "/search", data=payload, headers={
+        "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded", **auth})
     with OPENER.open(req, timeout=6) as response:
         raw = response.read(MAX_RESPONSE+1)
     if len(raw)>MAX_RESPONSE: raise ValueError("oversize upstream response")
@@ -140,26 +157,47 @@ def search(data):
     finally:
         SLOTS.release()
 
-def backend_health(name, default, path):
+def web_readiness():
     try:
-        url=endpoint(name,default)+path
-        with OPENER.open(urllib.request.Request(url,headers={"Accept":"application/json"}),timeout=3) as r:
-            if r.status!=200:return "unavailable"
-            r.read(512)
-        return "reachable"
-    except urllib.error.HTTPError as e:
-        return "denied" if e.code in (401,403) else "unavailable"
+        base, auth = searxng_target()
+        req = urllib.request.Request(base + "/healthz", headers={"Accept": "application/json", **auth})
+        with OPENER.open(req, timeout=3) as response:
+            return "reachable" if response.status == 200 else "unavailable"
+    except urllib.error.HTTPError as error:
+        return "denied" if error.code in (401, 403) else "unavailable"
     except Exception:
         return "unavailable"
 
-def readiness():
-    # Fixed non-query health probes, concurrent and bounded by the same admission pool.
-    if not SLOTS.acquire(False):return {"web":"busy","library":"busy"}
+
+def library_readiness():
+    # The generic /health route does not verify index provisioning or scoped access.
+    # This fixed empty query stays in the dedicated public index and returns no fields.
+    key = os.environ.get("MEILI_SEARCH_KEY", "")
+    if not key:
+        return "not_configured"
     try:
-        web_future=POOL.submit(backend_health,"SEARXNG_URL","http://127.0.0.1:8888","/healthz")
-        lib_future=POOL.submit(backend_health,"MEILI_URL","http://127.0.0.1:7700","/health")
-        return {"web":web_future.result(),"library":lib_future.result() if os.environ.get("MEILI_SEARCH_KEY") else "not_configured"}
-    finally:SLOTS.release()
+        base = endpoint("MEILI_URL", "http://127.0.0.1:7700")
+        value = request_json(base + "/indexes/public_documents/search",
+            {"q": "", "limit": 1, "attributesToRetrieve": []},
+            {"Authorization": "Bearer " + key})
+        return "reachable" if isinstance(value.get("hits"), list) else "unavailable"
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            return "denied"
+        return "not_configured" if error.code == 404 else "unavailable"
+    except Exception:
+        return "unavailable"
+
+
+def readiness():
+    if not SLOTS.acquire(False):
+        return {"web": "busy", "library": "busy"}
+    try:
+        web_future = POOL.submit(web_readiness)
+        lib_future = POOL.submit(library_readiness)
+        return {"web": web_future.result(), "library": lib_future.result()}
+    finally:
+        SLOTS.release()
 
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/local-tools.js": ("local-tools.js", "text/javascript; charset=utf-8"), "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
@@ -192,7 +230,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():return self.json(401,{"error":"authentication required"})
             if not self.server.rate.admit():return self.json(429,{"error":"request limit reached"})
             states=readiness()
-            return self.json(200 if all(x=="reachable" for x in states.values()) else 503,{"sources":states,"probe":"non-query health; not search qualification"})
+            return self.json(200 if all(x=="reachable" for x in states.values()) else 503,{"sources":states,"probe":"web route health and scoped public index access; not live search qualification"})
 
         if self.path == "/healthz":
             return self.json(200, {"status":"alive","version":VERSION})
@@ -256,4 +294,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.host not in ("127.0.0.1", "::1", "localhost") and len(os.environ.get("SEARCH_API_KEY", "")) < 32:
         parser.error("non-loopback binding requires a strong preview API key")
+    try:
+        searxng_target()
+    except ValueError:
+        parser.error("invalid SearXNG endpoint or service credential configuration")
     BoundedServer((args.host,args.port),Handler).serve_forever()

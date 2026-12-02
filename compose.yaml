@@ -7,6 +7,7 @@ services:
         PYTHON_IMAGE: ${PYTHON_IMAGE:?pin Python image by digest}
     environment:
       SEARXNG_URL: ${SEARXNG_URL:?approved existing search endpoint}
+      SEARXNG_SERVICE_TOKEN: ${SEARXNG_SERVICE_TOKEN:-}
       MEILI_URL: http://meili:7700
       MEILI_SEARCH_KEY: ${MEILI_SEARCH_KEY:?scoped search-only key required}
       SEARCH_ORIGIN: ${SEARCH_ORIGIN:-http://127.0.0.1:8787}

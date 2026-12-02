@@ -70,6 +70,11 @@ try{
   await cdp("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
   assert.equal(await evaluate('document.querySelector(".result a").rel'),"noopener noreferrer");
+  await evaluate('document.getElementById("q").value="synthetic-outage";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('/Search unavailable/.test(document.getElementById("status").textContent)');
+  assert.match(await evaluate('document.getElementById("status").textContent'),/Unavailable sources: Web, Public library/);
+  assert.equal(await evaluate('document.getElementById("results").children.length'),0);
+  assert.equal(await evaluate('document.getElementById("pages").hidden'),true);
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
   console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links");
