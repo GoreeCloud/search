@@ -48,3 +48,7 @@ Web recency filters (day/month/year) are available in the web UI, CLI (--time-ra
 ## Public index bundle and media metadata
 
 The new bounded versioned index_bundle.py exports public records plus five allowlisted relevance settings, validates a canonical integrity digest, supports offline dry-run and restores only into an explicitly confirmed empty exclusive index with separate scoped keys. See docs/index-bundle.md. Image/video/news results may show inert provider metadata (resolution, format, author, date where available); no remote thumbnails, iframes or media loading. See https://docs.searxng.org/dev/result_types/main/mainresult.html.
+
+## Machine Identity candidate
+
+Opt-in loopback-only resource-server mode uses fixed HTTPS Authentik introspection and explicit per-operation scopes. See docs/machine-admission.md. Synthetic tests only; no production OAuth enrollment or gateway route. Preview bearer mode is unchanged and mutually exclusive.
