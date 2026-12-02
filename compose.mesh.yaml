@@ -1,0 +1,5 @@
+# Optional explicit private destination; keep TLS hostname verification enabled.
+services:
+  search:
+    extra_hosts:
+      - "${SEARXNG_MESH_HOST_MAPPING:?verified hostname:private-address mapping}"

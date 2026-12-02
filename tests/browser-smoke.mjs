@@ -1,0 +1,81 @@
+import {spawn} from "node:child_process";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import assert from "node:assert/strict";
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const profile=mkdtempSync(join(tmpdir(),"gc-search-chrome-"));
+let fixture,browser,ws;
+function line(stream,regex,stage){
+  return new Promise((resolve,reject)=>{
+    let buffer="";
+    const timeout=setTimeout(()=>{stream.off("data",listen);reject(Error(stage+" startup timeout"))},30000);
+    function listen(chunk){buffer+=String(chunk);const m=buffer.match(regex);if(m){clearTimeout(timeout);stream.off("data",listen);resolve(m[1])}}
+    stream.on("data",listen)
+  })
+}
+try{
+  fixture=spawn("python3",["-u","tests/browser_fixture.py"],{env:{...process.env,PYTHONPATH:".",PYTHONDONTWRITEBYTECODE:"1"},stdio:["ignore","pipe","pipe"]});
+  const port=await line(fixture.stdout,/^(\d+)\s*$/m,"Python fixture");
+  const args=["--headless","--disable-gpu","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"];
+  browser=process.env.CHROME_FLATPAK==="1"?spawn("flatpak",["run","com.google.Chrome",...args],{stdio:["ignore","ignore","pipe"]}):spawn(process.env.CHROME_BIN||"google-chrome",args,{stdio:["ignore","ignore","pipe"]});
+  const dev=await line(browser.stderr,/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//,"Chrome");
+  const targets=await (await fetch("http://127.0.0.1:"+dev+"/json/list")).json();
+  const target=targets.find(x=>x.type==="page");assert(target);
+  ws=new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true})});
+  let id=0;
+  const pending=new Map();
+  ws.addEventListener("message",e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const [res,rej]=pending.get(m.id);pending.delete(m.id);m.error?rej(Error(m.error.message)):res(m.result)}});
+  function cdp(method,params={}){return new Promise((resolve,reject)=>{const n=++id;pending.set(n,[resolve,reject]);ws.send(JSON.stringify({id:n,method,params}))})}
+  async function evaluate(expression){const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error("browser evaluation failed");return r.result.value}
+  async function wait(expression){for(let i=0;i<50;i++){if(await evaluate(expression))return;await pause(100)}throw Error("UI condition not reached: "+expression)}
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await cdp("Page.navigate",{url:"http://127.0.0.1:"+port});
+  await wait('document.readyState==="complete" && !!document.getElementById("q")');
+  assert.equal(await evaluate('document.title'),"GoreeCloud Search");
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+  await evaluate('document.getElementById("q").value="fixture";document.querySelector("#search button[type=submit]").click()');
+  assert.equal(await evaluate('document.getElementById("consent").validity.valueMissing'),true);
+  assert.equal(await evaluate('document.getElementById("results").children.length'),0);
+  await evaluate('document.querySelector("[data-scope=all]").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("access-dialog").open');
+  assert.match(await evaluate('document.getElementById("status").textContent'),/preview access key/);
+  await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("results").children.length===2');
+  assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
+  await evaluate('document.getElementById("filter").value="library";document.getElementById("filter").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.getElementById("results").children.length'),1);
+  assert.match(await evaluate('document.getElementById("results").textContent'),/Synthetic library result/);
+  await evaluate('document.getElementById("theme").click()');
+  assert.equal(await evaluate('document.body.dataset.gcTheme'),"dark");
+  assert.equal(await evaluate('document.getElementById("brand").getAttribute("src")'),"/logo-dark.svg");
+  await evaluate('document.getElementById("settings").click();document.getElementById("save-prefs").click()');
+  assert.deepEqual(await evaluate('JSON.parse(localStorage.getItem("gc-search-preferences"))'),{theme:"dark",safe:2,scope:"all"});
+  await evaluate('document.getElementById("settings-close").click();document.getElementById("access").click();document.getElementById("lock").click()');
+  assert.equal(await evaluate('document.getElementById("results").children.length'),0);
+  assert.equal(await evaluate('document.getElementById("q").value'),"");
+  await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("access-dialog").open');
+  await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("results").children.length===2');
+  await evaluate('document.getElementById("q").value="Synthetic";document.getElementById("q").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("suggestions").children.length'),2);
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('document.getElementById("pages").hidden'),true);
+  await evaluate('document.getElementById("q").value="0.1 + 0.2";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
+  assert.equal(await evaluate('document.getElementById("calc-result").textContent'),"0.3");
+  await evaluate('document.getElementById("q").value="1/3";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
+  assert.match(await evaluate('document.getElementById("calc-result").textContent'),/^≈ /);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+  assert.equal(await evaluate('document.querySelector(".result a").rel'),"noopener noreferrer");
+  ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
+  await pause(500);
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links");
+}finally{
+  if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
+  ws?.close();browser?.kill();fixture?.kill();
+  await pause(500);
+  try{rmSync(profile,{recursive:true,force:true})}catch{}
+}

@@ -1,0 +1,42 @@
+# Reuse an approved existing SearXNG endpoint. No duplicate engine deployment.
+services:
+  search:
+    build:
+      context: .
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:?pin Python image by digest}
+    environment:
+      SEARXNG_URL: ${SEARXNG_URL:?approved existing search endpoint}
+      MEILI_URL: http://meili:7700
+      MEILI_SEARCH_KEY: ${MEILI_SEARCH_KEY:?scoped search-only key required}
+      SEARCH_ORIGIN: ${SEARCH_ORIGIN:-http://127.0.0.1:8787}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:?strong preview bearer required}
+    ports: ["127.0.0.1:${SEARCH_PORT:-8787}:8787"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8787/healthz\",timeout=2).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 80
+    restart: unless-stopped
+    networks: [web_search, index]
+  meili:
+    image: ${MEILI_IMAGE:?pin Meilisearch image by digest}
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?required}
+      MEILI_NO_ANALYTICS: "true"
+    volumes: ["index_data:/meili_data"]
+    networks: [index]
+    mem_limit: 768m
+    restart: unless-stopped
+networks:
+  web_search: {}
+  index:
+    internal: true
+volumes:
+  index_data: {}

@@ -1,0 +1,8 @@
+ARG PYTHON_IMAGE
+FROM ${PYTHON_IMAGE}
+WORKDIR /app
+COPY search.py search_features.py cli.py mcp_server.py index_cli.py index_recovery.py /app/
+COPY web /app/web
+USER 65532:65532
+EXPOSE 8787
+ENTRYPOINT ["python","-B","/app/search.py","--host","0.0.0.0"]
