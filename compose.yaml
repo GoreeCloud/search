@@ -11,7 +11,12 @@ services:
       MEILI_SEARCH_KEY: ${MEILI_SEARCH_KEY:?scoped search-only key required}
       SEARCH_ORIGIN: ${SEARCH_ORIGIN:-http://127.0.0.1:8787}
       SEARCH_API_KEY: ${SEARCH_API_KEY:?strong preview bearer required}
-    ports: ["127.0.0.1:8787:8787"]
+    ports: ["127.0.0.1:${SEARCH_PORT:-8787}:8787"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8787/healthz\",timeout=2).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

@@ -5,18 +5,33 @@ import hmac
 import json
 import os
 import threading
+import time
+from collections import deque
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.2.0-dev"
+VERSION = "0.3.0-dev"
 ROOT = Path(__file__).resolve().parent
 SCOPES = ("web", "news", "images", "videos", "library", "all")
 CATEGORIES = {"web": "general", "news": "news", "images": "images", "videos": "videos", "all": "general"}
 SLOTS = threading.BoundedSemaphore(4)
 POOL = concurrent.futures.ThreadPoolExecutor(max_workers=8)
 MAX_RESPONSE = 2_000_000
+
+class RateLimit:
+    def __init__(self, maximum=60, window=60):
+        self.maximum, self.window = maximum, window
+        self.starts=deque()
+        self.lock=threading.Lock()
+    def admit(self, now=None):
+        now=time.monotonic() if now is None else now
+        with self.lock:
+            while self.starts and now-self.starts[0]>=self.window:self.starts.popleft()
+            if len(self.starts)>=self.maximum:return False
+            self.starts.append(now);return True
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -127,6 +142,7 @@ def search(data):
         SLOTS.release()
 
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
           "/app.css": ("app.css", "text/css; charset=utf-8"), "/tokens.css": ("tokens.css", "text/css; charset=utf-8")}
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
@@ -151,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/healthz":
             return self.json(200, {"status":"alive","version":VERSION})
         if self.path == "/api/v1/capabilities":
-            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True})
+            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY"))})
         if self.path in STATIC:
             file, kind = STATIC[self.path]
             return self.send(200, (ROOT/"web"/file).read_bytes(), kind)
@@ -166,8 +182,7 @@ class Handler(BaseHTTPRequestHandler):
         if (origin and origin != allowed) or self.headers.get("Sec-Fetch-Site") == "cross-site":
             return self.json(403, {"error":"cross-origin request denied"})
         key = os.environ.get("SEARCH_API_KEY", "")
-        # Browser requests are allowed only behind a separately authenticated reverse proxy.
-        # A configured API key gates every search; the browser UI then needs proxy injection.
+        # Preview bearer is owner-local only, not a production identity session.
         if key and not hmac.compare_digest(self.headers.get("Authorization","").encode(), ("Bearer "+key).encode()):
             return self.json(401, {"error":"authentication required"})
         if self.headers.get_content_type() != "application/json":
@@ -176,6 +191,9 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
             if not 0 < n <= 8192: return self.json(413, {"error":"invalid body size"})
             data = json.loads(self.rfile.read(n))
+            validate(data)
+            if not self.server.rate.admit():
+                return self.json(429, {"error":"Search request limit reached; retry later."})
             value = search(data)
         except (ValueError, TypeError, UnicodeError, RecursionError):
             return self.json(400, {"error":"invalid search request"})
@@ -184,7 +202,10 @@ class Handler(BaseHTTPRequestHandler):
 
 class BoundedServer(ThreadingHTTPServer):
     daemon_threads = True
-    gate = threading.BoundedSemaphore(24)
+    def __init__(self,*args,**kwargs):
+        self.rate=RateLimit()
+        self.gate=threading.BoundedSemaphore(24)
+        super().__init__(*args,**kwargs)
     def process_request(self, request, address):
         if not self.gate.acquire(False):
             self.shutdown_request(request)

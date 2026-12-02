@@ -1,6 +1,6 @@
 # GoreeCloud Search
 
-Independent, self-hosted search web application for GoreeCloud. Developer preview 0.2.0-dev; not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
+Independent, self-hosted search web application for GoreeCloud. Developer preview 0.3.0-dev; not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
 
 ## Features
 - Web, news, image/video-result links, public-library search and explicit federated mode.
@@ -18,10 +18,10 @@ Requires Python 3.12+; the app binds to loopback by default. The Compose preview
 
 Open http://127.0.0.1:8787. The CLI prompts without echo if query is omitted. SEARCH_URL and optional SEARCH_API_KEY configure CLI/MCP authentication. Do not put sensitive queries on the command line. MCP: configure an owner-local client to launch python3 mcp_server.py. No third-party SDK dependency; bounded stdio JSON-RPC supports initialization and tools/list and tools/call. Default scope is library; external searches require confirm_upstream=true. Client interoperability and registration remain separate gates.
 
-API: POST /api/v1/search with JSON {"q":"example","scope":"web","safe":2,"page":1,"confirm_upstream":true}. GET /api/v1/capabilities and /healthz. Health means process liveness only. Sources report ok, partial, unavailable or busy; complete failure returns 503. Input limited to 400 characters, pages 1–10. Browser same-origin checks are not authentication. SEARCH_API_KEY gates all search requests if configured; a browser reverse proxy must inject it only after authenticating authorized clients. Public deployment, rate-limit enforcement at edge, production HTTP hosting, TLS, Identity, Wardveil validation, backup/restore and Mesh registration are release gates.
+API: POST /api/v1/search with JSON {"q":"example","scope":"web","safe":2,"page":1,"confirm_upstream":true}. GET /api/v1/capabilities and /healthz. Health means process liveness only. Sources report ok, partial, unavailable or busy; complete failure returns 503. Input limited to 400 characters, pages 1–10. Browser same-origin checks are not authentication. SEARCH_API_KEY gates all search requests if configured; the browser can enter an owner-local preview key in memory; production requires a qualified Identity gateway. Public deployment, rate-limit enforcement at edge, production HTTP hosting, TLS, Identity, Wardveil validation, backup/restore and Mesh registration are release gates.
 
 ## Provenance
-Original MIT source. GC UI tokens vendored unchanged from GoreeCloud/gc-ui at 25b873c121c72d0352136d245e5cb66863ba0be1, MIT license in web/GC-UI-LICENSE. No official Search icon yet. Separate upstream services use their own licenses: https://github.com/searxng/searxng and https://github.com/meilisearch/meilisearch. No private documents, keys, infrastructure configuration, or old repository history imported.
+Original MIT source. GC UI tokens vendored unchanged from GoreeCloud/gc-ui at 25b873c121c72d0352136d245e5cb66863ba0be1, MIT license in web/GC-UI-LICENSE. Official Search icon and light/dark wordmarks reused byte-for-byte from GoreeCloud/brand-assets at 359a180b40497363a2d9ae95bb03341363d5600a (Apache-2.0; included LICENSE and NOTICE). Separate upstream services use their own licenses: https://github.com/searxng/searxng and https://github.com/meilisearch/meilisearch. No private documents, keys, infrastructure configuration, or old repository history imported.
 
 ## Public index ingestion
 
@@ -32,3 +32,7 @@ The Compose configuration is a qualified-design candidate, not a deployed stack.
 ## Browser qualification
 
 Run node tests/browser-smoke.mjs with Node 22+ and installed Chrome (CHROME_BIN can identify the executable; CHROME_FLATPAK=1 uses an installed Google Chrome Flatpak). The fixture binds disposable loopback ports, launches a separate headless profile, uses only synthetic public results, and verifies mobile/desktop width, consent, combined results, source filters, partial failures, appearance, and safe result links. This is not a manual accessibility or visual certification.
+
+## Preview access, preferences and recovery
+
+The preview access key is held in browser memory only and cleared on lock/reload. Opt-in settings persist only appearance, safe search and scope, never queries or consent. In-process search admission is limited to 60 validated requests per minute, not a distributed production limiter. The public index logical exporter is index_recovery.py; see docs/preview-operations.md for limits and recovery.

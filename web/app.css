@@ -8,3 +8,12 @@ body[data-results] .scope-row{justify-content:flex-start}
 [hidden]{display:none!important}
 .result-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .result-toolbar label{font-size:var(--gc-type-support)}
+
+.wordmark img{display:block;width:clamp(116px,26vw,176px);height:auto}
+.header-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.header-actions button{padding:6px 10px}
+dialog{max-width:min(440px,calc(100% - 32px));border:1px solid var(--gc-outline-soft);border-radius:var(--gc-radius-lg);background:var(--gc-surface);color:var(--gc-text);padding:var(--gc-space-6);box-shadow:var(--gc-shadow-3)}
+dialog::backdrop{background:var(--gc-scrim)}
+dialog h2{margin-top:0;font-size:var(--gc-type-section)}
+dialog input{display:block;width:100%;border:1px solid var(--gc-outline-soft);margin:8px 0 16px}
+.dialog-actions{display:flex;gap:8px;flex-wrap:wrap}

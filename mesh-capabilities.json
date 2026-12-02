@@ -1,11 +1,11 @@
 {
   "service": "GoreeCloud Search",
-  "version": "0.2.0-dev",
+  "version": "0.3.0-dev",
   "status": "development-preview",
   "api": {
     "method": "POST",
     "path": "/api/v1/search",
-    "authentication": "optional preview bearer; production Identity required",
+    "authentication": "owner-local preview bearer; production Identity required",
     "scopes": [
       "web",
       "news",

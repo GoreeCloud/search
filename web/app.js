@@ -1,8 +1,20 @@
 "use strict";
 const el=id=>document.getElementById(id);
-let scope="web",page=1,active=null,controller=null,last=[];
+let scope="web",page=1,active=null,controller=null,last=[],accessKey="";
 const buttons=[...document.querySelectorAll("[data-scope]")];
-el("theme").addEventListener("click",()=>{const dark=document.body.dataset.gcTheme!=="dark";document.body.dataset.gcTheme=dark?"dark":"light";el("theme").setAttribute("aria-pressed",String(dark))});
+function theme(dark){document.body.dataset.gcTheme=dark?"dark":"light";el("brand").src=dark?"/logo-dark.svg":"/logo.svg";el("theme").setAttribute("aria-pressed",String(dark))}
+el("theme").addEventListener("click",()=>theme(document.body.dataset.gcTheme!=="dark"));
+el("settings").addEventListener("click",()=>el("settings-dialog").showModal());
+el("settings-close").addEventListener("click",()=>el("settings-dialog").close());
+el("save-prefs").addEventListener("click",()=>{el("prefs-status").textContent=searchPrefs.save(document.body.dataset.gcTheme,Number(el("safe").value),scope)?"Settings saved.":"Storage unavailable."});
+el("clear-prefs").addEventListener("click",()=>{el("prefs-status").textContent=searchPrefs.clear()?"Saved settings cleared.":"Storage unavailable."});
+el("access").addEventListener("click",()=>el("access-dialog").showModal());
+el("access-close").addEventListener("click",()=>{el("access-key").value="";el("access-dialog").close()});
+el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
+el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
+el("lock").addEventListener("click",()=>{accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];el("results").replaceChildren();el("q").value="";el("consent").checked=false;el("pages").hidden=true;el("filter-label").hidden=true;el("status").textContent="Preview locked.";el("access").textContent="Preview access";el("access-dialog").close()});
+fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("access").hidden=!x.preview_auth_required}).catch(()=>{});
+
 for(const b of buttons)b.addEventListener("click",()=>{
   scope=b.dataset.scope;for(const c of buttons)c.setAttribute("aria-pressed",String(c===b));
   el("consent-label").hidden=scope==="library";el("consent").required=scope!=="library";
@@ -10,6 +22,7 @@ for(const b of buttons)b.addEventListener("click",()=>{
   el("q").placeholder=scope==="library"?"Search public library":"Search "+(scope==="all"?"web and library":scope);
   el("privacy").textContent=scope==="library"?"Search stays within the public library. Private family content is not indexed.":"External providers receive web queries. This app stores no search history.";
 });
+const prefs=searchPrefs.read();if(prefs){theme(prefs.theme==="dark");el("safe").value=String(prefs.safe);buttons.find(b=>b.dataset.scope===prefs.scope)?.click()}
 function render(){
   el("results").replaceChildren();
   for(const item of last){
@@ -30,8 +43,9 @@ async function run(params){
   const current=new AbortController();controller=current;
   document.body.dataset.results="true";el("status").textContent="Searching…";el("results").replaceChildren();el("pages").hidden=true;el("filter-label").hidden=true;last=[];
   try{
-    const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
+    const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json",...(accessKey?{"Authorization":"Bearer "+accessKey}:{})},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
     const data=await response.json();if(controller!==current)return;
+    if(response.status===401){accessKey="";el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
     if(!data.sources){el("status").textContent=data.error||"Search unavailable.";return}
     const unavailable=Object.entries(data.sources).filter(([,s])=>s!=="ok").map(([s])=>s==="library"?"Public library":"Web");
     last=data.results;el("filter").value="all";el("filter-label").hidden=params.scope!=="all"||!last.length;render();

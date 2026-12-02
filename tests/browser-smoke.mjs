@@ -39,6 +39,9 @@ try{
   assert.equal(await evaluate('document.getElementById("consent").validity.valueMissing'),true);
   assert.equal(await evaluate('document.getElementById("results").children.length'),0);
   await evaluate('document.querySelector("[data-scope=all]").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("access-dialog").open');
+  assert.match(await evaluate('document.getElementById("status").textContent'),/preview access key/);
+  await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
   assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
   await evaluate('document.getElementById("filter").value="library";document.getElementById("filter").dispatchEvent(new Event("change"))');
@@ -46,12 +49,22 @@ try{
   assert.match(await evaluate('document.getElementById("results").textContent'),/Synthetic library result/);
   await evaluate('document.getElementById("theme").click()');
   assert.equal(await evaluate('document.body.dataset.gcTheme'),"dark");
+  assert.equal(await evaluate('document.getElementById("brand").getAttribute("src")'),"/logo-dark.svg");
+  await evaluate('document.getElementById("settings").click();document.getElementById("save-prefs").click()');
+  assert.deepEqual(await evaluate('JSON.parse(localStorage.getItem("gc-search-preferences"))'),{theme:"dark",safe:2,scope:"all"});
+  await evaluate('document.getElementById("settings-close").click();document.getElementById("access").click();document.getElementById("lock").click()');
+  assert.equal(await evaluate('document.getElementById("results").children.length'),0);
+  assert.equal(await evaluate('document.getElementById("q").value'),"");
+  await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("access-dialog").open');
+  await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("results").children.length===2');
   await cdp("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
   assert.equal(await evaluate('document.querySelector(".result a").rel'),"noopener noreferrer");
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, consent, combined results, source filter, partial status, theme, safe links");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();
