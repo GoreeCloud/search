@@ -1,6 +1,6 @@
 {
   "service": "GoreeCloud Search",
-  "version": "0.3.0-dev",
+  "version": "0.4.0-dev",
   "status": "development-preview",
   "api": {
     "method": "POST",
@@ -14,7 +14,8 @@
       "library",
       "all"
     ],
-    "required_external_consent_field": "confirm_upstream"
+    "required_external_consent_field": "confirm_upstream",
+    "ranking": "reciprocal-rank-fusion"
   },
   "mcp": {
     "transport": "stdio",

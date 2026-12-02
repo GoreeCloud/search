@@ -10,6 +10,13 @@ class Contract(unittest.TestCase):
         for scope in ("web","news","images","videos","all"):
             with self.assertRaises(ValueError): search.validate({"q":"test","scope":scope})
         self.assertEqual(search.validate({"q":"test","scope":"library"})[1],"library")
+    @patch("search.web",return_value=([],False))
+    def test_time_range(self,web):
+        search.search({"q":"test","scope":"web","confirm_upstream":True,"time_range":"month"})
+        web.assert_called_once_with("test","web",2,1,time_range="month")
+        for value in ("week","invalid",True):
+            with self.assertRaises(ValueError):search.validate({"q":"test","confirm_upstream":True,"time_range":value})
+        with self.assertRaises(ValueError):search.validate({"q":"test","scope":"library","time_range":"day"})
     def test_urls(self):
         for url in ["javascript:alert(1)","data:text/plain,a","https://a:b@example.com","https://example.com/\n"]:
             self.assertIsNone(search.result({"url":url},"web"))

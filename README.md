@@ -1,6 +1,6 @@
 # GoreeCloud Search
 
-Independent, self-hosted search web application for GoreeCloud. Developer preview 0.3.0-dev; not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
+Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
 
 ## Features
 - Web, news, image/video-result links, public-library search and explicit federated mode.
@@ -27,7 +27,7 @@ Original MIT source. GC UI tokens vendored unchanged from GoreeCloud/gc-ui at 25
 
 Prepare a mode-0600 UTF-8 JSON file containing a list of up to 100 explicitly public records (url, title, description, public=true). Dry run with python3 index_cli.py --input FILE; apply only after review using --apply --confirm-public and a separately scoped MEILI_INGEST_KEY with documents.add and tasks.get permissions for public_documents. Never reuse the master key. No deletion, crawling or private connector. See docs/privacy-and-integration.md. The CLI now defaults to library and external scopes require --confirm-upstream; API web requests without explicit consent are rejected. Image/video scope returns links, not automatic remote media previews.
 
-The Compose configuration is a qualified-design candidate, not a deployed stack. The non-loopback server refuses startup without a preview bearer of at least 32 characters. Remote CLI endpoints require HTTPS. Combined results interleave provider ranks; no incompatible score comparison. Public-index imports reject private literals, local-only names and URLs with query strings or fragments. They do not prove that submitted text is public; owner review remains mandatory.
+The Compose configuration is a qualified-design candidate, not a deployed stack. The non-loopback server refuses startup without a preview bearer of at least 32 characters. Remote CLI endpoints require HTTPS. Combined results use reciprocal rank fusion across source ranks, deduplicating common tracking variants without rewriting destination links. Public-index imports reject private literals, local-only names and URLs with query strings or fragments. They do not prove that submitted text is public; owner review remains mandatory.
 
 ## Browser qualification
 
@@ -36,3 +36,11 @@ Run node tests/browser-smoke.mjs with Node 22+ and installed Chrome (CHROME_BIN 
 ## Preview access, preferences and recovery
 
 The preview access key is held in browser memory only and cleared on lock/reload. Opt-in settings persist only appearance, safe search and scope, never queries or consent. In-process search admission is limited to 60 validated requests per minute, not a distributed production limiter. The public index logical exporter is index_recovery.py; see docs/preview-operations.md for limits and recovery.
+
+## Local utilities and service admission
+
+The browser offers a strictly bounded local decimal calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no query history is saved. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
+
+Authenticated non-query diagnostics: python3 cli.py --health (exit 0 when both health endpoints reachable, 2 when degraded; does not establish actual search readiness). Local arithmetic: python3 cli.py --calculate '0.1 + 0.2' (never calls network; omit expression to avoid shell history).
+
+Web recency filters (day/month/year) are available in the web UI, CLI (--time-range) and MCP/API (time_range). Only the external-web portion is filtered in combined mode, and provider support varies; library-only recency is rejected. See https://docs.searxng.org/dev/search_api.html.

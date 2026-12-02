@@ -59,6 +59,14 @@ try{
   await wait('document.getElementById("access-dialog").open');
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
+  await evaluate('document.getElementById("q").value="Synthetic";document.getElementById("q").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("suggestions").children.length'),2);
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('document.getElementById("pages").hidden'),true);
+  await evaluate('document.getElementById("q").value="0.1 + 0.2";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
+  assert.equal(await evaluate('document.getElementById("calc-result").textContent'),"0.3");
+  await evaluate('document.getElementById("q").value="1/3";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
+  assert.match(await evaluate('document.getElementById("calc-result").textContent'),/^≈ /);
   await cdp("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
   assert.equal(await evaluate('document.querySelector(".result a").rel'),"noopener noreferrer");

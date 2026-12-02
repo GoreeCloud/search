@@ -17,3 +17,8 @@ dialog::backdrop{background:var(--gc-scrim)}
 dialog h2{margin-top:0;font-size:var(--gc-type-section)}
 dialog input{display:block;width:100%;border:1px solid var(--gc-outline-soft);margin:8px 0 16px}
 .dialog-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.local-answer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px;background:var(--gc-surface);border:1px solid var(--gc-outline-soft);border-radius:var(--gc-radius-md)}
+.local-answer strong{font-size:var(--gc-type-heading);overflow-wrap:anywhere}
+.suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.suggestions button{font-size:var(--gc-type-support);text-align:left;overflow-wrap:anywhere}

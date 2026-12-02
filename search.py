@@ -9,10 +9,12 @@ import time
 from collections import deque
 import urllib.parse
 import urllib.request
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from search_features import fuse, plain_text
 
-VERSION = "0.3.0-dev"
+VERSION = "0.4.0-dev"
 ROOT = Path(__file__).resolve().parent
 SCOPES = ("web", "news", "images", "videos", "library", "all")
 CATEGORIES = {"web": "general", "news": "news", "images": "images", "videos": "videos", "all": "general"}
@@ -61,7 +63,7 @@ def endpoint(name, default=""):
     return value
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page", "confirm_upstream"}:
+    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page", "confirm_upstream", "time_range"}:
         raise ValueError("invalid search fields")
     q = data.get("q")
     if not isinstance(q, str) or not 1 <= len(q.strip()) <= 400 or any(ord(c) < 32 for c in q):
@@ -72,6 +74,9 @@ def validate(data):
     consent = data.get("confirm_upstream", False)
     if type(consent) is not bool or (scope != "library" and not consent):
         raise ValueError("external search consent required")
+    period=data.get("time_range","")
+    if not isinstance(period,str) or period not in ("","day","month","year") or (period and scope=="library"):
+        raise ValueError("invalid time range")
     return q.strip(), scope, safe, page
 
 def result(item, source):
@@ -89,14 +94,15 @@ def result(item, source):
         return None
     def text(key, limit):
         value = item.get(key, "")
-        return value[:limit] if isinstance(value, str) else ""
+        return plain_text(value,limit)
     return {"url": url, "title": text("title", 300) or domain,
             "snippet": text("content", 700) or text("description", 700),
             "domain": domain, "source": source}
 
-def web(q, scope, safe, page):
-    payload = urllib.parse.urlencode({"q": q, "format": "json", "categories": CATEGORIES[scope],
-                                    "safesearch": safe, "pageno": page}).encode()
+def web(q, scope, safe, page, time_range=""):
+    fields={"q":q,"format":"json","categories":CATEGORIES[scope],"safesearch":safe,"pageno":page}
+    if time_range:fields["time_range"]=time_range
+    payload=urllib.parse.urlencode(fields).encode()
     req = urllib.request.Request(endpoint("SEARXNG_URL", "http://127.0.0.1:8888") + "/search",
         data=payload, headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
     with OPENER.open(req, timeout=6) as response:
@@ -119,8 +125,8 @@ def search(data):
     if not SLOTS.acquire(blocking=False):
         return {"results": [], "sources": {s: "busy" for s in sources}, "page": page}
     try:
-        futures = {s: POOL.submit(library if s=="library" else web, q, scope, safe, page) for s in sources}
-        results, status, seen, groups = [], {}, set(), {}
+        futures = {s: POOL.submit(library if s=="library" else web, q, scope, safe, page, **({"time_range":data["time_range"]} if s=="web" and data.get("time_range") else {})) for s in sources}
+        status, groups = {}, {}
         for s, future in futures.items():
             try:
                 entries, partial = future.result()
@@ -129,20 +135,34 @@ def search(data):
                 groups[s] = [entry for item in entries[:30] if (entry := result(item, s))]
             except Exception:
                 status[s] = "unavailable"
-        # Interleave by rank without comparing incompatible provider scores.
-        for rank in range(max((len(g) for g in groups.values()), default=0)):
-            for source in sources:
-                group = groups.get(source, [])
-                if rank < len(group):
-                    entry = group[rank]
-                    if entry["url"] not in seen:
-                        seen.add(entry["url"]); results.append(entry)
-        return {"results": results, "sources": status, "page": page}
+        results=fuse(groups,sources)
+        return {"results":results,"sources":status,"page":page}
     finally:
         SLOTS.release()
 
+def backend_health(name, default, path):
+    try:
+        url=endpoint(name,default)+path
+        with OPENER.open(urllib.request.Request(url,headers={"Accept":"application/json"}),timeout=3) as r:
+            if r.status!=200:return "unavailable"
+            r.read(512)
+        return "reachable"
+    except urllib.error.HTTPError as e:
+        return "denied" if e.code in (401,403) else "unavailable"
+    except Exception:
+        return "unavailable"
+
+def readiness():
+    # Fixed non-query health probes, concurrent and bounded by the same admission pool.
+    if not SLOTS.acquire(False):return {"web":"busy","library":"busy"}
+    try:
+        web_future=POOL.submit(backend_health,"SEARXNG_URL","http://127.0.0.1:8888","/healthz")
+        lib_future=POOL.submit(backend_health,"MEILI_URL","http://127.0.0.1:7700","/health")
+        return {"web":web_future.result(),"library":lib_future.result() if os.environ.get("MEILI_SEARCH_KEY") else "not_configured"}
+    finally:SLOTS.release()
+
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
+          "/local-tools.js": ("local-tools.js", "text/javascript; charset=utf-8"), "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
           "/app.css": ("app.css", "text/css; charset=utf-8"), "/tokens.css": ("tokens.css", "text/css; charset=utf-8")}
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
@@ -163,11 +183,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
     def json(self, code, value):
         self.send(code, json.dumps(value, ensure_ascii=False).encode())
+    def authorized(self):
+        key=os.environ.get("SEARCH_API_KEY","")
+        return bool(not key or hmac.compare_digest(self.headers.get("Authorization","").encode(),("Bearer "+key).encode()))
     def do_GET(self):
+        if self.path=="/api/v1/readiness":
+            # No ambient browser credentials or external query.
+            if not self.authorized():return self.json(401,{"error":"authentication required"})
+            if not self.server.rate.admit():return self.json(429,{"error":"request limit reached"})
+            states=readiness()
+            return self.json(200 if all(x=="reachable" for x in states.values()) else 503,{"sources":states,"probe":"non-query health; not search qualification"})
+
         if self.path == "/healthz":
             return self.json(200, {"status":"alive","version":VERSION})
         if self.path == "/api/v1/capabilities":
-            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY"))})
+            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY")),"ranking":"reciprocal-rank-fusion","local_calculator":True,"readiness_path":"/api/v1/readiness","time_ranges":["day","month","year"]})
         if self.path in STATIC:
             file, kind = STATIC[self.path]
             return self.send(200, (ROOT/"web"/file).read_bytes(), kind)
@@ -181,9 +211,8 @@ class Handler(BaseHTTPRequestHandler):
         allowed = os.environ.get("SEARCH_ORIGIN", "http://127.0.0.1:8787")
         if (origin and origin != allowed) or self.headers.get("Sec-Fetch-Site") == "cross-site":
             return self.json(403, {"error":"cross-origin request denied"})
-        key = os.environ.get("SEARCH_API_KEY", "")
         # Preview bearer is owner-local only, not a production identity session.
-        if key and not hmac.compare_digest(self.headers.get("Authorization","").encode(), ("Bearer "+key).encode()):
+        if not self.authorized():
             return self.json(401, {"error":"authentication required"})
         if self.headers.get_content_type() != "application/json":
             return self.json(415, {"error":"JSON required"})
