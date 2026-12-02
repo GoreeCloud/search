@@ -22,3 +22,5 @@ dialog input{display:block;width:100%;border:1px solid var(--gc-outline-soft);ma
 .local-answer strong{font-size:var(--gc-type-heading);overflow-wrap:anywhere}
 .suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .suggestions button{font-size:var(--gc-type-support);text-align:left;overflow-wrap:anywhere}
+
+.media-meta{font-size:var(--gc-type-support);color:var(--gc-text-secondary);overflow-wrap:anywhere}

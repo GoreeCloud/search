@@ -41,7 +41,13 @@ function render(){
     const domain=document.createElement("div");domain.className="domain";domain.textContent=item.domain+((item.sources||[item.source]).includes("library")?" · Public library":"");
     const a=document.createElement("a");a.href=url.href;a.textContent=item.title;a.rel="noopener noreferrer";a.target="_blank";
     const p=document.createElement("p");p.textContent=item.snippet;
-    article.append(domain,a,p);el("results").append(article);
+    article.append(domain,a,p);
+    if(item.media&&["images","videos","news"].includes(item.media.kind)){
+      const meta=document.createElement("p");meta.className="media-meta";
+      const fields=[{images:"Image",videos:"Video",news:"News"}[item.media.kind],item.media.resolution,item.media.img_format,item.media.author,item.media.pubdate].filter(x=>typeof x==="string"&&x.length);
+      meta.textContent=fields.join(" · ");article.append(meta);
+    }
+    el("results").append(article);
   }
   if(last.length&&!el("results").children.length){const p=document.createElement("p");p.textContent="No results in this filter.";el("results").append(p)}
 }

@@ -44,3 +44,7 @@ The browser offers a strictly bounded local decimal calculator (single binary op
 Authenticated diagnostics: python3 cli.py --health (exit 0 when the SearXNG health route responds and the scoped key can search the dedicated public index, 2 when degraded). The library probe uses an empty query and retrieves no document fields; no search query is sent to the external web engine. This is not live search qualification. See [private beta acceptance](docs/private-beta.md). Local arithmetic: python3 cli.py --calculate '0.1 + 0.2' (never calls network; omit expression to avoid shell history).
 
 Web recency filters (day/month/year) are available in the web UI, CLI (--time-range) and MCP/API (time_range). Only the external-web portion is filtered in combined mode, and provider support varies; library-only recency is rejected. See https://docs.searxng.org/dev/search_api.html.
+
+## Public index bundle and media metadata
+
+The new bounded versioned index_bundle.py exports public records plus five allowlisted relevance settings, validates a canonical integrity digest, supports offline dry-run and restores only into an explicitly confirmed empty exclusive index with separate scoped keys. See docs/index-bundle.md. Image/video/news results may show inert provider metadata (resolution, format, author, date where available); no remote thumbnails, iframes or media loading. See https://docs.searxng.org/dev/result_types/main/mainresult.html.

@@ -79,7 +79,7 @@ def validate(data):
         raise ValueError("invalid time range")
     return q.strip(), scope, safe, page
 
-def result(item, source):
+def result(item, source, scope=None):
     if not isinstance(item, dict):
         return None
     url = item.get("url")
@@ -95,9 +95,17 @@ def result(item, source):
     def text(key, limit):
         value = item.get(key, "")
         return plain_text(value,limit)
-    return {"url": url, "title": text("title", 300) or domain,
+    out={"url": url, "title": text("title", 300) or domain,
             "snippet": text("content", 700) or text("description", 700),
             "domain": domain, "source": source}
+    if source=="web" and scope in ("images","videos","news"):
+        # Inert metadata only. Never relay iframe, thumbnail or arbitrary remote media URLs.
+        media={"kind":scope}
+        for key in ("resolution","img_format","author","pubdate"):
+            value=text(key,100)
+            if value:media[key]=value
+        out["media"]=media
+    return out
 
 def searxng_target():
     """A separately enrolled gateway credential is never sent over plaintext."""
@@ -149,7 +157,7 @@ def search(data):
                 entries, partial = future.result()
                 if not isinstance(entries, list): raise ValueError("invalid results")
                 status[s] = "partial" if partial else "ok"
-                groups[s] = [entry for item in entries[:30] if (entry := result(item, s))]
+                groups[s] = [entry for item in entries[:30] if (entry := result(item, s, scope))]
             except Exception:
                 status[s] = "unavailable"
         results=fuse(groups,sources)
