@@ -17,6 +17,11 @@ class Contract(unittest.TestCase):
         for value in ("week","invalid",True):
             with self.assertRaises(ValueError):search.validate({"q":"test","confirm_upstream":True,"time_range":value})
         with self.assertRaises(ValueError):search.validate({"q":"test","scope":"library","time_range":"day"})
+    def test_media_metadata_no_embeds(self):
+        r=search.result({"url":"https://example.org/a","title":"Image","resolution":"1200x800","img_format":"png","iframe_src":"https://example.invalid/embed","img_src":"https://example.invalid/private","author":"a\u202eb"},"web","images")
+        self.assertEqual(r["media"],{"kind":"images","resolution":"1200x800","img_format":"png","author":"ab"})
+        self.assertNotIn("example.invalid",str(r))
+        self.assertNotIn("media",search.result({"url":"https://example.org/a","author":"a"},"library","images"))
     def test_urls(self):
         for url in ["javascript:alert(1)","data:text/plain,a","https://a:b@example.com","https://example.com/\n"]:
             self.assertIsNone(search.result({"url":url},"web"))
