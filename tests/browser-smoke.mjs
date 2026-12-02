@@ -6,20 +6,20 @@ import assert from "node:assert/strict";
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const profile=mkdtempSync(join(tmpdir(),"gc-search-chrome-"));
 let fixture,browser,ws;
-function line(stream,regex){
+function line(stream,regex,stage){
   return new Promise((resolve,reject)=>{
     let buffer="";
-    const timeout=setTimeout(()=>{stream.off("data",listen);reject(Error("browser fixture startup timeout"))},15000);
+    const timeout=setTimeout(()=>{stream.off("data",listen);reject(Error(stage+" startup timeout"))},30000);
     function listen(chunk){buffer+=String(chunk);const m=buffer.match(regex);if(m){clearTimeout(timeout);stream.off("data",listen);resolve(m[1])}}
     stream.on("data",listen)
   })
 }
 try{
   fixture=spawn("python3",["-u","tests/browser_fixture.py"],{env:{...process.env,PYTHONPATH:".",PYTHONDONTWRITEBYTECODE:"1"},stdio:["ignore","pipe","pipe"]});
-  const port=await line(fixture.stdout,/^(\d+)\s*$/m);
+  const port=await line(fixture.stdout,/^(\d+)\s*$/m,"Python fixture");
   const args=["--headless","--disable-gpu","--no-first-run","--no-default-browser-check","--disable-background-networking","--disable-sync","--disable-component-update","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"];
   browser=process.env.CHROME_FLATPAK==="1"?spawn("flatpak",["run","com.google.Chrome",...args],{stdio:["ignore","ignore","pipe"]}):spawn(process.env.CHROME_BIN||"google-chrome",args,{stdio:["ignore","ignore","pipe"]});
-  const dev=await line(browser.stderr,/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//);
+  const dev=await line(browser.stderr,/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//,"Chrome");
   const targets=await (await fetch("http://127.0.0.1:"+dev+"/json/list")).json();
   const target=targets.find(x=>x.type==="page");assert(target);
   ws=new WebSocket(target.webSocketDebuggerUrl);
