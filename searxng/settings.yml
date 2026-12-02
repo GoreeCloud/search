@@ -1,0 +1,9 @@
+use_default_settings: true
+server:
+  limiter: false
+  image_proxy: false
+search:
+  safe_search: 2
+  formats:
+    - html
+    - json

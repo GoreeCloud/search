@@ -1,0 +1,2 @@
+# Optional owner-local adapter, v1 SDK API. Resolve and audit before deployment.
+mcp>=1.26,<2

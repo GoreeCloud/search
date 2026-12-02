@@ -1,0 +1,198 @@
+"""GoreeCloud Search developer preview; no third-party runtime dependencies."""
+import argparse
+import concurrent.futures
+import hmac
+import json
+import os
+import re
+import threading
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+VERSION = "0.1.0-dev"
+ROOT = Path(__file__).resolve().parent
+SCOPES = ("web", "news", "images", "library", "all")
+CATEGORIES = {"web": "general", "news": "news", "images": "images", "all": "general"}
+SLOTS = threading.BoundedSemaphore(4)
+POOL = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+MAX_RESPONSE = 2_000_000
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+def request_json(url, data=None, headers=None):
+    body = None if data is None else json.dumps(data).encode()
+    req = urllib.request.Request(url, data=body, headers={
+        "Accept": "application/json", "Content-Type": "application/json",
+        **(headers or {})})
+    with OPENER.open(req, timeout=6) as response:
+        raw = response.read(MAX_RESPONSE + 1)
+    if len(raw) > MAX_RESPONSE:
+        raise ValueError("oversize upstream response")
+    result = json.loads(raw)
+    if not isinstance(result, dict):
+        raise ValueError("invalid upstream response")
+    return result
+
+def endpoint(name, default=""):
+    value = os.environ.get(name, default).rstrip("/")
+    parts = urllib.parse.urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+        raise ValueError("invalid service endpoint")
+    return value
+
+def validate(data):
+    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page"}:
+        raise ValueError("invalid search fields")
+    q = data.get("q")
+    if not isinstance(q, str) or not 1 <= len(q.strip()) <= 400 or any(ord(c) < 32 for c in q):
+        raise ValueError("enter 1–400 characters")
+    scope, safe, page = data.get("scope", "web"), data.get("safe", 2), data.get("page", 1)
+    if not isinstance(scope, str) or scope not in SCOPES or type(safe) is not int or safe not in (1, 2) or type(page) is not int or not 1 <= page <= 10:
+        raise ValueError("invalid scope, safe-search level or page")
+    return q.strip(), scope, safe, page
+
+def result(item, source):
+    if not isinstance(item, dict):
+        return None
+    url = item.get("url")
+    if not isinstance(url, str) or len(url) > 2048 or any(ord(c)<33 for c in url) or "\\" in url:
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+            return None
+        domain = parsed.hostname
+    except ValueError:
+        return None
+    def text(key, limit):
+        value = item.get(key, "")
+        return value[:limit] if isinstance(value, str) else ""
+    return {"url": url, "title": text("title", 300) or domain,
+            "snippet": text("content", 700) or text("description", 700),
+            "domain": domain, "source": source}
+
+def web(q, scope, safe, page):
+    payload = urllib.parse.urlencode({"q": q, "format": "json", "categories": CATEGORIES[scope],
+                                    "safesearch": safe, "pageno": page}).encode()
+    req = urllib.request.Request(endpoint("SEARXNG_URL", "http://127.0.0.1:8888") + "/search",
+        data=payload, headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
+    with OPENER.open(req, timeout=6) as response:
+        raw = response.read(MAX_RESPONSE+1)
+    if len(raw)>MAX_RESPONSE: raise ValueError("oversize upstream response")
+    data = json.loads(raw)
+    return data["results"], bool(data.get("unresponsive_engines"))
+
+def library(q, scope, safe, page):
+    key = os.environ.get("MEILI_SEARCH_KEY", "")
+    if not key: raise ValueError("library search not configured")
+    data = request_json(endpoint("MEILI_URL", "http://127.0.0.1:7700") + "/indexes/public_documents/search",
+        {"q": q, "limit": 20, "offset": (page-1)*20,
+         "attributesToRetrieve": ["url","title","description"]}, {"Authorization": "Bearer " + key})
+    return data["hits"], False
+
+def search(data):
+    q, scope, safe, page = validate(data)
+    sources = ["web", "library"] if scope == "all" else ["library" if scope == "library" else "web"]
+    if not SLOTS.acquire(blocking=False):
+        return {"results": [], "sources": {s: "busy" for s in sources}, "page": page}
+    try:
+        futures = {s: POOL.submit(library if s=="library" else web, q, scope, safe, page) for s in sources}
+        results, status, seen = [], {}, set()
+        for s, future in futures.items():
+            try:
+                entries, partial = future.result()
+                if not isinstance(entries, list): raise ValueError("invalid results")
+                status[s] = "partial" if partial else "ok"
+                for item in entries[:30]:
+                    entry = result(item, s)
+                    if entry and entry["url"] not in seen:
+                        seen.add(entry["url"]); results.append(entry)
+            except Exception:
+                status[s] = "unavailable"
+        return {"results": results, "sources": status, "page": page}
+    finally:
+        SLOTS.release()
+
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/app.css": ("app.css", "text/css; charset=utf-8"), "/tokens.css": ("tokens.css", "text/css; charset=utf-8")}
+class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(10)
+    def log_message(self, *args):
+        pass
+    def send(self, code, content, kind="application/json"):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        self.end_headers()
+        self.wfile.write(content)
+    def json(self, code, value):
+        self.send(code, json.dumps(value, ensure_ascii=False).encode())
+    def do_GET(self):
+        if self.path == "/healthz":
+            return self.json(200, {"status":"alive","version":VERSION})
+        if self.path == "/api/v1/capabilities":
+            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False})
+        if self.path in STATIC:
+            file, kind = STATIC[self.path]
+            return self.send(200, (ROOT/"web"/file).read_bytes(), kind)
+        self.json(404, {"error":"not found"})
+    def do_POST(self):
+        if self.path != "/api/v1/search":
+            return self.json(404, {"error":"not found"})
+        origin = self.headers.get("Origin")
+        allowed = os.environ.get("SEARCH_ORIGIN", "http://127.0.0.1:8787")
+        if (origin and origin != allowed) or self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self.json(403, {"error":"cross-origin request denied"})
+        key = os.environ.get("SEARCH_API_KEY", "")
+        # Browser requests are allowed only behind a separately authenticated reverse proxy.
+        # A configured API key gates every search; the browser UI then needs proxy injection.
+        if key and not hmac.compare_digest(self.headers.get("Authorization","").encode(), ("Bearer "+key).encode()):
+            return self.json(401, {"error":"authentication required"})
+        if self.headers.get_content_type() != "application/json":
+            return self.json(415, {"error":"JSON required"})
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if not 0 < n <= 8192: return self.json(413, {"error":"invalid body size"})
+            data = json.loads(self.rfile.read(n))
+            value = search(data)
+        except (ValueError, TypeError, UnicodeError):
+            return self.json(400, {"error":"invalid search request"})
+        code = 200 if any(v in ("ok","partial") for v in value["sources"].values()) else 503
+        return self.json(code,value)
+
+class BoundedServer(ThreadingHTTPServer):
+    daemon_threads = True
+    gate = threading.BoundedSemaphore(24)
+    def process_request(self, request, address):
+        if not self.gate.acquire(False):
+            self.shutdown_request(request)
+            return
+        try: super().process_request(request,address)
+        except BaseException:
+            self.gate.release()
+            raise
+    def process_request_thread(self, request, address):
+        try: super().process_request_thread(request,address)
+        finally: self.gate.release()
+    def handle_error(self, request, address):
+        pass
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host",default="127.0.0.1")
+    parser.add_argument("--port",type=int,default=8787)
+    args = parser.parse_args()
+    BoundedServer((args.host,args.port),Handler).serve_forever()
