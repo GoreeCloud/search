@@ -1,3 +1,4 @@
+# Reuse an approved existing SearXNG endpoint. No duplicate engine deployment.
 services:
   search:
     build:
@@ -5,11 +6,11 @@ services:
       args:
         PYTHON_IMAGE: ${PYTHON_IMAGE:?pin Python image by digest}
     environment:
-      SEARXNG_URL: http://searxng:8080
+      SEARXNG_URL: ${SEARXNG_URL:?approved existing search endpoint}
       MEILI_URL: http://meili:7700
-      MEILI_SEARCH_KEY: ${MEILI_SEARCH_KEY:-}
+      MEILI_SEARCH_KEY: ${MEILI_SEARCH_KEY:?scoped search-only key required}
       SEARCH_ORIGIN: ${SEARCH_ORIGIN:-http://127.0.0.1:8787}
-      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:?strong preview bearer required}
     ports: ["127.0.0.1:8787:8787"]
     read_only: true
     cap_drop: [ALL]
@@ -18,14 +19,6 @@ services:
     pids_limit: 80
     restart: unless-stopped
     networks: [web_search, index]
-  searxng:
-    image: ${SEARXNG_IMAGE:?pin SearXNG image by digest}
-    volumes: ["./searxng/settings.yml:/etc/searxng/settings.yml:ro"]
-    environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:?required}
-    networks: [web_search]
-    mem_limit: 512m
-    restart: unless-stopped
   meili:
     image: ${MEILI_IMAGE:?pin Meilisearch image by digest}
     environment:

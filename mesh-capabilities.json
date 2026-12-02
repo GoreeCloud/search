@@ -1,1 +1,35 @@
-{"service":"GoreeCloud Search","version":"0.1.0-dev","status":"development-preview","api":{"method":"POST","path":"/api/v1/search","authentication":"optional preview bearer; production Identity required","scopes":["web","news","images","library","all"]},"mcp":{"transport":"stdio","tool":"search_web"},"privacy":{"query_history":false,"private_index":false,"external_web_consent_required":true},"integration":"manifest only; no Mesh registration or production routing"}
+{
+  "service": "GoreeCloud Search",
+  "version": "0.2.0-dev",
+  "status": "development-preview",
+  "api": {
+    "method": "POST",
+    "path": "/api/v1/search",
+    "authentication": "optional preview bearer; production Identity required",
+    "scopes": [
+      "web",
+      "news",
+      "images",
+      "videos",
+      "library",
+      "all"
+    ],
+    "required_external_consent_field": "confirm_upstream"
+  },
+  "mcp": {
+    "transport": "stdio",
+    "tool": "search_web",
+    "protocol_versions": [
+      "2025-06-18",
+      "2025-03-26",
+      "2024-11-05"
+    ],
+    "default_scope": "library"
+  },
+  "privacy": {
+    "query_history": false,
+    "private_index": false,
+    "external_web_consent_required": true
+  },
+  "integration": "manifest only; no Mesh registration or production routing"
+}

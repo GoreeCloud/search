@@ -3,9 +3,13 @@ from unittest.mock import patch
 import search
 class Contract(unittest.TestCase):
     def test_validation(self):
-        self.assertEqual(search.validate({"q":" hello "}),("hello","web",2,1))
+        self.assertEqual(search.validate({"q":" hello ","confirm_upstream":True}),("hello","web",2,1))
         for value in [{"q":""},{"q":"x","scope":[]},{"q":"x","safe":True},{"q":"x","page":0},{"q":"x","filter":"private"},{"q":"x"*401}]:
             with self.assertRaises(ValueError): search.validate(value)
+    def test_explicit_consent(self):
+        for scope in ("web","news","images","videos","all"):
+            with self.assertRaises(ValueError): search.validate({"q":"test","scope":scope})
+        self.assertEqual(search.validate({"q":"test","scope":"library"})[1],"library")
     def test_urls(self):
         for url in ["javascript:alert(1)","data:text/plain,a","https://a:b@example.com","https://example.com/\n"]:
             self.assertIsNone(search.result({"url":url},"web"))
@@ -13,13 +17,13 @@ class Contract(unittest.TestCase):
     @patch("search.web",return_value=([{"url":"https://example.org","title":"Web"}],False))
     @patch("search.library",return_value=([{"url":"https://example.org"},{"url":"https://example.net"}],False))
     def test_federation(self,local,web):
-        r=search.search({"q":"test","scope":"all"})
+        r=search.search({"q":"test","scope":"all","confirm_upstream":True})
         self.assertEqual(len(r["results"]),2)
         self.assertEqual(r["sources"],{"web":"ok","library":"ok"})
     @patch("search.web",side_effect=RuntimeError("secret"))
     @patch("search.library",return_value=([{"url":"https://example.net"}],False))
     def test_partial(self,local,web):
-        r=search.search({"q":"test","scope":"all"})
+        r=search.search({"q":"test","scope":"all","confirm_upstream":True})
         self.assertEqual(r["sources"]["web"],"unavailable")
         self.assertNotIn("secret",str(r))
     @patch("search.web")

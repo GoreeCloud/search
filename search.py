@@ -4,17 +4,16 @@ import concurrent.futures
 import hmac
 import json
 import os
-import re
 import threading
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.0-dev"
+VERSION = "0.2.0-dev"
 ROOT = Path(__file__).resolve().parent
-SCOPES = ("web", "news", "images", "library", "all")
-CATEGORIES = {"web": "general", "news": "news", "images": "images", "all": "general"}
+SCOPES = ("web", "news", "images", "videos", "library", "all")
+CATEGORIES = {"web": "general", "news": "news", "images": "images", "videos": "videos", "all": "general"}
 SLOTS = threading.BoundedSemaphore(4)
 POOL = concurrent.futures.ThreadPoolExecutor(max_workers=8)
 MAX_RESPONSE = 2_000_000
@@ -47,7 +46,7 @@ def endpoint(name, default=""):
     return value
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page"}:
+    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page", "confirm_upstream"}:
         raise ValueError("invalid search fields")
     q = data.get("q")
     if not isinstance(q, str) or not 1 <= len(q.strip()) <= 400 or any(ord(c) < 32 for c in q):
@@ -55,6 +54,9 @@ def validate(data):
     scope, safe, page = data.get("scope", "web"), data.get("safe", 2), data.get("page", 1)
     if not isinstance(scope, str) or scope not in SCOPES or type(safe) is not int or safe not in (1, 2) or type(page) is not int or not 1 <= page <= 10:
         raise ValueError("invalid scope, safe-search level or page")
+    consent = data.get("confirm_upstream", False)
+    if type(consent) is not bool or (scope != "library" and not consent):
+        raise ValueError("external search consent required")
     return q.strip(), scope, safe, page
 
 def result(item, source):
@@ -103,18 +105,23 @@ def search(data):
         return {"results": [], "sources": {s: "busy" for s in sources}, "page": page}
     try:
         futures = {s: POOL.submit(library if s=="library" else web, q, scope, safe, page) for s in sources}
-        results, status, seen = [], {}, set()
+        results, status, seen, groups = [], {}, set(), {}
         for s, future in futures.items():
             try:
                 entries, partial = future.result()
                 if not isinstance(entries, list): raise ValueError("invalid results")
                 status[s] = "partial" if partial else "ok"
-                for item in entries[:30]:
-                    entry = result(item, s)
-                    if entry and entry["url"] not in seen:
-                        seen.add(entry["url"]); results.append(entry)
+                groups[s] = [entry for item in entries[:30] if (entry := result(item, s))]
             except Exception:
                 status[s] = "unavailable"
+        # Interleave by rank without comparing incompatible provider scores.
+        for rank in range(max((len(g) for g in groups.values()), default=0)):
+            for source in sources:
+                group = groups.get(source, [])
+                if rank < len(group):
+                    entry = group[rank]
+                    if entry["url"] not in seen:
+                        seen.add(entry["url"]); results.append(entry)
         return {"results": results, "sources": status, "page": page}
     finally:
         SLOTS.release()
@@ -144,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/healthz":
             return self.json(200, {"status":"alive","version":VERSION})
         if self.path == "/api/v1/capabilities":
-            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False})
+            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True})
         if self.path in STATIC:
             file, kind = STATIC[self.path]
             return self.send(200, (ROOT/"web"/file).read_bytes(), kind)
@@ -152,6 +159,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/api/v1/search":
             return self.json(404, {"error":"not found"})
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
+            return self.json(400, {"error":"invalid body framing"})
         origin = self.headers.get("Origin")
         allowed = os.environ.get("SEARCH_ORIGIN", "http://127.0.0.1:8787")
         if (origin and origin != allowed) or self.headers.get("Sec-Fetch-Site") == "cross-site":
@@ -168,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < n <= 8192: return self.json(413, {"error":"invalid body size"})
             data = json.loads(self.rfile.read(n))
             value = search(data)
-        except (ValueError, TypeError, UnicodeError):
+        except (ValueError, TypeError, UnicodeError, RecursionError):
             return self.json(400, {"error":"invalid search request"})
         code = 200 if any(v in ("ok","partial") for v in value["sources"].values()) else 503
         return self.json(code,value)
@@ -195,4 +204,6 @@ if __name__ == "__main__":
     parser.add_argument("--host",default="127.0.0.1")
     parser.add_argument("--port",type=int,default=8787)
     args = parser.parse_args()
+    if args.host not in ("127.0.0.1", "::1", "localhost") and len(os.environ.get("SEARCH_API_KEY", "")) < 32:
+        parser.error("non-loopback binding requires a strong preview API key")
     BoundedServer((args.host,args.port),Handler).serve_forever()

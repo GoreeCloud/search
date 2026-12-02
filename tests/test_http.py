@@ -41,7 +41,7 @@ class HTTP(unittest.TestCase):
         cls.env.stop()
         for s in (cls.app,cls.fake): s.shutdown();s.server_close()
     def test_cli_api_backends(self):
-        r=query("fixture","all")
+        r=query("fixture","all",confirm_upstream=True)
         self.assertEqual([i["title"] for i in r["results"]],["Web","Local"])
     def test_headers(self):
         with urllib.request.urlopen(self.url+"/") as r:
@@ -56,6 +56,10 @@ class HTTP(unittest.TestCase):
         req=urllib.request.Request(self.url+"/api/v1/search",data=b'{"q":"fixture"}',headers={"Content-Type":"application/json","Authorization":"Bearer fixture-api-key","Origin":"https://other.example"})
         with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(req)
         self.assertEqual(e.exception.code,403)
+    def test_consent_missing(self):
+        req=urllib.request.Request(self.url+"/api/v1/search",data=b'{"q":"fixture","scope":"web"}',headers={"Content-Type":"application/json","Authorization":"Bearer fixture-api-key"})
+        with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(req)
+        self.assertEqual(e.exception.code,400)
     def test_health(self):
         with urllib.request.urlopen(self.url+"/healthz") as r:
             self.assertEqual(json.load(r)["status"],"alive")
