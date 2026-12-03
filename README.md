@@ -1,6 +1,6 @@
 # GoreeCloud Search
 
-Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
+Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; feature freeze for [Stable acceptance](docs/stable-acceptance.md). Not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
 
 ## Features
 - Web, news, image/video-result links, public-library search and explicit federated mode.
@@ -35,11 +35,11 @@ Run node tests/browser-smoke.mjs with Node 22+ and installed Chrome (CHROME_BIN 
 
 ## Preview access, preferences and recovery
 
-The preview access key is held in browser memory only and cleared on lock/reload. Opt-in settings persist only appearance, safe search and scope, never queries or consent. In-process search admission is limited to 60 validated requests per minute, not a distributed production limiter. The public index logical exporter is index_recovery.py; see docs/preview-operations.md for limits and recovery.
+The preview access key is held in browser memory only and cleared on lock/reload. Opt-in settings persist only the allowlisted preferences described below, never queries, keys or consent. In-process search admission is limited to 60 validated requests per minute, not a distributed production limiter. The public index logical exporter is index_recovery.py; see docs/preview-operations.md for limits and recovery.
 
 ## Local utilities and service admission
 
-The browser offers a strictly bounded local decimal calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no query history is saved. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
+The browser offers a strictly bounded local rational calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no query history is saved. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
 
 Authenticated diagnostics: python3 cli.py --health (exit 0 when the SearXNG health route responds and the scoped key can search the dedicated public index, 2 when degraded). The library probe uses an empty query and retrieves no document fields; no search query is sent to the external web engine. This is not live search qualification. See [private beta acceptance](docs/private-beta.md). Local arithmetic: python3 cli.py --calculate '0.1 + 0.2' (never calls network; omit expression to avoid shell history).
 

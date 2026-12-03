@@ -13,6 +13,7 @@ jobs:
       - run: python3 -m compileall -q search.py machine_identity.py search_features.py unit_tools.py date_tools.py cli.py mcp_server.py index_cli.py index_manage.py index_recovery.py index_bundle.py
       - run: node --check web/app.js
       - run: node --check web/local-tools.js
+      - run: node tests/calculator-parity.mjs
       - run: node tests/unit-parity.mjs
       - run: node tests/date-parity.mjs
       - run: node tests/collection-tools.mjs

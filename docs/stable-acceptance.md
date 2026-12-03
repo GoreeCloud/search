@@ -1,0 +1,32 @@
+# Stable release acceptance — feature freeze
+
+Owner requested stabilization on December 3, 2026. Feature additions are frozen; only corrections, tests, release packaging and qualification are in scope. Version remains 0.4.0-dev until release acceptance. The consolidated candidate is based on the complete reviewed development stack; individual draft PRs are retained for traceability. No automatic merge or version tag.
+
+| Gate | Current evidence / remaining acceptance |
+| --- | --- |
+| Source admission | Consolidated review against protected main; exact candidate CI and source provenance required. No weakening of branch protection. |
+| Offline functionality | Full Python tests, calculator/unit/date parity, bounded collection checks, Chrome smoke and official MCP SDK interoperability. |
+| Request security | Existing consent, bearer, scope, TLS and rate tests are useful; review ambiguous HTTP framing/headers and duplicate JSON keys; bound upstream and request lifetimes; verify overload recovery. Hardening change not yet admitted. |
+| Session privacy | Recheck lock, navigation, import lifecycle, authorization failure, persistence exclusions and no automatic external media loading. |
+| UI and accessibility | Current mobile/desktop Chrome smoke; require manual keyboard/focus, screen-reader and contrast review against canonical GC UI. |
+| Private staging | Existing approved stage is prior revision 4133d28; verify exact latest candidate in approved scope with protected configuration, TLS, both actual backends, outage, rollback and log redaction. No scope expansion. |
+| Durable recovery | Prior logical public-index restore drill passed. Current staging index uses tmpfs; prove persistent storage restart, backup restore, scoped credentials and recovery before production. |
+| Identity | Synthetic introspection tests only. Live scoped access token, revocation, token type rejection and human SSO/logout remain unqualified. Owner deferred credential changes. |
+| Mesh / MIPS | Manifest and owner-local stdio are not deployed registration. Validate scoped Mesh consumers, GoreeShield privacy, Wardveil security and GC UI integration. |
+| Hosting / operations | Approve production domain, TLS ingress, least privilege, edge limits, logs, health, backups and rollback; staging TLS leaf expires 2026-12-10 05:07 UTC. Do not expose preview credentials to public traffic. |
+| Final admission | All required gates have exact-source evidence and owner acceptance before protected merge, stable version/tag, artifact publication or production cutover. |
+
+Out of frozen scope: new search features, thumbnail proxy, private family indexing, new credential privileges. Existing Search gateway authorizes only the existing health and search paths. No new route or deployment is implied by this checklist.
+
+## Reproduce the offline gate
+
+```sh
+python3 -m unittest discover -s tests -v
+node tests/calculator-parity.mjs
+node tests/unit-parity.mjs
+node tests/date-parity.mjs
+node tests/collection-tools.mjs
+node tests/browser-smoke.mjs
+```
+
+The hosted workflow also runs the official MCP SDK smoke. Use the documented reviewed Python image digest for the container. Record exact commit, test runs and deployment provenance; tests alone do not certify Stable.

@@ -2,8 +2,8 @@
 // Explicit local calculation, no network, no query history or eval.
 window.localSearchTools={
  calc(text){
-  if(text.length>80)return null;
-  const m=text.match(/^\s*(-?\d{1,12}(?:\.\d{1,8})?)\s*([+*/-])\s*(-?\d{1,12}(?:\.\d{1,8})?)\s*$/);
+  if(typeof text!=="string"||text.length>80)return null;
+  const m=text.match(/^[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*([+*/-])[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*$(?![\s\S])/);
   if(!m)return null;
   // Use BigInt scaled integers for exact finite decimal +, -, *.
   const scale=100000000n;

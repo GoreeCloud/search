@@ -6,6 +6,16 @@ class Features(unittest.TestCase):
         self.assertEqual(calculate("12 / 4")["result"],"3")
         for q in ("1/0","2**100","__import__('os')","2+3+4","1e9999 + 3","9"*81):
             self.assertIsNone(calculate(q))
+    def test_calculator_bounds_and_parity(self):
+        for expression,expected,approx in [
+            ("999999999999.99999999 * 999999999999.99999999","999999999999999999980000.0000000000000001",False),
+            ("-0.00000001 / 999999999999","0",True),
+            ("1 / 3","0.3333333333333333",True),
+            ("-1 / 8","-0.125",False)]:
+            r=calculate(expression)
+            self.assertEqual((r["result"],r["approximate"]),(expected,approx))
+        for expression in ("١ + ٢","1 + 2\n","1 + 2\u00a0",None):
+            self.assertIsNone(calculate(expression))
     def test_tracking_dedup(self):
         self.assertEqual(dedup_key("https://example.org/a?utm_source=x&id=2#top"),"https://example.org/a?id=2#top")
         self.assertNotEqual(dedup_key("https://example.org/a?id=1"),dedup_key("https://example.org/a?id=2"))

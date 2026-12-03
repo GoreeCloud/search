@@ -1,7 +1,7 @@
 """Pure, local search helpers. No network, persistence or arbitrary evaluation."""
 import re
 import unicodedata
-from decimal import Decimal, localcontext, DecimalException, ROUND_DOWN
+from fractions import Fraction
 from urllib.parse import urlsplit, urlunsplit, unquote_plus
 
 TRACKING = {"utm_source","utm_medium","utm_campaign","utm_content","utm_term","utm_id","gclid","fbclid","msclkid"}
@@ -39,25 +39,21 @@ def plain_text(value,limit):
     return "".join(" " if c.isspace() else c for c in value[:limit*2]
                    if c.isspace() or unicodedata.category(c) not in ("Cc","Cf","Cs"))[:limit]
 
-CALC=re.compile(r"\s*(-?\d{1,12}(?:\.\d{1,8})?)\s*([+*/-])\s*(-?\d{1,12}(?:\.\d{1,8})?)\s*\Z")
+CALC=re.compile(r"[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*([+*/-])[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*\Z")
 def calculate(text):
-    """One bounded decimal binary operation; no eval, variables or executable syntax."""
+    """One bounded exact rational operation, truncated to 16 decimal places."""
     if not isinstance(text,str) or len(text)>80:return None
     m=CALC.fullmatch(text)
     if not m:return None
-    try:
-        with localcontext() as ctx:
-            ctx.prec=64
-            a,b=Decimal(m[1]),Decimal(m[3])
-            if m[2]=="+":v=a+b
-            elif m[2]=="-":v=a-b
-            elif m[2]=="*":v=a*b
-            else:v=a/b
-            if not v.is_finite():return None
-            # Match browser semantics: truncate at 16 fractional digits, indicate approximation.
-            with localcontext() as output_ctx:
-                output_ctx.prec=64
-                clipped=v.quantize(Decimal("0.0000000000000001"),rounding=ROUND_DOWN)
-                if not clipped:clipped=abs(clipped)
-                return {"expression":text.strip(),"result":format(clipped.normalize(),"f"),"approximate":clipped!=v}
-    except DecimalException:return None
+    a,b=Fraction(m[1]),Fraction(m[3])
+    if m[2]=="+":value=a+b
+    elif m[2]=="-":value=a-b
+    elif m[2]=="*":value=a*b
+    elif not b:return None
+    else:value=a/b
+    precision=10**16
+    n=int(value*precision)
+    whole,frac=divmod(abs(n),precision)
+    result=("-" if n<0 else "")+str(whole)
+    if frac:result+="."+str(frac).zfill(16).rstrip("0")
+    return {"expression":text.strip(),"result":result,"approximate":Fraction(n,precision)!=value}
