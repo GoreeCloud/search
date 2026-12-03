@@ -66,3 +66,9 @@ Advanced web-only query builder adds exact phrases, site:, excluded word and fil
 ## Collection import, shortcuts and public-index management
 
 Import a v1 collection JSON into the temporary tab collection; validate exact fields, HTTP(S) links, a 256 KiB maximum and 50-link merged limit. Existing duplicates remain unchanged, invalid batches are rejected before mutation. No automatic navigation or network. Shortcuts /, ?, Alt+L, Alt+W, Alt+S work outside fields and dialogs, never submit. Owner-local index_manage.py accepts a 0600 JSON file containing exactly one URL, inspects its revision digest by default, and can remove only that public index document using a separate MEILI_MANAGE_KEY scoped to documents.get, documents.delete, tasks.get on public_documents. Apply requires --apply --expected DIGEST --confirm-exclusive-writer; no concurrent writers allowed because Meilisearch does not provide atomic compare-and-delete. Recheck task completion and typed document absence, never blindly retry after uncertain writes. No web/MCP deletion or production change.
+
+## Locale and result presentation
+
+Select an explicit web language/region preference in the browser or use CLI --language en-US and MCP language. The fixed allowlist is validated before sending SearXNG's documented language parameter; library is never locale-filtered, including combined search. Changing locale resets external consent. Result details display inert metadata and a deliberate original-destination link, with no automatic media loads or arbitrary server proxy. Compact layout hides snippets in the list while retaining them in details. Copy link requires an explicit action and browser clipboard support. No image thumbnails are fetched. Provider locale behavior varies.
+
+Type site: followed by a domain prefix to get local domain suggestions from currently loaded web results in web-only scopes. No remote autocomplete or automatic submission.

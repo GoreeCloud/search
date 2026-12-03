@@ -15,7 +15,29 @@
       "all"
     ],
     "required_external_consent_field": "confirm_upstream",
-    "ranking": "reciprocal-rank-fusion"
+    "ranking": "reciprocal-rank-fusion",
+    "optional_web_language": [
+      "",
+      "all",
+      "en",
+      "en-US",
+      "en-GB",
+      "en-CA",
+      "en-AU",
+      "es",
+      "es-ES",
+      "es-MX",
+      "fr",
+      "fr-CA",
+      "de",
+      "it",
+      "pt",
+      "pt-BR",
+      "ja",
+      "ko",
+      "zh-CN",
+      "zh-TW"
+    ]
   },
   "mcp": {
     "transport": "stdio",

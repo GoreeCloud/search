@@ -1,6 +1,6 @@
 """Owner or Mesh client; the query is sent only to the configured GoreeCloud API."""
 import argparse, getpass, json, os, sys, urllib.parse
-from search import endpoint, request_json, validate, VERSION
+from search import endpoint, request_json, validate, VERSION, LANGUAGES
 from search_features import calculate
 from unit_tools import convert
 import urllib.error
@@ -16,9 +16,10 @@ def api_target():
         raise ValueError("TLS required for remote API")
     return base,{"Authorization":"Bearer "+key} if key else {}
 
-def query(q, scope="web", safe=2, page=1, confirm_upstream=False, time_range=""):
+def query(q, scope="web", safe=2, page=1, confirm_upstream=False, time_range="", language=""):
     data={"q":q,"scope":scope,"safe":safe,"page":page,"confirm_upstream":confirm_upstream}
     if time_range:data["time_range"]=time_range
+    if language:data["language"]=language
     validate(data)
     base,auth=api_target()
     return request_json(base+"/api/v1/search",data,auth)
@@ -41,6 +42,7 @@ def main():
     p.add_argument("--page",type=int,default=1)
     p.add_argument("--safe",type=int,choices=[1,2],default=2)
     p.add_argument("--time-range",choices=["day","month","year"],default="")
+    p.add_argument("--language",choices=LANGUAGES,default="",help="Explicit web language/region; does not affect library")
     p.add_argument("--confirm-upstream",action="store_true")
     p.add_argument("--json",action="store_true")
     group=p.add_mutually_exclusive_group()
@@ -56,7 +58,7 @@ def main():
             r=convert(q) if a.convert else calculate(q)
             if r is None:raise ValueError("invalid local calculation")
             print(json.dumps(r,ensure_ascii=True));return 0
-        r=query(q,a.scope,a.safe,a.page,a.confirm_upstream,a.time_range)
+        r=query(q,a.scope,a.safe,a.page,a.confirm_upstream,a.time_range,a.language)
         if a.json: print(json.dumps(r,ensure_ascii=False))
         else:
             for item in r["results"]:

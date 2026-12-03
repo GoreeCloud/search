@@ -7,12 +7,12 @@ let collectionEpoch=0;
 function localTools(){
   const unit=convertLocal(el("q").value);el("conversion").hidden=!unit;el("conversion-result").textContent="";
   const answer=localSearchTools.calc(el("q").value);el("calculator").hidden=!answer;el("calc-result").textContent="";el("calculation").textContent=answer?"Local calculation available":"";
-  const options=localSearchTools.suggestions(el("q").value,last);const list=el("suggestions");list.replaceChildren();list.hidden=!options.length;
+  const options=localSearchTools.suggestions(el("q").value,last,scope);const list=el("suggestions");list.replaceChildren();list.hidden=!options.length;
   for(const option of options){const b=document.createElement("button");b.type="button";b.textContent=option;b.addEventListener("click",()=>{el("q").value=option;el("q").dispatchEvent(new Event("input"));el("q").focus()});list.append(b)}
 }
 function invalidateSearch(){if(controller){controller.abort();controller=null}active=null;el("pages").hidden=true;el("consent").checked=false;if(last.length)el("status").textContent="Previous results · Search again to update.";else el("status").textContent=""}
 el("q").addEventListener("input",()=>{invalidateSearch();localTools()});
-for(const id of ["safe","period"])el(id).addEventListener("change",invalidateSearch);el("calculate").addEventListener("click",()=>{const answer=localSearchTools.calc(el("q").value);if(answer){el("calculation").textContent=answer.expression;el("calc-result").textContent=(answer.approximate?"≈ ":"")+answer.result}});
+for(const id of ["safe","period","language"])el(id).addEventListener("change",invalidateSearch);el("calculate").addEventListener("click",()=>{const answer=localSearchTools.calc(el("q").value);if(answer){el("calculation").textContent=answer.expression;el("calc-result").textContent=(answer.approximate?"≈ ":"")+answer.result}});
 el("convert").addEventListener("click",()=>{const r=convertLocal(el("q").value);if(r)el("conversion-result").textContent=(r.approximate?"≈ ":"")+r.result+" "+r.unit});
 const advancedIds=["exact-phrase","site-domain","exclude-word","file-type"];
 function clearAdvanced(){for(const id of advancedIds)el(id).value="";el("advanced-status").textContent="";el("advanced").open=false}
@@ -37,10 +37,10 @@ el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
 el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
 function resetSession(message){
   collectionEpoch++;accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();renderSaved();
-  el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";localTools();el("consent").checked=false;
+  el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";el("language").value="";localTools();el("consent").checked=false;
   el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";
-  el("status").textContent=message;el("access").textContent="Preview access";
-  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog"])if(el(id).open)el(id).close();
+  clearDetail();el("status").textContent=message;el("access").textContent="Preview access";
+  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog"])if(el(id).open)el(id).close();
 }
 el("lock").addEventListener("click",()=>resetSession("Preview locked."));
 window.addEventListener("pagehide",()=>resetSession("Session cleared."));
@@ -95,13 +95,26 @@ fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("
 for(const b of buttons)b.addEventListener("click",()=>{
   scope=b.dataset.scope;for(const c of buttons)c.setAttribute("aria-pressed",String(c===b));
   el("consent-label").hidden=scope==="library";el("consent").required=scope!=="library";
-  clearAdvanced();el("advanced").hidden=scope==="library"||scope==="all";invalidateSearch();el("period-label").hidden=scope==="library";if(scope==="library")el("period").value="";
+  clearAdvanced();localTools();el("advanced").hidden=scope==="library"||scope==="all";invalidateSearch();el("period-label").hidden=scope==="library";el("language-label").hidden=scope==="library";if(scope==="library"){el("period").value="";el("language").value=""}
   el("q").placeholder=scope==="library"?"Search public library":"Search "+(scope==="all"?"web and library":scope);
   el("privacy").textContent=scope==="library"?"Search stays within the public library. Private family content is not indexed.":"External providers receive web queries. This app stores no search history.";
 });
 const prefs=searchPrefs.read();if(prefs){theme(prefs.theme==="dark");el("safe").value=String(prefs.safe);buttons.find(b=>b.dataset.scope===prefs.scope)?.click()}
+function clearDetail(){
+  for(const id of ["detail-title","detail-domain","detail-snippet","detail-status"])el(id).textContent="";
+  el("detail-meta").replaceChildren();el("detail-open").removeAttribute("href");
+}
+function showDetail(item,url){
+  clearDetail();el("detail-title").textContent=item.title;el("detail-domain").textContent=item.domain;el("detail-snippet").textContent=item.snippet;
+  const fields=[["Source",(item.sources||[item.source]).join(", ")],["Type",item.media?.kind],["Resolution",item.media?.resolution],["Format",item.media?.img_format],["Author",item.media?.author],["Published",item.media?.pubdate]];
+  for(const [key,value] of fields)if(typeof value==="string"&&value){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key;dd.textContent=value;el("detail-meta").append(dt,dd)}
+  el("detail-open").href=url.href;el("detail-dialog").showModal()
+}
+el("detail-close").addEventListener("click",()=>el("detail-dialog").close());
+el("detail-dialog").addEventListener("close",()=>{if(!el("detail-dialog").open)clearDetail()});
+el("detail-copy").addEventListener("click",async()=>{const link=el("detail-open").getAttribute("href");if(!link)return;try{await navigator.clipboard.writeText(link);if(el("detail-dialog").open)el("detail-status").textContent="Link copied."}catch{if(el("detail-dialog").open)el("detail-status").textContent="Clipboard unavailable. Use the original link."}});
 function render(){
-  el("results").replaceChildren();
+  el("results").replaceChildren();el("results").dataset.layout=el("result-layout").value;
   const source=el("filter").value,term=el("result-find").value.trim().toLocaleLowerCase();
   let rows=last.filter(item=>source==="all"||(item.sources||[item.source]).includes(source))
     .map(item=>source!=="all"&&item.variants?.[source]?{...item.variants[source],sources:[source]}:item)
@@ -131,13 +144,14 @@ function render(){
       else{el("visible-count").textContent="Collection limit reached (50). Remove a saved result first.";return}
       updateSave();renderSaved();
     });
-    actions.append(save);article.append(actions);el("results").append(article);
+    const details=document.createElement("button");details.type="button";details.textContent="Details";details.setAttribute("aria-label","Details: "+item.title);details.addEventListener("click",()=>showDetail(item,url));
+    actions.append(save,details);article.append(actions);el("results").append(article);
   }
   el("visible-count").textContent=last.length?visible+" of "+last.length+" current-page results":"";
   if(last.length&&!el("results").children.length){const p=document.createElement("p");p.textContent="No results in this filter.";el("results").append(p)}
 }
 el("filter").addEventListener("change",render);
-el("result-find").addEventListener("input",render);el("result-sort").addEventListener("change",render);
+el("result-find").addEventListener("input",render);el("result-sort").addEventListener("change",render);el("result-layout").addEventListener("change",render);
 async function run(params){
   if(controller)controller.abort();
   const current=new AbortController();controller=current;
@@ -154,7 +168,7 @@ async function run(params){
     if(last.length||params.page>1){el("pages").hidden=false;el("page").textContent="Page "+params.page;el("prev").disabled=params.page===1;el("next").disabled=params.page===10||!last.length}
   }catch(e){if(e.name!=="AbortError"&&controller===current)el("status").textContent="Search unavailable. Try again."}finally{if(controller===current)controller=null}
 }
-el("search").addEventListener("submit",e=>{e.preventDefault();page=1;active={q:el("q").value.trim(),scope,safe:Number(el("safe").value),page,confirm_upstream:scope!=="library"&&el("consent").checked,...(el("period").value?{time_range:el("period").value}:{})};run(active)});
+el("search").addEventListener("submit",e=>{e.preventDefault();page=1;active={q:el("q").value.trim(),scope,safe:Number(el("safe").value),page,confirm_upstream:scope!=="library"&&el("consent").checked,...(el("period").value?{time_range:el("period").value}:{}),...(el("language").value?{language:el("language").value}:{})};run(active)});
 for(const [id,delta] of [["prev",-1],["next",1]])el(id).addEventListener("click",()=>{if(active){page=Math.max(1,Math.min(10,page+delta));active={...active,page};run(active)}});
 document.addEventListener("keydown",e=>{
   const target=e.target;

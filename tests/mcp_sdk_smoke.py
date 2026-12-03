@@ -39,7 +39,7 @@ async def main():
                 denied = await client.call_tool("search_web", {"q": "synthetic", "scope": "web"})
                 assert denied.is_error
                 allowed = await client.call_tool("search_web",
-                    {"q": "synthetic", "scope": "all", "confirm_upstream": True})
+                    {"q": "synthetic-locale", "scope": "all", "confirm_upstream": True, "language": "fr-CA"})
                 assert not allowed.is_error
                 assert json.loads(allowed.content[0].text)["sources"] == {"web": "partial", "library": "ok"}
     finally:
