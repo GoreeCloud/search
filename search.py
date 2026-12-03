@@ -231,6 +231,8 @@ class Handler(BaseHTTPRequestHandler):
     def json(self, code, value):
         self.send(code, json.dumps(value, ensure_ascii=False).encode())
     def machine_grants(self):
+        if len(self.headers.get_all("Authorization",[]))!=1:
+            self.json(401,{"error":"machine authentication denied"});return None
         try:return machine_identity.inspect_token(self.headers.get("Authorization",""))
         except machine_identity.Denied:
             self.json(401,{"error":"machine authentication denied"})
@@ -239,6 +241,7 @@ class Handler(BaseHTTPRequestHandler):
         return None
     def authorized(self):
         key=os.environ.get("SEARCH_API_KEY","")
+        if len(self.headers.get_all("Authorization",[]))>1:return False
         return bool(not key or hmac.compare_digest(self.headers.get("Authorization","").encode(),("Bearer "+key).encode()))
     def do_GET(self):
         if self.path=="/api/v1/readiness":
@@ -258,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, {"status":"alive","version":VERSION})
         if self.path == "/api/v1/capabilities":
             return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY")),"authentication_mode":os.environ.get("SEARCH_AUTH_MODE","preview"),"ranking":"reciprocal-rank-fusion","local_calculator":True,"readiness_path":"/api/v1/readiness","time_ranges":["day","month","year"]})
-        if self.path in STATIC:
+        if self.path in STATIC and os.environ.get("SEARCH_AUTH_MODE","preview")=="preview":
             file, kind = STATIC[self.path]
             return self.send(200, (ROOT/"web"/file).read_bytes(), kind)
         self.json(404, {"error":"not found"})

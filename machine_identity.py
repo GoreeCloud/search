@@ -14,6 +14,17 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
 SCOPES={"search.library","search.web","search.health"}
 MAX_RESPONSE=16384
+
+def strict_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:raise ValueError("duplicate introspection claim")
+        result[key]=value
+    return result
+
+def reject_constant(value):
+    raise ValueError("non-finite JSON value")
+
 class Denied(Exception):pass
 class Unavailable(Exception):pass
 
@@ -53,13 +64,14 @@ def inspect_token(header):
         with OPENER.open(req,timeout=3) as response:
             raw=response.read(MAX_RESPONSE+1)
         if len(raw)>MAX_RESPONSE:raise ValueError()
-        claims=json.loads(raw)
+        claims=json.loads(raw,object_pairs_hook=strict_object,parse_constant=reject_constant)
         if not isinstance(claims,dict):raise ValueError()
     except Exception:raise Unavailable() from None
     now=int(time.time())
     aud=claims.get("aud")
     scopes=claims.get("scope")
     if (claims.get("active") is not True or claims.get("iss")!=issuer or
+        ("token_type" in claims and (not isinstance(claims["token_type"],str) or claims["token_type"].lower()!="bearer")) or
         not (aud==audience or (isinstance(aud,list) and aud==[audience])) or
         claims.get("sub")!=subject or claims.get("client_id")!=caller or
         type(claims.get("exp")) is not int or not now<claims["exp"]<=now+3600 or

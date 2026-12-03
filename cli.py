@@ -4,7 +4,11 @@ from search import endpoint, request_json, validate, VERSION
 from search_features import calculate
 import urllib.error
 def api_target():
-    key=os.environ.get("SEARCH_API_KEY","")
+    preview=os.environ.get("SEARCH_API_KEY","")
+    access=os.environ.get("SEARCH_ACCESS_TOKEN","")
+    if preview and access:raise ValueError("preview key and machine access token are mutually exclusive")
+    key=access or preview
+    if key and (len(key)>8192 or any(not 33<=ord(c)<=126 for c in key)):raise ValueError("invalid credential format")
     base=endpoint("SEARCH_URL","http://127.0.0.1:8787")
     target=urllib.parse.urlsplit(base)
     if target.scheme!="https" and target.hostname not in ("127.0.0.1","localhost","::1"):

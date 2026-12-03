@@ -15,7 +15,7 @@ class Admission(unittest.TestCase):
         self.assertEqual(identity.inspect_token(TOKEN),{"search.library","search.health"})
         self.assertEqual(opener.open.call_args.args[0].full_url,ENV["IDENTITY_INTROSPECTION_URL"])
         self.assertNotIn("synthetic-access-token",opener.open.call_args.args[0].full_url)
-        for override in ({"active":False},{"active":"true"},{"iss":"wrong"},{"aud":["search-fixture","other"]},{"sub":"wrong"},{"client_id":"wrong"},{"exp":0},{"exp":True},{"nbf":int(time.time())+600},{"scope":"other"}):
+        for override in ({"active":False},{"active":"true"},{"iss":"wrong"},{"aud":["search-fixture","other"]},{"sub":"wrong"},{"client_id":"wrong"},{"exp":0},{"exp":True},{"nbf":int(time.time())+600},{"scope":"other"},{"token_type":"refresh_token"}):
             response.read.return_value=json.dumps(claims()|override).encode()
             with self.assertRaises(identity.Denied):identity.inspect_token(TOKEN)
         opener.open.side_effect=OSError()
@@ -38,6 +38,8 @@ class Admission(unittest.TestCase):
                 try:
                     with urllib.request.urlopen(req,timeout=5) as r:return r.status
                 except urllib.error.HTTPError as e:return e.code
+            with self.assertRaises(urllib.error.HTTPError) as e:urllib.request.urlopen(base+"/")
+            self.assertEqual(e.exception.code,404)
             self.assertEqual(call("web"),403)
             self.assertEqual(call("all"),403)
             backend.assert_not_called()

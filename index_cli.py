@@ -39,7 +39,7 @@ def prepare(raw):
     return list(docs.values())
 
 def read_private(path):
-    flags=os.O_RDONLY | getattr(os,"O_NOFOLLOW",0)
+    flags=os.O_RDONLY | getattr(os,"O_NOFOLLOW",0) | getattr(os,"O_NONBLOCK",0)
     fd=os.open(path,flags)
     with os.fdopen(fd,"rb") as f:
         st=os.fstat(f.fileno())

@@ -52,3 +52,5 @@ The new bounded versioned index_bundle.py exports public records plus five allow
 ## Machine Identity candidate
 
 Opt-in loopback-only resource-server mode uses fixed HTTPS Authentik introspection and explicit per-operation scopes. See docs/machine-admission.md. Synthetic tests only; no production OAuth enrollment or gateway route. Preview bearer mode is unchanged and mutually exclusive.
+
+Machine callers can provide a separately enrolled access token via SEARCH_ACCESS_TOKEN (mutually exclusive with preview SEARCH_API_KEY). Machine resource-server mode is API-only and loopback-bound until an approved TLS ingress is qualified. The regression suite includes a disposable TLS issuer with no production credentials.
