@@ -17,6 +17,7 @@ import machine_identity
 
 VERSION = "0.4.0-dev"
 ROOT = Path(__file__).resolve().parent
+LANGUAGES = ("","all","en","en-US","en-GB","en-CA","en-AU","es","es-ES","es-MX","fr","fr-CA","de","it","pt","pt-BR","ja","ko","zh-CN","zh-TW")
 SCOPES = ("web", "news", "images", "videos", "library", "all")
 CATEGORIES = {"web": "general", "news": "news", "images": "images", "videos": "videos", "all": "general"}
 SLOTS = threading.BoundedSemaphore(4)
@@ -64,7 +65,7 @@ def endpoint(name, default=""):
     return value
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page", "confirm_upstream", "time_range"}:
+    if not isinstance(data, dict) or set(data) - {"q", "scope", "safe", "page", "confirm_upstream", "time_range", "language"}:
         raise ValueError("invalid search fields")
     q = data.get("q")
     if not isinstance(q, str) or not 1 <= len(q.strip()) <= 400 or any(ord(c) < 32 for c in q):
@@ -78,6 +79,9 @@ def validate(data):
     period=data.get("time_range","")
     if not isinstance(period,str) or period not in ("","day","month","year") or (period and scope=="library"):
         raise ValueError("invalid time range")
+    language=data.get("language","")
+    if not isinstance(language,str) or language not in LANGUAGES or (language and scope=="library"):
+        raise ValueError("invalid web language or region")
     return q.strip(), scope, safe, page
 
 def result(item, source, scope=None):
@@ -124,9 +128,10 @@ def searxng_target():
     return base, {"Authorization": "Bearer " + key}
 
 
-def web(q, scope, safe, page, time_range=""):
+def web(q, scope, safe, page, time_range="", language=""):
     fields={"q":q,"format":"json","categories":CATEGORIES[scope],"safesearch":safe,"pageno":page}
     if time_range:fields["time_range"]=time_range
+    if language:fields["language"]=language
     payload=urllib.parse.urlencode(fields).encode()
     base, auth = searxng_target()
     req = urllib.request.Request(base + "/search", data=payload, headers={
@@ -151,7 +156,7 @@ def search(data):
     if not SLOTS.acquire(blocking=False):
         return {"results": [], "sources": {s: "busy" for s in sources}, "page": page}
     try:
-        futures = {s: POOL.submit(library if s=="library" else web, q, scope, safe, page, **({"time_range":data["time_range"]} if s=="web" and data.get("time_range") else {})) for s in sources}
+        futures = {s: POOL.submit(library if s=="library" else web, q, scope, safe, page, **({k:data[k] for k in ("time_range","language") if data.get(k)} if s=="web" else {})) for s in sources}
         status, groups = {}, {}
         for s, future in futures.items():
             try:
@@ -260,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/healthz":
             return self.json(200, {"status":"alive","version":VERSION})
         if self.path == "/api/v1/capabilities":
-            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY")),"authentication_mode":os.environ.get("SEARCH_AUTH_MODE","preview"),"ranking":"reciprocal-rank-fusion","local_calculator":True,"readiness_path":"/api/v1/readiness","time_ranges":["day","month","year"]})
+            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY")),"authentication_mode":os.environ.get("SEARCH_AUTH_MODE","preview"),"ranking":"reciprocal-rank-fusion","local_calculator":True,"readiness_path":"/api/v1/readiness","time_ranges":["day","month","year"],"web_languages":LANGUAGES})
         if self.path in STATIC and os.environ.get("SEARCH_AUTH_MODE","preview")=="preview":
             file, kind = STATIC[self.path]
             return self.send(200, (ROOT/"web"/file).read_bytes(), kind)

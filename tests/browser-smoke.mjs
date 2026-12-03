@@ -69,6 +69,14 @@ try{
   assert.match(await evaluate('document.getElementById("results").textContent'),/Synthetic library result/);
   await evaluate('document.getElementById("result-find").value="";document.getElementById("result-find").dispatchEvent(new Event("input"));document.getElementById("result-sort").value="title";document.getElementById("result-sort").dispatchEvent(new Event("change"))');
   assert.match(await evaluate('document.querySelector(".result a").textContent'),/library/);
+  await evaluate('document.getElementById("result-layout").value="compact";document.getElementById("result-layout").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".result>p")).display'),"none");
+  await evaluate('document.querySelector(".result-actions button:last-child").click()');
+  assert.equal(await evaluate('document.getElementById("detail-dialog").open'),true);
+  assert.match(await evaluate('document.getElementById("detail-snippet").textContent'),/Public fixture/);
+  assert.equal(await evaluate('document.getElementById("detail-open").rel'),"noopener noreferrer");
+  await evaluate('document.getElementById("detail-close").click();document.getElementById("result-layout").value="standard";document.getElementById("result-layout").dispatchEvent(new Event("change"))');
+
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
   assert.equal(await evaluate('sessionStorage.length'),0);
   assert.equal(await evaluate('localStorage.length'),0);
@@ -134,9 +142,26 @@ try{
   assert.equal(await evaluate('document.getElementById("consent").checked'),false);
   await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"/",bubbles:true}))');
   assert.equal(await evaluate('document.activeElement.id'),"q");
+  await evaluate('document.querySelector("[data-scope=images]").click();document.getElementById("q").value="synthetic-locale";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").checked=true;document.getElementById("language").value="fr-CA";document.getElementById("language").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  await evaluate('document.getElementById("access").click();document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.querySelectorAll(".result").length===1');
+  const mediaCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelector(".result-actions button:last-child").click()');
+  assert.match(await evaluate('document.getElementById("detail-meta").textContent'),/1200x800/);
+  assert.match(await evaluate('document.getElementById("detail-meta").textContent'),/Synthetic author/);
+  assert.equal(await evaluate('document.querySelectorAll("#detail-dialog img,#detail-dialog iframe").length'),0);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),mediaCount);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").some(x=>x.name.includes("example.invalid"))'),false);
+  await evaluate('document.getElementById("detail-close").click();document.getElementById("q").value="site:exa";document.getElementById("q").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("suggestions").textContent'),"site:example.org");
+  await evaluate('document.querySelector("[data-scope=library]").click()');
+  assert.equal(await evaluate('document.getElementById("language").value'),"");
+  assert.equal(await evaluate('document.getElementById("language-label").hidden'),true);
+  assert.equal(await evaluate('document.getElementById("suggestions").hidden'),true);
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query and pagehide cleanup");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();

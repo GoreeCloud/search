@@ -2,7 +2,7 @@
 import json
 import sys
 from cli import query
-from search import VERSION, SCOPES, validate
+from search import VERSION, SCOPES, LANGUAGES, validate
 from search_features import calculate
 from unit_tools import convert
 
@@ -16,6 +16,7 @@ TOOL = {
         "scope": {"type": "string", "enum": list(SCOPES), "default": "library"},
         "safe": {"type": "integer", "enum": [1, 2], "default": 2},
         "page": {"type": "integer", "minimum": 1, "maximum": 10, "default": 1},
+        "language": {"type":"string","enum":list(LANGUAGES),"default":""},
         "time_range": {"type": "string", "enum": ["","day","month","year"], "default": ""},
         "confirm_upstream": {"type": "boolean", "default": False}}},
     "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True}
@@ -74,14 +75,15 @@ class Session:
                 return self.error(rid, -32602, "Unknown tool")
             a = params.get("arguments", {})
             try:
-                if not isinstance(a, dict) or set(a) - {"q","scope","safe","page","confirm_upstream","time_range"}:
+                if not isinstance(a, dict) or set(a) - {"q","scope","safe","page","confirm_upstream","time_range","language"}:
                     raise ValueError()
                 scope = a.get("scope", "library")
                 data = {"q": a.get("q"), "scope": scope, "safe": a.get("safe", 2),
                         "page": a.get("page", 1), "confirm_upstream": a.get("confirm_upstream", False)}
-                if "time_range" in a:data["time_range"]=a["time_range"]
+                for k in ("time_range","language"):
+                    if k in a:data[k]=a[k]
                 validate(data)
-                value = query(data["q"], scope, data["safe"], data["page"], data["confirm_upstream"], **({"time_range":data["time_range"]} if data.get("time_range") else {}))
+                value = query(data["q"], scope, data["safe"], data["page"], data["confirm_upstream"], **{k:data[k] for k in ("time_range","language") if data.get(k)})
                 result = {"content": [{"type":"text","text":json.dumps(value,ensure_ascii=True)}], "isError": False}
             except Exception:
                 result = {"content":[{"type":"text","text":"Search unavailable, invalid arguments, or external-search consent missing."}], "isError":True}

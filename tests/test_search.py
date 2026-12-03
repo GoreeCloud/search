@@ -17,6 +17,23 @@ class Contract(unittest.TestCase):
         for value in ("week","invalid",True):
             with self.assertRaises(ValueError):search.validate({"q":"test","confirm_upstream":True,"time_range":value})
         with self.assertRaises(ValueError):search.validate({"q":"test","scope":"library","time_range":"day"})
+    @patch("search.library",return_value=([],False))
+    @patch("search.web",return_value=([],False))
+    def test_language_scope(self,web,library):
+        search.search({"q":"test","scope":"all","confirm_upstream":True,"language":"en-US"})
+        web.assert_called_once_with("test","all",2,1,language="en-US")
+        library.assert_called_once_with("test","all",2,1)
+        for val in ("invalid","en-US&safe=0",True):
+            with self.assertRaises(ValueError):search.validate({"q":"test","confirm_upstream":True,"language":val})
+        with self.assertRaises(ValueError):search.validate({"q":"test","scope":"library","language":"en"})
+    @patch("search.OPENER")
+    def test_language_form(self,opener):
+        from unittest.mock import MagicMock
+        from urllib.parse import parse_qs
+        response=MagicMock();opener.open.return_value.__enter__.return_value=response
+        response.read.return_value=b'{"results":[]}'
+        search.web("test","web",2,1,language="fr-CA")
+        self.assertEqual(parse_qs(opener.open.call_args.args[0].data.decode())["language"],["fr-CA"])
     def test_media_metadata_no_embeds(self):
         r=search.result({"url":"https://example.org/a","title":"Image","resolution":"1200x800","img_format":"png","iframe_src":"https://example.invalid/embed","img_src":"https://example.invalid/private","author":"a\u202eb"},"web","images")
         self.assertEqual(r["media"],{"kind":"images","resolution":"1200x800","img_format":"png","author":"ab"})

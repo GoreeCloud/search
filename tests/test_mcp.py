@@ -23,6 +23,12 @@ class Protocol(unittest.TestCase):
         q.return_value={"results":[],"sources":{"library":"ok"}}
         r=self.request(s,"tools/call",{"name":"search_web","arguments":{"q":"test"}})
         self.assertFalse(r["result"]["isError"]);q.assert_called_once_with("test","library",2,1,False)
+    @patch("mcp_server.query")
+    def test_language_forwarding(self,q):
+        s=self.ready();q.return_value={"results":[]}
+        r=self.request(s,"tools/call",{"name":"search_web","arguments":{"q":"test","scope":"web","confirm_upstream":True,"language":"fr-CA"}})
+        self.assertFalse(r["result"]["isError"])
+        q.assert_called_once_with("test","web",2,1,True,language="fr-CA")
     def test_list_and_unknown(self):
         s=self.ready()
         self.assertEqual(self.request(s,"tools/list")["result"]["tools"][0]["name"],"search_web")
