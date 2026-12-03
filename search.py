@@ -84,6 +84,19 @@ def validate(data):
         raise ValueError("invalid web language or region")
     return q.strip(), scope, safe, page
 
+def publication_day(value):
+    """Normalize explicit calendar dates only; never infer timezones or relative dates."""
+    import datetime,re
+    if not isinstance(value,str) or len(value)>80:return None
+    try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value):
+            return datetime.date.fromisoformat(value).isoformat()
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",value):
+            stamp=datetime.datetime.fromisoformat(value.replace("Z","+00:00"))
+            return stamp.astimezone(datetime.timezone.utc).date().isoformat()
+    except (ValueError,OverflowError):pass
+    return None
+
 def result(item, source, scope=None):
     if not isinstance(item, dict):
         return None
@@ -109,6 +122,9 @@ def result(item, source, scope=None):
         for key in ("resolution","img_format","author","pubdate"):
             value=text(key,100)
             if value:media[key]=value
+        if scope=="news":
+            day=publication_day(item.get("pubdate"))
+            if day:media["publication_day"]=day
         if scope=="videos":
             duration=item.get("duration")
             # Normalize only known bounded integer seconds or clock strings; no remote player.

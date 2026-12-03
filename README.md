@@ -76,3 +76,7 @@ Type site: followed by a domain prefix to get local domain suggestions from curr
 ## Media gallery and local dates
 
 Gallery mode uses metadata cards, not thumbnails. Image/video tiles display available resolution/duration and open the local details panel; no external media loads, proxy or playback. Video duration is optional, validated and inert. For offline date arithmetic use e.g. 2024-02-28 + 1 day or days between 2024-02-28 and 2024-03-01. CLI python3 cli.py --date '2024-02-28 + 1 day'; MCP date_local with expression. Explicit ISO Gregorian dates only, signed end-minus-start difference, maximum addition/subtraction 36600 days, no clock/timezone assumptions.
+
+## Preferences, site search and news ordering
+
+Explicitly save bounded appearance, scope, safe search, language/region, recency, layout, sort and local-suggestion preferences. Legacy three-field preferences migrate to defaults for missing fields; unknown fields are discarded. Reset clears storage and restores defaults. Search this site in web-result details prepares a new site:domain query, never carries forward a private query, and requires a new external consent and submission. News newest sorting is current-page only, using validated ISO calendar dates or UTC dates from timezone-bearing ISO timestamps; unknown dates remain last without invented dates. No article or media fetch. SearXNG image proxy is enabled in canonical infrastructure documentation, but the existing Search gateway does not authorize its path; do not broaden gateway policy or add arbitrary URL fetching.

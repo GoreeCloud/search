@@ -39,6 +39,10 @@ class Contract(unittest.TestCase):
         self.assertEqual(r["media"],{"kind":"images","resolution":"1200x800","img_format":"png","author":"ab"})
         self.assertNotIn("example.invalid",str(r))
         self.assertNotIn("media",search.result({"url":"https://example.org/a","author":"a"},"library","images"))
+    def test_news_publication_day(self):
+        for raw,day in [("2024-02-29","2024-02-29"),("2026-12-01T23:30:00-02:00","2026-12-02"),("2025-02-29",None),("yesterday",None),("2026-12-01T23:30:00",None)]:
+            r=search.result({"url":"https://example.org/news","pubdate":raw},"web","news")
+            self.assertEqual(r["media"].get("publication_day"),day)
     def test_video_duration(self):
         for duration,expected in [(3661,"1:01:01"),("12:34","12:34"),(True,None),("<script>",None),(-1,None)]:
             item={"url":"https://example.org/video","duration":duration,"iframe_src":"https://example.invalid/player"}
