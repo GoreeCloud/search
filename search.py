@@ -109,6 +109,15 @@ def result(item, source, scope=None):
         for key in ("resolution","img_format","author","pubdate"):
             value=text(key,100)
             if value:media[key]=value
+        if scope=="videos":
+            duration=item.get("duration")
+            # Normalize only known bounded integer seconds or clock strings; no remote player.
+            if type(duration) is int and 0<duration<=604800:
+                h,rest=divmod(duration,3600);m,sec=divmod(rest,60)
+                media["duration"]=f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+            elif isinstance(duration,str) and len(duration)<=12:
+                import re
+                if re.fullmatch(r"(?:[0-9]{1,3}:)?[0-5]?[0-9]:[0-5][0-9]",duration):media["duration"]=duration
         out["media"]=media
     return out
 
@@ -214,7 +223,7 @@ def readiness():
         SLOTS.release()
 
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/local-tools.js": ("local-tools.js", "text/javascript; charset=utf-8"), "/collection-tools.js": ("collection-tools.js", "text/javascript; charset=utf-8"), "/unit-definitions.js": ("unit-definitions.js", "text/javascript; charset=utf-8"), "/unit-tools.js": ("unit-tools.js", "text/javascript; charset=utf-8"), "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
+          "/local-tools.js": ("local-tools.js", "text/javascript; charset=utf-8"), "/date-tools.js": ("date-tools.js", "text/javascript; charset=utf-8"), "/collection-tools.js": ("collection-tools.js", "text/javascript; charset=utf-8"), "/unit-definitions.js": ("unit-definitions.js", "text/javascript; charset=utf-8"), "/unit-tools.js": ("unit-tools.js", "text/javascript; charset=utf-8"), "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
           "/app.css": ("app.css", "text/css; charset=utf-8"), "/tokens.css": ("tokens.css", "text/css; charset=utf-8")}
 class Handler(BaseHTTPRequestHandler):
     def setup(self):

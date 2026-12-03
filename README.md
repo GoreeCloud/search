@@ -72,3 +72,7 @@ Import a v1 collection JSON into the temporary tab collection; validate exact fi
 Select an explicit web language/region preference in the browser or use CLI --language en-US and MCP language. The fixed allowlist is validated before sending SearXNG's documented language parameter; library is never locale-filtered, including combined search. Changing locale resets external consent. Result details display inert metadata and a deliberate original-destination link, with no automatic media loads or arbitrary server proxy. Compact layout hides snippets in the list while retaining them in details. Copy link requires an explicit action and browser clipboard support. No image thumbnails are fetched. Provider locale behavior varies.
 
 Type site: followed by a domain prefix to get local domain suggestions from currently loaded web results in web-only scopes. No remote autocomplete or automatic submission.
+
+## Media gallery and local dates
+
+Gallery mode uses metadata cards, not thumbnails. Image/video tiles display available resolution/duration and open the local details panel; no external media loads, proxy or playback. Video duration is optional, validated and inert. For offline date arithmetic use e.g. 2024-02-28 + 1 day or days between 2024-02-28 and 2024-03-01. CLI python3 cli.py --date '2024-02-28 + 1 day'; MCP date_local with expression. Explicit ISO Gregorian dates only, signed end-minus-start difference, maximum addition/subtraction 36600 days, no clock/timezone assumptions.

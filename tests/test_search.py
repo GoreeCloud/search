@@ -39,6 +39,12 @@ class Contract(unittest.TestCase):
         self.assertEqual(r["media"],{"kind":"images","resolution":"1200x800","img_format":"png","author":"ab"})
         self.assertNotIn("example.invalid",str(r))
         self.assertNotIn("media",search.result({"url":"https://example.org/a","author":"a"},"library","images"))
+    def test_video_duration(self):
+        for duration,expected in [(3661,"1:01:01"),("12:34","12:34"),(True,None),("<script>",None),(-1,None)]:
+            item={"url":"https://example.org/video","duration":duration,"iframe_src":"https://example.invalid/player"}
+            result=search.result(item,"web","videos")
+            self.assertEqual(result["media"].get("duration"),expected)
+            self.assertNotIn("example.invalid",str(result))
     def test_urls(self):
         for url in ["javascript:alert(1)","data:text/plain,a","https://a:b@example.com","https://example.com/\n"]:
             self.assertIsNone(search.result({"url":url},"web"))

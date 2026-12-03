@@ -1,0 +1,10 @@
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import assert from "node:assert/strict";
+const context=vm.createContext({});context.window=context;
+vm.runInContext(readFileSync("web/date-tools.js","utf8"),context);
+const examples=["2024-02-28 + 1 day","2025-02-29 + 1 day","0001-01-01 + 1 day","9999-12-31 + 1 day","2026-01-01 - 1 day","days between 2024-02-28 and 2024-03-01","days between 2024-03-01 and 2024-02-28","2026-01-01 + 36601 days","today + 1 day"];
+const expected=JSON.parse(execFileSync("python3",["-c","import json,sys;from date_tools import date_calculate;print(json.dumps([date_calculate(x) for x in json.loads(sys.argv[1])]))",JSON.stringify(examples)],{encoding:"utf8"}));
+assert.deepEqual(JSON.parse(JSON.stringify(examples.map(x=>context.dateCalculate(x)))),expected);
+console.log("Browser/Python calendar arithmetic parity PASS");
