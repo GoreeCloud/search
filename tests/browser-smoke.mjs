@@ -89,7 +89,7 @@ try{
   assert.equal(await evaluate('document.body.dataset.gcTheme'),"dark");
   assert.equal(await evaluate('document.getElementById("brand").getAttribute("src")'),"/logo-dark.svg");
   await evaluate('document.getElementById("settings").click();document.getElementById("save-prefs").click()');
-  assert.deepEqual(await evaluate('JSON.parse(localStorage.getItem("gc-search-preferences"))'),{theme:"dark",safe:2,scope:"all"});
+  assert.deepEqual(await evaluate('JSON.parse(localStorage.getItem("gc-search-preferences"))'),{theme:"dark",safe:2,scope:"all",layout:"standard",sort:"title",language:"",period:"",suggestions:true});
   await evaluate('document.getElementById("settings-close").click();document.getElementById("access").click();document.getElementById("lock").click()');
   assert.equal(await evaluate('document.getElementById("results").children.length'),0);
   assert.equal(await evaluate('document.getElementById("q").value'),"");
@@ -176,9 +176,25 @@ try{
   await evaluate('document.getElementById("detail-close").click()');
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+  await evaluate('document.querySelector("[data-scope=news]").click();document.getElementById("q").value="synthetic-news";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.querySelectorAll(".result").length===3');
+  await evaluate('document.getElementById("result-sort").value="newest";document.getElementById("result-sort").dispatchEvent(new Event("change"))');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".result>a")].map(x=>x.textContent)'),["Newer news","Older news","Undated news"]);
+  const siteCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelector(".result-actions button:last-child").click();document.getElementById("detail-site").click()');
+  assert.equal(await evaluate('document.getElementById("q").value'),"site:example.org ");
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),siteCount);
+  await evaluate('document.getElementById("settings").click();document.getElementById("show-suggestions").click();document.getElementById("save-prefs").click()');
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("gc-search-preferences")).suggestions'),false);
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("gc-search-preferences")).sort'),"newest");
+  await evaluate('document.getElementById("clear-prefs").click()');
+  assert.equal(await evaluate('localStorage.getItem("gc-search-preferences")'),null);
+  assert.equal(await evaluate('document.getElementById("show-suggestions").checked'),true);
+  assert.equal(await evaluate('document.getElementById("result-layout").value'),"standard");
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery and pagehide cleanup");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery, news date sorting, site search, preference reset and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();
