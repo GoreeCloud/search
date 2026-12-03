@@ -34,6 +34,9 @@ try{
   await cdp("Page.navigate",{url:"http://127.0.0.1:"+port});
   await wait('document.readyState==="complete" && !!document.getElementById("q")');
   assert.equal(await evaluate('document.title'),"GoreeCloud Search");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= 320 && innerWidth === 320'),true,"320 CSS pixel initial reflow");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const key=async(key,code,virtualKey)=>{for(const type of ["keyDown","keyUp"])await cdp("Input.dispatchKeyEvent",{type,key,code,windowsVirtualKeyCode:virtualKey})};
   await key("Tab","Tab",9);
   assert.equal(await evaluate('document.activeElement.className'),"skip-link");
@@ -81,9 +84,21 @@ try{
   await evaluate('document.querySelector("[data-scope=all]").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("access-dialog").open');
   assert.match(await evaluate('document.getElementById("status").textContent'),/preview access key/);
+  const accessAX=await cdp("Accessibility.getFullAXTree");
+  assert(accessAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Preview access"));
+  assert(accessAX.nodes.some(n=>!n.ignored&&n.name?.value==="Access key"));
+  await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('(()=>{const r=document.getElementById("access-dialog").getBoundingClientRect();return r.left>=0&&r.right<=320&&r.top>=0&&r.bottom<=568})()'),true);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
   assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= 320 && innerWidth === 320'),true,"320 CSS pixel results reflow");
+  const resultAX=await cdp("Accessibility.getFullAXTree");
+  assert(resultAX.nodes.some(n=>!n.ignored&&n.role?.value==="status"));
+  assert(resultAX.nodes.some(n=>!n.ignored&&n.name?.value==="Synthetic web result"&&n.role?.value==="link"));
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const resourceCount=await evaluate('performance.getEntriesByType("resource").length');
   await evaluate('document.querySelector(".result-actions button").click()');
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (1)");
@@ -114,6 +129,12 @@ try{
   await evaluate('document.querySelector(".result-actions button:last-child").click()');
   assert.equal(await evaluate('document.getElementById("detail-dialog").open'),true);
   assert.match(await evaluate('document.getElementById("detail-snippet").textContent'),/Public fixture/);
+  const detailAX=await cdp("Accessibility.getFullAXTree");
+  assert(detailAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Synthetic library result"));
+  await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('(()=>{const r=document.getElementById("detail-dialog").getBoundingClientRect();return r.left>=0&&r.right<=320&&r.top>=0&&r.bottom<=568})()'),true);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  console.log("Accessibility: 320 CSS pixel home/results reflow, access and detail dialog names/bounds PASS");
   assert.equal(await evaluate('document.getElementById("detail-open").rel'),"noopener noreferrer");
   await evaluate('document.getElementById("detail-close").click();document.getElementById("result-layout").value="standard";document.getElementById("result-layout").dispatchEvent(new Event("change"))');
 
@@ -175,13 +196,24 @@ try{
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),advancedCount);
   await evaluate('document.querySelector("[data-scope=library]").click()');
   assert.equal(await evaluate('document.getElementById("advanced").hidden'),true);
-  await evaluate('document.getElementById("q").blur();document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"?",bubbles:true}))');
+  await evaluate('document.getElementById("settings").focus()');
+  for(const printable of ["/","?","q","k","w","s","l"]){
+    assert.equal(await evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:${JSON.stringify(printable)},bubbles:true,cancelable:true}))`),true);
+    assert.equal(await evaluate('document.activeElement.id'),"settings");
+    assert.equal(await evaluate('document.querySelector("dialog[open]")===null'),true);
+  }
+  await evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"k",altKey:true,bubbles:true,cancelable:true}))');
   assert.equal(await evaluate('document.getElementById("shortcuts-dialog").open'),true);
+  assert.equal(await evaluate('document.getElementById("shortcuts").getAttribute("aria-keyshortcuts")'),"Alt+K");
   await evaluate('document.getElementById("shortcuts-close").click();document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"w",altKey:true,bubbles:true}))');
   assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
   assert.equal(await evaluate('document.getElementById("consent").checked'),false);
-  await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"/",bubbles:true}))');
+  await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"q",altKey:true,bubbles:true,cancelable:true}))');
   assert.equal(await evaluate('document.activeElement.id'),"q");
+  assert.equal(await evaluate('document.getElementById("q").getAttribute("aria-keyshortcuts")'),"Alt+Q");
+  assert.equal(await evaluate('document.getElementById("q").dispatchEvent(new KeyboardEvent("keydown",{key:"k",altKey:true,bubbles:true,cancelable:true}))'),true);
+  assert.equal(await evaluate('document.getElementById("shortcuts-dialog").open'),false);
+  console.log("Accessibility: modifier-only shortcuts, documented bindings, no printable interception PASS");
   await evaluate('document.querySelector("[data-scope=images]").click();document.getElementById("q").value="synthetic-locale";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").checked=true;document.getElementById("language").value="fr-CA";document.getElementById("language").dispatchEvent(new Event("change"))');
   assert.equal(await evaluate('document.getElementById("consent").checked'),false);
   await evaluate('document.getElementById("access").click();document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');

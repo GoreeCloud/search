@@ -207,10 +207,12 @@ for(const dialog of document.querySelectorAll("dialog"))dialog.addEventListener(
 document.addEventListener("keydown",e=>{
   const target=e.target;
   if(e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.getModifierState("AltGraph")||target?.isContentEditable||["INPUT","SELECT","TEXTAREA"].includes(target?.tagName)||document.querySelector("dialog[open]"))return;
-  if(!e.altKey&&e.key==="/"){e.preventDefault();el("q").focus()}
-  else if(!e.altKey&&e.key==="?"){e.preventDefault();el("shortcuts").click()}
-  else if(e.altKey&&!e.shiftKey&&["l","w","s"].includes(e.key.toLowerCase())){
+  // No unmodified printable-character shortcuts (WCAG 2.2 SC 2.1.4).
+  if(e.altKey&&!e.shiftKey&&["q","k","l","w","s"].includes(e.key.toLowerCase())){
     e.preventDefault();const key=e.key.toLowerCase();
-    if(key==="s")el("saved").click();else buttons.find(b=>b.dataset.scope===(key==="l"?"library":"web"))?.click();
+    if(key==="q")el("q").focus();
+    else if(key==="k")el("shortcuts").click();
+    else if(key==="s")el("saved").click();
+    else buttons.find(b=>b.dataset.scope===(key==="l"?"library":"web"))?.click();
   }
 });
