@@ -27,7 +27,8 @@
     ],
     "default_scope": "library",
     "local_tools": [
-      "calculate_local"
+      "calculate_local",
+      "convert_local"
     ]
   },
   "privacy": {
