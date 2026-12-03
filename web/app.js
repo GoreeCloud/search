@@ -61,7 +61,7 @@ function renderSaved(){
     const row=document.createElement("div");row.className="saved-item";
     const a=document.createElement("a");a.href=key;a.target="_blank";a.rel="noopener noreferrer";a.textContent=item.title;
     const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.setAttribute("aria-label","Remove "+item.title);
-    remove.addEventListener("click",()=>{savedItems.delete(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-clear").focus()});
+    remove.addEventListener("click",()=>{savedItems.delete(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-close").focus()});
     row.append(a,remove);container.append(row);
   }
   el("saved-clear").disabled=!savedItems.size;el("saved-export").disabled=!savedItems.size;
@@ -194,6 +194,16 @@ async function run(params){
 }
 el("search").addEventListener("submit",e=>{e.preventDefault();page=1;active={q:el("q").value.trim(),scope,safe:Number(el("safe").value),page,confirm_upstream:scope!=="library"&&el("consent").checked,...(el("period").value?{time_range:el("period").value}:{}),...(el("language").value?{language:el("language").value}:{})};run(active)});
 for(const [id,delta] of [["prev",-1],["next",1]])el(id).addEventListener("click",()=>{if(active){page=Math.max(1,Math.min(10,page+delta));active={...active,page};run(active)}});
+// Keep keyboard focus within the active modal. Native Escape closes it.
+for(const dialog of document.querySelectorAll("dialog"))dialog.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return;
+  const stops=[...dialog.querySelectorAll("button, input, select, textarea, a[href], [tabindex]")]
+    .filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length>0);
+  if(!stops.length)return;
+  const first=stops[0],last=stops.at(-1),focused=document.activeElement;
+  if(e.shiftKey&&focused===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&focused===last){e.preventDefault();first.focus()}
+});
 document.addEventListener("keydown",e=>{
   const target=e.target;
   if(e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.getModifierState("AltGraph")||target?.isContentEditable||["INPUT","SELECT","TEXTAREA"].includes(target?.tagName)||document.querySelector("dialog[open]"))return;

@@ -34,6 +34,46 @@ try{
   await cdp("Page.navigate",{url:"http://127.0.0.1:"+port});
   await wait('document.readyState==="complete" && !!document.getElementById("q")');
   assert.equal(await evaluate('document.title'),"GoreeCloud Search");
+  const key=async(key,code,virtualKey)=>{for(const type of ["keyDown","keyUp"])await cdp("Input.dispatchKeyEvent",{type,key,code,windowsVirtualKeyCode:virtualKey})};
+  await key("Tab","Tab",9);
+  assert.equal(await evaluate('document.activeElement.className'),"skip-link");
+  await key("Enter","Enter",13);
+  assert.equal(await evaluate('document.activeElement.id'),"q");
+  await cdp("Accessibility.enable");
+  for(const [id,name] of [["settings","Search settings"],["shortcuts","Keyboard shortcuts"],["saved","Saved results"]]){
+    await evaluate('document.getElementById('+JSON.stringify(id)+').focus();document.getElementById('+JSON.stringify(id)+').click()');
+    const ax=await cdp("Accessibility.getFullAXTree");
+    assert(ax.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value===name),"named dialog "+name);
+    await key("Tab","Tab",9);
+    assert.equal(await evaluate('!!document.activeElement.closest("dialog[open]")'),true);
+    await key("Escape","Escape",27);
+    assert.equal(await evaluate('document.querySelector("dialog[open]")===null'),true);
+    assert.equal(await evaluate('document.activeElement.id'),id);
+  }
+  await evaluate('document.getElementById("q").focus()');
+  const contrastChecks=await evaluate(`(()=>{
+    const rgb=s=>s.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+    const lum=s=>rgb(s).reduce((r,v,i)=>r+v*[0.2126,0.7152,0.0722][i],0);
+    const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+    const result=[];
+    for(const theme of ["light","dark"]){
+      document.body.dataset.gcTheme=theme;
+      const style=getComputedStyle(document.body),c=style.getPropertyValue("--gc-canvas"),surface=style.getPropertyValue("--gc-surface");
+      // Resolve the actual computed CSS colors (tokens may be hex).
+      const probe=document.createElement("span");document.body.append(probe);
+      const color=v=>{probe.style.color=v;return getComputedStyle(probe).color};
+      for(const bg of [c,surface]){
+        for(const fg of ["--gc-text","--gc-text-soft"])result.push({theme,kind:fg,ratio:ratio(color(style.getPropertyValue(fg)),color(bg)),min:4.5});
+        for(const fg of ["--gc-outline","--gc-focus-ring"])result.push({theme,kind:fg,ratio:ratio(color(style.getPropertyValue(fg)),color(bg)),min:3});
+      }
+      probe.remove();
+    }
+    document.body.dataset.gcTheme="light";return result;
+  })()`);
+  assert.equal(contrastChecks.length,16);
+  for(const check of contrastChecks)assert(check.ratio>=check.min,JSON.stringify(check));
+  console.log("Accessibility: skip link, named dialogs, keyboard focus, Escape restoration and 16 token contrast checks PASS");
+
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
   await evaluate('document.getElementById("q").value="fixture";document.querySelector("#search button[type=submit]").click()');
   assert.equal(await evaluate('document.getElementById("consent").validity.valueMissing'),true);

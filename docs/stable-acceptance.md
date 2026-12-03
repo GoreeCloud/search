@@ -8,9 +8,9 @@ Owner requested stabilization on December 3, 2026. Feature additions are frozen;
 | Offline functionality | Full Python tests, calculator/unit/date parity, bounded collection checks, Chrome smoke and official MCP SDK interoperability. |
 | Request security | Existing consent, bearer, scope, TLS and rate tests are useful; review ambiguous HTTP framing/headers and duplicate JSON keys; bound upstream and request lifetimes; verify overload recovery. Hardening change not yet admitted. |
 | Session privacy | Recheck lock, navigation, import lifecycle, authorization failure, persistence exclusions and no automatic external media loading. |
-| UI and accessibility | Current mobile/desktop Chrome smoke; require manual keyboard/focus, screen-reader and contrast review against canonical GC UI. |
+| UI and accessibility | Chrome accessibility-tree names, real keyboard skip link, dialog focus containment and Escape restoration, and 16 light/dark token contrast checks added. Manual screen-reader and comprehensive visual/accessibility acceptance remain open. |
 | Private staging | Existing approved stage is prior revision 4133d28; verify exact latest candidate in approved scope with protected configuration, TLS, both actual backends, outage, rollback and log redaction. No scope expansion. |
-| Durable recovery | Prior logical public-index restore drill passed. Current staging index uses tmpfs; prove persistent storage restart, backup restore, scoped credentials and recovery before production. |
+| Durable recovery | Prior logical public-index restore drill and isolated persistent-volume restart drill passed. Current staging index uses tmpfs; production-equivalent combined backup/restore/restart and persistent staging storage remain open. |
 | Identity | Synthetic introspection tests only. Live scoped access token, revocation, token type rejection and human SSO/logout remain unqualified. Owner deferred credential changes. |
 | Mesh / MIPS | Manifest and owner-local stdio are not deployed registration. Validate scoped Mesh consumers, GoreeShield privacy, Wardveil security and GC UI integration. |
 | Hosting / operations | Approve production domain, TLS ingress, least privilege, edge limits, logs, health, backups and rollback; staging TLS leaf expires 2026-12-10 05:07 UTC. Do not expose preview credentials to public traffic. |
