@@ -5,6 +5,7 @@ from cli import query
 from search import VERSION, SCOPES, LANGUAGES, validate
 from search_features import calculate
 from unit_tools import convert
+from date_tools import date_calculate
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LINE = 16384
@@ -30,6 +31,8 @@ CALC_TOOL={
 }
 
 CONVERT_TOOL={**CALC_TOOL,"name":"convert_local","description":"Convert supported physical or digital units locally. No network or currency conversion."}
+
+DATE_TOOL={**CALC_TOOL,"name":"date_local","description":"Add/subtract calendar days or find signed day difference between explicit ISO Gregorian dates. No clock or network."}
 
 class Session:
     def __init__(self):
@@ -63,11 +66,11 @@ class Session:
             return self.error(rid, -32002, "Initialize first")
         elif method == "tools/list":
             if params.get("cursor"): return self.error(rid, -32602, "Invalid cursor")
-            result = {"tools": [TOOL,CALC_TOOL,CONVERT_TOOL]}
+            result = {"tools": [TOOL,CALC_TOOL,CONVERT_TOOL,DATE_TOOL]}
         elif method == "tools/call":
-            if params.get("name") in (CALC_TOOL["name"],CONVERT_TOOL["name"]):
+            if params.get("name") in (CALC_TOOL["name"],CONVERT_TOOL["name"],DATE_TOOL["name"]):
                 a=params.get("arguments",{})
-                fn=convert if params.get("name")==CONVERT_TOOL["name"] else calculate
+                fn={"calculate_local":calculate,"convert_local":convert,"date_local":date_calculate}[params["name"]]
                 answer=fn(a["expression"]) if isinstance(a,dict) and set(a)=={"expression"} else None
                 result={"content":[{"type":"text","text":json.dumps(answer,ensure_ascii=True) if answer is not None else "Invalid or unsupported local expression."}],"isError":answer is None}
                 return {"jsonrpc":"2.0","id":rid,"result":result}

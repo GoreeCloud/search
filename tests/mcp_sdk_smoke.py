@@ -26,13 +26,16 @@ async def main():
                 info = await client.initialize()
                 assert info.server_info.name == "GoreeCloud Search"
                 tools = await client.list_tools()
-                assert [tool.name for tool in tools.tools] == ["search_web","calculate_local","convert_local"]
+                assert [tool.name for tool in tools.tools] == ["search_web","calculate_local","convert_local","date_local"]
                 arithmetic=await client.call_tool("calculate_local",{"expression":"0.1 + 0.2"})
                 assert not arithmetic.is_error
                 assert json.loads(arithmetic.content[0].text)["result"]=="0.3"
                 converted=await client.call_tool("convert_local",{"expression":"1 mi to km"})
                 assert not converted.is_error
                 assert json.loads(converted.content[0].text)["result"]=="1.609344"
+                date=await client.call_tool("date_local",{"expression":"2024-02-28 + 1 day"})
+                assert not date.is_error
+                assert json.loads(date.content[0].text)["result"]=="2024-02-29"
                 library = await client.call_tool("search_web", {"q": "synthetic"})
                 assert not library.is_error
                 assert json.loads(library.content[0].text)["sources"] == {"library": "ok"}

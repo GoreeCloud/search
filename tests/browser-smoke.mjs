@@ -159,9 +159,26 @@ try{
   assert.equal(await evaluate('document.getElementById("language").value'),"");
   assert.equal(await evaluate('document.getElementById("language-label").hidden'),true);
   assert.equal(await evaluate('document.getElementById("suggestions").hidden'),true);
+  const datesCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("q").value="2024-02-28 + 1 day";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("date-calculate").click()');
+  assert.equal(await evaluate('document.getElementById("date-result").textContent'),"2024-02-29");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),datesCount);
+  await evaluate('document.querySelector("[data-scope=videos]").click();document.getElementById("q").value="fixture";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.querySelectorAll(".result").length===1');
+  const galleryCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("result-layout").value="gallery";document.getElementById("result-layout").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('getComputedStyle(document.getElementById("results")).display'),"grid");
+  assert.match(await evaluate('document.querySelector(".media-tile").textContent'),/1:01:01/);
+  await evaluate('document.querySelector(".media-tile").click()');
+  assert.match(await evaluate('document.getElementById("detail-meta").textContent'),/Duration1:01:01/);
+  assert.equal(await evaluate('document.querySelectorAll("#results img,#results iframe,#detail-dialog img,#detail-dialog iframe").length'),0);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),galleryCount);
+  await evaluate('document.getElementById("detail-close").click()');
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions and pagehide cleanup");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();

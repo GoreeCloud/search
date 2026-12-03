@@ -5,6 +5,7 @@ const savedItems=new Map();
 const MAX_SAVED=50;
 let collectionEpoch=0;
 function localTools(){
+  const date=dateCalculate(el("q").value);el("date-answer").hidden=!date;el("date-result").textContent="";
   const unit=convertLocal(el("q").value);el("conversion").hidden=!unit;el("conversion-result").textContent="";
   const answer=localSearchTools.calc(el("q").value);el("calculator").hidden=!answer;el("calc-result").textContent="";el("calculation").textContent=answer?"Local calculation available":"";
   const options=localSearchTools.suggestions(el("q").value,last,scope);const list=el("suggestions");list.replaceChildren();list.hidden=!options.length;
@@ -14,6 +15,7 @@ function invalidateSearch(){if(controller){controller.abort();controller=null}ac
 el("q").addEventListener("input",()=>{invalidateSearch();localTools()});
 for(const id of ["safe","period","language"])el(id).addEventListener("change",invalidateSearch);el("calculate").addEventListener("click",()=>{const answer=localSearchTools.calc(el("q").value);if(answer){el("calculation").textContent=answer.expression;el("calc-result").textContent=(answer.approximate?"≈ ":"")+answer.result}});
 el("convert").addEventListener("click",()=>{const r=convertLocal(el("q").value);if(r)el("conversion-result").textContent=(r.approximate?"≈ ":"")+r.result+" "+r.unit});
+el("date-calculate").addEventListener("click",()=>{const r=dateCalculate(el("q").value);if(r)el("date-result").textContent=r.result+(r.unit==="days"?" days":"")});
 const advancedIds=["exact-phrase","site-domain","exclude-word","file-type"];
 function clearAdvanced(){for(const id of advancedIds)el(id).value="";el("advanced-status").textContent="";el("advanced").open=false}
 el("apply-advanced").addEventListener("click",()=>{
@@ -106,7 +108,7 @@ function clearDetail(){
 }
 function showDetail(item,url){
   clearDetail();el("detail-title").textContent=item.title;el("detail-domain").textContent=item.domain;el("detail-snippet").textContent=item.snippet;
-  const fields=[["Source",(item.sources||[item.source]).join(", ")],["Type",item.media?.kind],["Resolution",item.media?.resolution],["Format",item.media?.img_format],["Author",item.media?.author],["Published",item.media?.pubdate]];
+  const fields=[["Source",(item.sources||[item.source]).join(", ")],["Type",item.media?.kind],["Resolution",item.media?.resolution],["Format",item.media?.img_format],["Duration",item.media?.duration],["Author",item.media?.author],["Published",item.media?.pubdate]];
   for(const [key,value] of fields)if(typeof value==="string"&&value){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key;dd.textContent=value;el("detail-meta").append(dt,dd)}
   el("detail-open").href=url.href;el("detail-dialog").showModal()
 }
@@ -127,12 +129,20 @@ function render(){
 
     const article=document.createElement("article");article.className="result";
     const domain=document.createElement("div");domain.className="domain";domain.textContent=item.domain+((item.sources||[item.source]).includes("library")?" · Public library":"");
+    if(item.media&&["images","videos"].includes(item.media.kind)){
+      const tile=document.createElement("button");tile.type="button";tile.className="media-tile";
+      tile.setAttribute("aria-label","Inspect "+item.media.kind+" result: "+item.title);
+      const label=document.createElement("strong");label.textContent=item.media.kind==="images"?"Image":"Video";
+      const info=document.createElement("span");info.textContent=item.media.kind==="images"?(item.media.resolution||"Image details"):(item.media.duration||"Video details");
+      const note=document.createElement("small");note.textContent="Remote media not loaded";
+      tile.append(label,info,note);tile.addEventListener("click",()=>showDetail(item,url));article.append(tile);
+    }
     const a=document.createElement("a");a.href=url.href;a.textContent=item.title;a.rel="noopener noreferrer";a.target="_blank";
     const p=document.createElement("p");p.textContent=item.snippet;
     article.append(domain,a,p);
     if(item.media&&["images","videos","news"].includes(item.media.kind)){
       const meta=document.createElement("p");meta.className="media-meta";
-      const fields=[{images:"Image",videos:"Video",news:"News"}[item.media.kind],item.media.resolution,item.media.img_format,item.media.author,item.media.pubdate].filter(x=>typeof x==="string"&&x.length);
+      const fields=[{images:"Image",videos:"Video",news:"News"}[item.media.kind],item.media.resolution,item.media.img_format,item.media.duration,item.media.author,item.media.pubdate].filter(x=>typeof x==="string"&&x.length);
       meta.textContent=fields.join(" · ");article.append(meta);
     }
     const actions=document.createElement("div");actions.className="result-actions";
