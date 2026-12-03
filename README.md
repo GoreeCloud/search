@@ -54,3 +54,7 @@ The new bounded versioned index_bundle.py exports public records plus five allow
 Opt-in loopback-only resource-server mode uses fixed HTTPS Authentik introspection and explicit per-operation scopes. See docs/machine-admission.md. Synthetic tests only; no production OAuth enrollment or gateway route. Preview bearer mode is unchanged and mutually exclusive.
 
 Machine callers can provide a separately enrolled access token via SEARCH_ACCESS_TOKEN (mutually exclusive with preview SEARCH_API_KEY). Machine resource-server mode is API-only and loopback-bound until an approved TLS ingress is qualified. The regression suite includes a disposable TLS issuer with no production credentials.
+
+## Local research workspace
+
+Save up to 50 links in the current tab, filter the loaded page by title/domain/snippet, and sort locally by relevance, title or domain. No extra requests or history storage. Saved links are cleared on lock, authorization denial or pagehide. The collection is not a durable bookmark store. Combined results carry separate source variants when merged, so a library-only view uses library content rather than a web snippet. Distinct fragments, unknown query parameters and query order are preserved during deduplication. MCP calculate_local evaluates bounded decimal expressions without calling any backend. Existing search_web remains available. No change to production credentials or routing.

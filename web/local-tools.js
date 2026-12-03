@@ -16,7 +16,7 @@ window.localSearchTools={
   const neg=(n<0n)!==(den<0n);n=n<0n?-n:n;den=den<0n?-den:den;
   let out=String(n/den),rem=n%den,frac="";
   for(let i=0;i<16&&rem;i++){rem*=10n;frac+=String(rem/den);rem%=den}
-  return {expression:text.trim(),result:(neg&&n?"-":"")+out+(frac?"."+frac:""),approximate:rem!==0n};
+  return {expression:text.trim(),result:(neg&&(out!=="0"||/[1-9]/.test(frac))?"-":"")+out+(frac.replace(/0+$/,"")?"."+frac.replace(/0+$/,""):""),approximate:rem!==0n};
  },
  suggestions(prefix,items){
   const q=prefix.trim().toLocaleLowerCase();if(q.length<2||q.length>100)return [];

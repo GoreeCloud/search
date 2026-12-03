@@ -25,12 +25,16 @@
       "2025-03-26",
       "2024-11-05"
     ],
-    "default_scope": "library"
+    "default_scope": "library",
+    "local_tools": [
+      "calculate_local"
+    ]
   },
   "privacy": {
     "query_history": false,
     "private_index": false,
-    "external_web_consent_required": true
+    "external_web_consent_required": true,
+    "session_only_saved_results": true
   },
   "integration": "manifest only; no Mesh registration or production routing"
 }

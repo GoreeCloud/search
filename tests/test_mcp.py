@@ -27,6 +27,16 @@ class Protocol(unittest.TestCase):
         s=self.ready()
         self.assertEqual(self.request(s,"tools/list")["result"]["tools"][0]["name"],"search_web")
         self.assertEqual(self.request(s,"tools/call",{"name":"delete"})["error"]["code"],-32602)
+    @patch("mcp_server.query")
+    def test_calculate_local(self,query):
+        s=self.ready()
+        r=self.request(s,"tools/call",{"name":"calculate_local","arguments":{"expression":"0.1 + 0.2"}})
+        self.assertFalse(r["result"]["isError"])
+        self.assertEqual(json.loads(r["result"]["content"][0]["text"])["result"],"0.3")
+        for expression in ("1/0","__import__('os')",True):
+            r=self.request(s,"tools/call",{"name":"calculate_local","arguments":{"expression":expression}})
+            self.assertTrue(r["result"]["isError"])
+        query.assert_not_called()
     def test_stdio(self):
         lines=[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}},
                {"jsonrpc":"2.0","method":"notifications/initialized"},
