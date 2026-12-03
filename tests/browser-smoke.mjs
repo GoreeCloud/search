@@ -53,6 +53,16 @@ try{
   // Intercept only the local download boundary; inspect exact generated Blob.
   const exported=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export").click();return JSON.parse(await blob.text())}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
   assert.deepEqual(exported,{format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Synthetic web result"}]});
+  const importCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Duplicate"},{url:"https://example.org/imported",title:"Imported link"}]})],"fixture.json",{type:"application/json"}));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
+  await wait('document.getElementById("saved").textContent==="Saved (2)"');
+  assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Imported link/);
+  assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
+  await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"javascript:alert(1)",title:"Unsafe"}]})],"bad.json"));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
+  await wait('/Import rejected/.test(document.getElementById("saved-status").textContent)');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (2)");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),importCount);
+
 
   await evaluate('document.getElementById("saved-close").click();document.getElementById("result-find").value="example.net";document.getElementById("result-find").dispatchEvent(new Event("input"))');
   assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
@@ -117,9 +127,16 @@ try{
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),advancedCount);
   await evaluate('document.querySelector("[data-scope=library]").click()');
   assert.equal(await evaluate('document.getElementById("advanced").hidden'),true);
+  await evaluate('document.getElementById("q").blur();document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"?",bubbles:true}))');
+  assert.equal(await evaluate('document.getElementById("shortcuts-dialog").open'),true);
+  await evaluate('document.getElementById("shortcuts-close").click();document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"w",altKey:true,bubbles:true}))');
+  assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"/",bubbles:true}))');
+  assert.equal(await evaluate('document.activeElement.id'),"q");
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, offline conversion, advanced query and pagehide cleanup");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();

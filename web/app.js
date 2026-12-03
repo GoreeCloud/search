@@ -3,6 +3,7 @@ const el=id=>document.getElementById(id);
 let scope="web",page=1,active=null,controller=null,last=[],accessKey="";
 const savedItems=new Map();
 const MAX_SAVED=50;
+let collectionEpoch=0;
 function localTools(){
   const unit=convertLocal(el("q").value);el("conversion").hidden=!unit;el("conversion-result").textContent="";
   const answer=localSearchTools.calc(el("q").value);el("calculator").hidden=!answer;el("calc-result").textContent="";el("calculation").textContent=answer?"Local calculation available":"";
@@ -35,11 +36,11 @@ el("access-close").addEventListener("click",()=>{el("access-key").value="";el("a
 el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
 el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
 function resetSession(message){
-  accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();renderSaved();
+  collectionEpoch++;accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();renderSaved();
   el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";localTools();el("consent").checked=false;
   el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";
   el("status").textContent=message;el("access").textContent="Preview access";
-  for(const id of ["access-dialog","saved-dialog","settings-dialog"])if(el(id).open)el(id).close();
+  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog"])if(el(id).open)el(id).close();
 }
 el("lock").addEventListener("click",()=>resetSession("Preview locked."));
 window.addEventListener("pagehide",()=>resetSession("Session cleared."));
@@ -68,8 +69,27 @@ el("saved-export").addEventListener("click",()=>{
   const a=document.createElement("a");a.href=uri;a.download="goreecloud-search-collection.json";document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(uri),1000);el("saved-status").textContent="Export requested. Keep the downloaded file private.";
 });
+el("saved-import").addEventListener("click",()=>el("saved-file").click());
+el("saved-file").addEventListener("change",async()=>{
+  const file=el("saved-file").files?.[0];el("saved-file").value="";
+  const epoch=++collectionEpoch;
+  if(!file)return;
+  try{
+    if(file.size>262144)throw Error("Collection too large.");
+    const items=parseSearchCollection(await file.text());
+    if(epoch!==collectionEpoch||!el("saved-dialog").open)return;
+    const merged=new Map(savedItems);
+    for(const [url,item] of items)if(!merged.has(url))merged.set(url,item);
+    if(merged.size>MAX_SAVED)throw Error("Collection limit reached.");
+    const added=merged.size-savedItems.size;
+    savedItems.clear();for(const [url,item] of merged)savedItems.set(url,item);
+    renderSaved();render();el("saved-status").textContent=added+" links imported into this tab.";
+  }catch{if(epoch===collectionEpoch&&el("saved-dialog").open)el("saved-status").textContent="Import rejected. Use a valid collection of up to 50 safe links (256 KiB maximum).";}
+});
+el("shortcuts").addEventListener("click",()=>el("shortcuts-dialog").showModal());
+el("shortcuts-close").addEventListener("click",()=>el("shortcuts-dialog").close());
 el("saved-close").addEventListener("click",()=>el("saved-dialog").close());
-el("saved-clear").addEventListener("click",()=>{savedItems.clear();renderSaved();render();el("saved-status").textContent="Collection cleared.";el("saved-close").focus()});
+el("saved-clear").addEventListener("click",()=>{collectionEpoch++;savedItems.clear();renderSaved();render();el("saved-status").textContent="Collection cleared.";el("saved-close").focus()});
 fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("access").hidden=!x.preview_auth_required}).catch(()=>{});
 
 for(const b of buttons)b.addEventListener("click",()=>{
@@ -125,7 +145,7 @@ async function run(params){
   try{
     const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json",...(accessKey?{"Authorization":"Bearer "+accessKey}:{})},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
     const data=await response.json();if(controller!==current)return;
-    if(response.status===401){accessKey="";savedItems.clear();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
+    if(response.status===401){collectionEpoch++;accessKey="";savedItems.clear();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
     if(!data.sources){el("status").textContent=data.error||"Search unavailable.";return}
     const unavailable=Object.entries(data.sources).filter(([,s])=>s!=="ok").map(([s])=>s==="library"?"Public library":"Web");
     if(response.status===503){el("status").textContent="Search unavailable. Try again."+(unavailable.length?" Unavailable sources: "+unavailable.join(", ")+".":"");return}
@@ -136,4 +156,13 @@ async function run(params){
 }
 el("search").addEventListener("submit",e=>{e.preventDefault();page=1;active={q:el("q").value.trim(),scope,safe:Number(el("safe").value),page,confirm_upstream:scope!=="library"&&el("consent").checked,...(el("period").value?{time_range:el("period").value}:{})};run(active)});
 for(const [id,delta] of [["prev",-1],["next",1]])el(id).addEventListener("click",()=>{if(active){page=Math.max(1,Math.min(10,page+delta));active={...active,page};run(active)}});
-document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();el("q").focus()}});
+document.addEventListener("keydown",e=>{
+  const target=e.target;
+  if(e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.getModifierState("AltGraph")||target?.isContentEditable||["INPUT","SELECT","TEXTAREA"].includes(target?.tagName)||document.querySelector("dialog[open]"))return;
+  if(!e.altKey&&e.key==="/"){e.preventDefault();el("q").focus()}
+  else if(!e.altKey&&e.key==="?"){e.preventDefault();el("shortcuts").click()}
+  else if(e.altKey&&!e.shiftKey&&["l","w","s"].includes(e.key.toLowerCase())){
+    e.preventDefault();const key=e.key.toLowerCase();
+    if(key==="s")el("saved").click();else buttons.find(b=>b.dataset.scope===(key==="l"?"library":"web"))?.click();
+  }
+});
