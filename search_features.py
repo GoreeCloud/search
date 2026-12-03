@@ -2,16 +2,20 @@
 import re
 import unicodedata
 from decimal import Decimal, localcontext, DecimalException, ROUND_DOWN
-from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+from urllib.parse import urlsplit, urlunsplit, unquote_plus
 
 TRACKING = {"utm_source","utm_medium","utm_campaign","utm_content","utm_term","utm_id","gclid","fbclid","msclkid"}
 def dedup_key(url):
     p=urlsplit(url)
-    # Only dedup identity changes; never rewrite the actual destination.
-    pairs=parse_qsl(p.query,keep_blank_values=True,max_num_fields=128)
-    remaining=[(k,v) for k,v in pairs if k.lower() not in TRACKING]
-    query=p.query if len(remaining)==len(pairs) else urlencode(remaining)
-    return urlunsplit((p.scheme,p.netloc.lower(),p.path or "/",query,""))
+    # Preserve fragments, raw query encoding/order, and unfamiliar (possibly signed) fields.
+    parts=p.query.split("&") if p.query else []
+    if len(parts)>128:raise ValueError("too many query fields")
+    names=[unquote_plus(x.partition("=")[0]).lower() for x in parts]
+    safe_keys=TRACKING|{"id","page","p","q","lang"}
+    query=p.query
+    if all(n in safe_keys for n in names):
+        query="&".join(x for x,n in zip(parts,names) if n not in TRACKING)
+    return urlunsplit((p.scheme,p.netloc.lower(),p.path or "/",query,p.fragment))
 
 def fuse(groups, sources):
     """Reciprocal rank fusion; score identical URLs across distinct sources once."""
@@ -23,10 +27,11 @@ def fuse(groups, sources):
             except ValueError:key=item["url"]
             if key in seen:continue
             seen.add(key)
-            if key not in ranked:ranked[key]=[0.0,dict(item),[]]
+            if key not in ranked:ranked[key]=[0.0,dict(item),[],{}]
             ranked[key][0]+=1/(60+i)
             ranked[key][2].append(source)
-    return [dict(x[1],sources=x[2]) for x in sorted(ranked.values(),key=lambda x:-x[0])]
+            ranked[key][3][source]=dict(item)
+    return [dict(x[1],sources=x[2],**({"variants":x[3]} if len(x[2])>1 else {})) for x in sorted(ranked.values(),key=lambda x:-x[0])]
 
 def plain_text(value,limit):
     if not isinstance(value,str):return ""

@@ -44,6 +44,22 @@ try{
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
   assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
+  const resourceCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelector(".result-actions button").click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (1)");
+  await evaluate('document.getElementById("saved").click()');
+  assert.equal(await evaluate('document.getElementById("saved-dialog").open'),true);
+  assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
+  await evaluate('document.getElementById("saved-close").click();document.getElementById("result-find").value="example.net";document.getElementById("result-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
+  assert.match(await evaluate('document.getElementById("results").textContent'),/Synthetic library result/);
+  await evaluate('document.getElementById("result-find").value="";document.getElementById("result-find").dispatchEvent(new Event("input"));document.getElementById("result-sort").value="title";document.getElementById("result-sort").dispatchEvent(new Event("change"))');
+  assert.match(await evaluate('document.querySelector(".result a").textContent'),/library/);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
+  assert.equal(await evaluate('sessionStorage.length'),0);
+  assert.equal(await evaluate('localStorage.length'),0);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
+
   await evaluate('document.getElementById("filter").value="library";document.getElementById("filter").dispatchEvent(new Event("change"))');
   assert.equal(await evaluate('document.getElementById("results").children.length'),1);
   assert.match(await evaluate('document.getElementById("results").textContent'),/Synthetic library result/);
@@ -55,6 +71,7 @@ try{
   await evaluate('document.getElementById("settings-close").click();document.getElementById("access").click();document.getElementById("lock").click()');
   assert.equal(await evaluate('document.getElementById("results").children.length'),0);
   assert.equal(await evaluate('document.getElementById("q").value'),"");
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (0)");
   await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("access-dialog").open');
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
@@ -75,9 +92,17 @@ try{
   assert.match(await evaluate('document.getElementById("status").textContent'),/Unavailable sources: Web, Public library/);
   assert.equal(await evaluate('document.getElementById("results").children.length'),0);
   assert.equal(await evaluate('document.getElementById("pages").hidden'),true);
+  await evaluate('document.getElementById("q").value="fixture";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.querySelectorAll(".result").length===2');
+  await evaluate('document.querySelector(".result-actions button").click();window.dispatchEvent(new Event("pagehide"))');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (0)");
+  assert.equal(await evaluate('document.getElementById("q").value'),"");
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),0);
+  await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("access-dialog").open');
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();

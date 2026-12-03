@@ -3,6 +3,7 @@ import json
 import sys
 from cli import query
 from search import VERSION, SCOPES, validate
+from search_features import calculate
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LINE = 16384
@@ -17,6 +18,13 @@ TOOL = {
         "time_range": {"type": "string", "enum": ["","day","month","year"], "default": ""},
         "confirm_upstream": {"type": "boolean", "default": False}}},
     "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True}
+}
+
+CALC_TOOL={
+    "name":"calculate_local",
+    "description":"Evaluate one bounded decimal operation locally. No network or external search.",
+    "inputSchema":{"type":"object","required":["expression"],"additionalProperties":False,"properties":{"expression":{"type":"string","minLength":1,"maxLength":80}}},
+    "annotations":{"readOnlyHint":True,"destructiveHint":False,"openWorldHint":False}
 }
 
 class Session:
@@ -51,8 +59,13 @@ class Session:
             return self.error(rid, -32002, "Initialize first")
         elif method == "tools/list":
             if params.get("cursor"): return self.error(rid, -32602, "Invalid cursor")
-            result = {"tools": [TOOL]}
+            result = {"tools": [TOOL,CALC_TOOL]}
         elif method == "tools/call":
+            if params.get("name")==CALC_TOOL["name"]:
+                a=params.get("arguments",{})
+                answer=calculate(a["expression"]) if isinstance(a,dict) and set(a)=={"expression"} else None
+                result={"content":[{"type":"text","text":json.dumps(answer,ensure_ascii=True) if answer is not None else "Invalid bounded arithmetic expression."}],"isError":answer is None}
+                return {"jsonrpc":"2.0","id":rid,"result":result}
             if params.get("name") != TOOL["name"]:
                 return self.error(rid, -32602, "Unknown tool")
             a = params.get("arguments", {})

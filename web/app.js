@@ -1,12 +1,14 @@
 "use strict";
 const el=id=>document.getElementById(id);
 let scope="web",page=1,active=null,controller=null,last=[],accessKey="";
+const savedItems=new Map();
+const MAX_SAVED=50;
 function localTools(){
   const answer=localSearchTools.calc(el("q").value);el("calculator").hidden=!answer;el("calc-result").textContent="";el("calculation").textContent=answer?"Local calculation available":"";
   const options=localSearchTools.suggestions(el("q").value,last);const list=el("suggestions");list.replaceChildren();list.hidden=!options.length;
   for(const option of options){const b=document.createElement("button");b.type="button";b.textContent=option;b.addEventListener("click",()=>{el("q").value=option;el("q").dispatchEvent(new Event("input"));el("q").focus()});list.append(b)}
 }
-function invalidateSearch(){if(controller){controller.abort();controller=null}active=null;el("pages").hidden=true;el("consent").checked=false}
+function invalidateSearch(){if(controller){controller.abort();controller=null}active=null;el("pages").hidden=true;el("consent").checked=false;if(last.length)el("status").textContent="Previous results · Search again to update.";else el("status").textContent=""}
 el("q").addEventListener("input",()=>{invalidateSearch();localTools()});
 for(const id of ["safe","period"])el(id).addEventListener("change",invalidateSearch);el("calculate").addEventListener("click",()=>{const answer=localSearchTools.calc(el("q").value);if(answer){el("calculation").textContent=answer.expression;el("calc-result").textContent=(answer.approximate?"≈ ":"")+answer.result}});
 const buttons=[...document.querySelectorAll("[data-scope]")];
@@ -20,7 +22,34 @@ el("access").addEventListener("click",()=>el("access-dialog").showModal());
 el("access-close").addEventListener("click",()=>{el("access-key").value="";el("access-dialog").close()});
 el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
 el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
-el("lock").addEventListener("click",()=>{accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];el("results").replaceChildren();el("q").value="";localTools();el("consent").checked=false;el("pages").hidden=true;el("filter-label").hidden=true;el("status").textContent="Preview locked.";el("access").textContent="Preview access";el("access-dialog").close()});
+function resetSession(message){
+  accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();renderSaved();
+  el("results").replaceChildren();el("q").value="";el("access-key").value="";localTools();el("consent").checked=false;
+  el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";
+  el("status").textContent=message;el("access").textContent="Preview access";
+  for(const id of ["access-dialog","saved-dialog","settings-dialog"])if(el(id).open)el(id).close();
+}
+el("lock").addEventListener("click",()=>resetSession("Preview locked."));
+window.addEventListener("pagehide",()=>resetSession("Session cleared."));
+function safeLink(item){
+  try{const url=new URL(item.url);return ["http:","https:"].includes(url.protocol)&&!url.username&&!url.password?url:null}catch{return null}
+}
+function renderSaved(){
+  el("saved").textContent="Saved ("+savedItems.size+")";
+  const container=el("saved-items");container.replaceChildren();
+  if(!savedItems.size){const p=document.createElement("p");p.textContent="No saved results.";container.append(p)}
+  for(const [key,item] of savedItems){
+    const row=document.createElement("div");row.className="saved-item";
+    const a=document.createElement("a");a.href=key;a.target="_blank";a.rel="noopener noreferrer";a.textContent=item.title;
+    const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.setAttribute("aria-label","Remove "+item.title);
+    remove.addEventListener("click",()=>{savedItems.delete(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-clear").focus()});
+    row.append(a,remove);container.append(row);
+  }
+  el("saved-clear").disabled=!savedItems.size;
+}
+el("saved").addEventListener("click",()=>{renderSaved();el("saved-status").textContent="";el("saved-dialog").showModal()});
+el("saved-close").addEventListener("click",()=>el("saved-dialog").close());
+el("saved-clear").addEventListener("click",()=>{savedItems.clear();renderSaved();render();el("saved-status").textContent="Collection cleared.";el("saved-close").focus()});
 fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("access").hidden=!x.preview_auth_required}).catch(()=>{});
 
 for(const b of buttons)b.addEventListener("click",()=>{
@@ -33,10 +62,16 @@ for(const b of buttons)b.addEventListener("click",()=>{
 const prefs=searchPrefs.read();if(prefs){theme(prefs.theme==="dark");el("safe").value=String(prefs.safe);buttons.find(b=>b.dataset.scope===prefs.scope)?.click()}
 function render(){
   el("results").replaceChildren();
-  for(const item of last){
-    if(el("filter").value!=="all"&&!(item.sources||[item.source]).includes(el("filter").value))continue;
-    let url;try{url=new URL(item.url)}catch{continue}
-    if(!["http:","https:"].includes(url.protocol)||url.username||url.password)continue;
+  const source=el("filter").value,term=el("result-find").value.trim().toLocaleLowerCase();
+  let rows=last.filter(item=>source==="all"||(item.sources||[item.source]).includes(source))
+    .map(item=>source!=="all"&&item.variants?.[source]?{...item.variants[source],sources:[source]}:item)
+    .filter(item=>!term||[item.title,item.domain,item.snippet].some(x=>typeof x==="string"&&x.toLocaleLowerCase().includes(term)));
+  const order=el("result-sort").value;
+  if(order==="title"||order==="domain")rows.sort((a,b)=>String(a[order]||"").localeCompare(String(b[order]||"")));
+  let visible=0;
+  for(const item of rows){
+    const url=safeLink(item);if(!url)continue;visible++;
+
     const article=document.createElement("article");article.className="result";
     const domain=document.createElement("div");domain.className="domain";domain.textContent=item.domain+((item.sources||[item.source]).includes("library")?" · Public library":"");
     const a=document.createElement("a");a.href=url.href;a.textContent=item.title;a.rel="noopener noreferrer";a.target="_blank";
@@ -47,26 +82,37 @@ function render(){
       const fields=[{images:"Image",videos:"Video",news:"News"}[item.media.kind],item.media.resolution,item.media.img_format,item.media.author,item.media.pubdate].filter(x=>typeof x==="string"&&x.length);
       meta.textContent=fields.join(" · ");article.append(meta);
     }
-    el("results").append(article);
+    const actions=document.createElement("div");actions.className="result-actions";
+    const save=document.createElement("button");save.type="button";
+    function updateSave(){const selected=savedItems.has(url.href);save.textContent=selected?"Saved":"Save";save.setAttribute("aria-pressed",String(selected));save.setAttribute("aria-label",(selected?"Remove saved result: ":"Save result: ")+item.title)}
+    updateSave();save.addEventListener("click",()=>{
+      if(savedItems.has(url.href))savedItems.delete(url.href);
+      else if(savedItems.size<MAX_SAVED)savedItems.set(url.href,{title:item.title});
+      else{el("visible-count").textContent="Collection limit reached (50). Remove a saved result first.";return}
+      updateSave();renderSaved();
+    });
+    actions.append(save);article.append(actions);el("results").append(article);
   }
+  el("visible-count").textContent=last.length?visible+" of "+last.length+" current-page results":"";
   if(last.length&&!el("results").children.length){const p=document.createElement("p");p.textContent="No results in this filter.";el("results").append(p)}
 }
 el("filter").addEventListener("change",render);
+el("result-find").addEventListener("input",render);el("result-sort").addEventListener("change",render);
 async function run(params){
   if(controller)controller.abort();
   const current=new AbortController();controller=current;
-  document.body.dataset.results="true";el("status").textContent="Searching…";el("results").replaceChildren();el("pages").hidden=true;el("filter-label").hidden=true;last=[];el("suggestions").replaceChildren();el("suggestions").hidden=true;
+  document.body.dataset.results="true";el("status").textContent="Searching…";el("results").replaceChildren();el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("result-sort").value="rank";last=[];el("suggestions").replaceChildren();el("suggestions").hidden=true;
   try{
     const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json",...(accessKey?{"Authorization":"Bearer "+accessKey}:{})},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
     const data=await response.json();if(controller!==current)return;
-    if(response.status===401){accessKey="";el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
+    if(response.status===401){accessKey="";savedItems.clear();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
     if(!data.sources){el("status").textContent=data.error||"Search unavailable.";return}
     const unavailable=Object.entries(data.sources).filter(([,s])=>s!=="ok").map(([s])=>s==="library"?"Public library":"Web");
     if(response.status===503){el("status").textContent="Search unavailable. Try again."+(unavailable.length?" Unavailable sources: "+unavailable.join(", ")+".":"");return}
-    last=data.results;el("filter").value="all";el("filter-label").hidden=params.scope!=="all"||!last.length;render();
+    last=data.results;el("result-controls").hidden=!last.length;el("filter").value="all";el("filter-label").hidden=params.scope!=="all"||!last.length;render();
     el("status").textContent=(last.length?last.length+" results":"No results")+(unavailable.length?" · Limited availability: "+unavailable.join(", "):"");
     if(last.length||params.page>1){el("pages").hidden=false;el("page").textContent="Page "+params.page;el("prev").disabled=params.page===1;el("next").disabled=params.page===10||!last.length}
-  }catch(e){if(e.name!=="AbortError"&&controller===current)el("status").textContent="Search unavailable. Try again."}
+  }catch(e){if(e.name!=="AbortError"&&controller===current)el("status").textContent="Search unavailable. Try again."}finally{if(controller===current)controller=null}
 }
 el("search").addEventListener("submit",e=>{e.preventDefault();page=1;active={q:el("q").value.trim(),scope,safe:Number(el("safe").value),page,confirm_upstream:scope!=="library"&&el("consent").checked,...(el("period").value?{time_range:el("period").value}:{})};run(active)});
 for(const [id,delta] of [["prev",-1],["next",1]])el(id).addEventListener("click",()=>{if(active){page=Math.max(1,Math.min(10,page+delta));active={...active,page};run(active)}});
