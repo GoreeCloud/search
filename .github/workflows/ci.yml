@@ -37,3 +37,15 @@ jobs:
           PYARCHIVE
           docker build --network none --build-arg PYTHON_IMAGE=python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 -t gc-search-ci:assets "$context/source"
           docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 80 --entrypoint python gc-search-ci:assets -B - < tests/container_assets.py
+      - name: Qualify container shutdown
+        run: |
+          name="gc-search-ci-shutdown-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 80 -e SEARCH_API_KEY=synthetic-container-shutdown-fixture-0001 -e SEARXNG_URL=http://127.0.0.1:9 gc-search-ci:assets
+          for attempt in $(seq 1 30); do
+            if docker exec "$name" python -B -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8787/healthz",timeout=1).read()'; then break; fi
+            sleep 1
+          done
+          docker exec "$name" python -B -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8787/healthz",timeout=1).read()'
+          docker stop --time 10 "$name"
+          test "$(docker inspect "$name" --format '{{.State.ExitCode}}')" = 0

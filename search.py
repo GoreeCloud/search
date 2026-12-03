@@ -4,6 +4,7 @@ import concurrent.futures
 import hmac
 import json
 import os
+import signal
 import threading
 import time
 from collections import deque
@@ -366,4 +367,17 @@ if __name__ == "__main__":
         searxng_target()
     except ValueError:
         parser.error("invalid SearXNG endpoint or service credential configuration")
-    BoundedServer((args.host,args.port),Handler).serve_forever()
+    server=BoundedServer((args.host,args.port),Handler)
+    # shutdown() cannot run in the serve_forever thread. Signal handlers only
+    # schedule a separate stopper; the main thread closes the listener.
+    def stop(_signum,_frame):
+        if getattr(server,"_stop_requested",False):return
+        server._stop_requested=True
+        threading.Thread(target=server.shutdown,daemon=True,name="search-shutdown").start()
+    signal.signal(signal.SIGTERM,stop)
+    signal.signal(signal.SIGINT,stop)
+    try:
+        server.serve_forever(poll_interval=.2)
+    finally:
+        server.server_close()
+        POOL.shutdown(wait=True,cancel_futures=True)
