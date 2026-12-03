@@ -23,3 +23,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/search-mcp-sdk"
           "$RUNNER_TEMP/search-mcp-sdk/bin/python" -m pip install --disable-pip-version-check 'mcp==2.3.0'
           "$RUNNER_TEMP/search-mcp-sdk/bin/python" tests/mcp_sdk_smoke.py
+      - name: Qualify nonroot container from restrictive source archive
+        run: |
+          umask 077
+          context="$(mktemp -d "$RUNNER_TEMP/search-context.XXXXXXXX")"
+          git archive HEAD > "$context/source.tar"
+          mkdir "$context/source"
+          python3 - "$context" <<'PYARCHIVE'
+          import pathlib, sys, tarfile
+          root = pathlib.Path(sys.argv[1])
+          with tarfile.open(root / "source.tar") as archive:
+              archive.extractall(root / "source", filter="data")
+          PYARCHIVE
+          docker build --network none --build-arg PYTHON_IMAGE=python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 -t gc-search-ci:assets "$context/source"
+          docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 80 --entrypoint python gc-search-ci:assets -B - < tests/container_assets.py

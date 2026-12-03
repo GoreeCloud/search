@@ -5,7 +5,7 @@ Owner requested stabilization on December 3, 2026. Feature additions are frozen;
 | Gate | Current evidence / remaining acceptance |
 | --- | --- |
 | Source admission | Consolidated review against protected main; exact candidate CI and source provenance required. No weakening of branch protection. |
-| Offline functionality | Full Python tests, calculator/unit/date parity, bounded collection checks, Chrome smoke and official MCP SDK interoperability. |
+| Offline functionality | Full Python tests, calculator/unit/date parity, bounded collection checks, Chrome smoke, official MCP SDK interoperability, and nonroot static-asset HTTP checks from a restrictive source archive. |
 | Request security | Existing consent, bearer, scope, TLS and rate tests are useful; review ambiguous HTTP framing/headers and duplicate JSON keys; bound upstream and request lifetimes; verify overload recovery. Hardening change not yet admitted. |
 | Session privacy | Recheck lock, navigation, import lifecycle, authorization failure, persistence exclusions and no automatic external media loading. |
 | UI and accessibility | Chrome accessibility-tree names, real keyboard skip link, dialog focus containment and Escape restoration, and 16 light/dark token contrast checks added. Manual screen-reader and comprehensive visual/accessibility acceptance remain open. |
@@ -30,3 +30,5 @@ node tests/browser-smoke.mjs
 ```
 
 The hosted workflow also runs the official MCP SDK smoke. Use the documented reviewed Python image digest for the container. Record exact commit, test runs and deployment provenance; tests alone do not certify Stable.
+
+Container qualification found that a private archive extraction can create root-owned 0700 brand directories, which prevent UID 65532 from serving the public assets. Normalize only bundled public web files/directories at build time and verify every static route in the read-only isolated runtime. No permission changes to host files or private data.
