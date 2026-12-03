@@ -368,6 +368,9 @@ if __name__ == "__main__":
     except ValueError:
         parser.error("invalid SearXNG endpoint or service credential configuration")
     server=BoundedServer((args.host,args.port),Handler)
+    # Join admitted HTTP handlers before shutting down the upstream pool.
+    # The embedded test server keeps its normal daemon-thread behavior.
+    server.daemon_threads=False
     # shutdown() cannot run in the serve_forever thread. Signal handlers only
     # schedule a separate stopper; the main thread closes the listener.
     def stop(_signum,_frame):
