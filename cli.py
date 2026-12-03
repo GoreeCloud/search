@@ -2,6 +2,7 @@
 import argparse, getpass, json, os, sys, urllib.parse
 from search import endpoint, request_json, validate, VERSION
 from search_features import calculate
+from unit_tools import convert
 import urllib.error
 def api_target():
     preview=os.environ.get("SEARCH_API_KEY","")
@@ -45,13 +46,14 @@ def main():
     group=p.add_mutually_exclusive_group()
     group.add_argument("--calculate",action="store_true")
     group.add_argument("--health",action="store_true")
+    group.add_argument("--convert",action="store_true")
     a=p.parse_args()
     try:
         if a.health:
             data,code=health();print(json.dumps(data,ensure_ascii=True));return code
         q=a.query if a.query is not None else getpass.getpass("Search query: ")
-        if a.calculate:
-            r=calculate(q)
+        if a.calculate or a.convert:
+            r=convert(q) if a.convert else calculate(q)
             if r is None:raise ValueError("invalid local calculation")
             print(json.dumps(r,ensure_ascii=True));return 0
         r=query(q,a.scope,a.safe,a.page,a.confirm_upstream,a.time_range)

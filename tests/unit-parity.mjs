@@ -1,0 +1,11 @@
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import assert from "node:assert/strict";
+const context=vm.createContext({});
+context.window=context;
+for(const file of ["web/unit-definitions.js","web/unit-tools.js"])vm.runInContext(readFileSync(file,"utf8"),context);
+const examples=["1 mi to km","32 f to c","100 c to f","0 k to c","-1 k to f","1 lb to g","1 m to ft","1 gib to mib","1 us_cup to ml","-0.00000001 mm to km","1 usd to eur","1 km to kg","1 constructor to m"];
+const expected=JSON.parse(execFileSync("python3",["-c","import json,sys;from unit_tools import convert;print(json.dumps([convert(x) for x in json.loads(sys.argv[1])]))",JSON.stringify(examples)],{encoding:"utf8"}));
+assert.deepEqual(JSON.parse(JSON.stringify(examples.map(x=>context.convertLocal(x)))),expected);
+console.log("Browser/Python unit conversion parity PASS");

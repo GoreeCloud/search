@@ -209,7 +209,7 @@ def readiness():
         SLOTS.release()
 
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/local-tools.js": ("local-tools.js", "text/javascript; charset=utf-8"), "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
+          "/local-tools.js": ("local-tools.js", "text/javascript; charset=utf-8"), "/unit-definitions.js": ("unit-definitions.js", "text/javascript; charset=utf-8"), "/unit-tools.js": ("unit-tools.js", "text/javascript; charset=utf-8"), "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"), "/favicon.svg": ("brand/app-icon.svg", "image/svg+xml"), "/logo.svg": ("brand/logo.svg", "image/svg+xml"), "/logo-dark.svg": ("brand/logo-dark.svg", "image/svg+xml"),
           "/app.css": ("app.css", "text/css; charset=utf-8"), "/tokens.css": ("tokens.css", "text/css; charset=utf-8")}
 class Handler(BaseHTTPRequestHandler):
     def setup(self):

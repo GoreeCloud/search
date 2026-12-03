@@ -4,6 +4,7 @@ let scope="web",page=1,active=null,controller=null,last=[],accessKey="";
 const savedItems=new Map();
 const MAX_SAVED=50;
 function localTools(){
+  const unit=convertLocal(el("q").value);el("conversion").hidden=!unit;el("conversion-result").textContent="";
   const answer=localSearchTools.calc(el("q").value);el("calculator").hidden=!answer;el("calc-result").textContent="";el("calculation").textContent=answer?"Local calculation available":"";
   const options=localSearchTools.suggestions(el("q").value,last);const list=el("suggestions");list.replaceChildren();list.hidden=!options.length;
   for(const option of options){const b=document.createElement("button");b.type="button";b.textContent=option;b.addEventListener("click",()=>{el("q").value=option;el("q").dispatchEvent(new Event("input"));el("q").focus()});list.append(b)}
@@ -11,6 +12,17 @@ function localTools(){
 function invalidateSearch(){if(controller){controller.abort();controller=null}active=null;el("pages").hidden=true;el("consent").checked=false;if(last.length)el("status").textContent="Previous results · Search again to update.";else el("status").textContent=""}
 el("q").addEventListener("input",()=>{invalidateSearch();localTools()});
 for(const id of ["safe","period"])el(id).addEventListener("change",invalidateSearch);el("calculate").addEventListener("click",()=>{const answer=localSearchTools.calc(el("q").value);if(answer){el("calculation").textContent=answer.expression;el("calc-result").textContent=(answer.approximate?"≈ ":"")+answer.result}});
+el("convert").addEventListener("click",()=>{const r=convertLocal(el("q").value);if(r)el("conversion-result").textContent=(r.approximate?"≈ ":"")+r.result+" "+r.unit});
+const advancedIds=["exact-phrase","site-domain","exclude-word","file-type"];
+function clearAdvanced(){for(const id of advancedIds)el(id).value="";el("advanced-status").textContent="";el("advanced").open=false}
+el("apply-advanced").addEventListener("click",()=>{
+  const phrase=el("exact-phrase").value.trim(),site=el("site-domain").value.trim().toLowerCase(),exclude=el("exclude-word").value.trim(),type=el("file-type").value;
+  if(scope==="library"||scope==="all"){el("advanced-status").textContent="Choose a web-only scope.";return}
+  if((phrase&&/["\\\u0000-\u001f]/.test(phrase))||(site&&!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(site))||(exclude&&!/^[a-zA-Z0-9_-]{1,40}$/.test(exclude))||(type&&!["pdf","docx","xlsx","pptx","txt"].includes(type))){el("advanced-status").textContent="Check the phrase, plain domain or excluded word.";return}
+  const query=[el("q").value.trim(),phrase?'"'+phrase+'"':"",site?"site:"+site:"",exclude?"-"+exclude:"",type?"filetype:"+type:""].filter(Boolean).join(" ");
+  if(!query||query.length>400){el("advanced-status").textContent="Query must contain 1–400 characters.";return}
+  el("q").value=query;el("q").dispatchEvent(new Event("input"));clearAdvanced();el("q").focus();
+});
 const buttons=[...document.querySelectorAll("[data-scope]")];
 function theme(dark){document.body.dataset.gcTheme=dark?"dark":"light";el("brand").src=dark?"/logo-dark.svg":"/logo.svg";el("theme").setAttribute("aria-pressed",String(dark))}
 el("theme").addEventListener("click",()=>theme(document.body.dataset.gcTheme!=="dark"));
@@ -24,7 +36,7 @@ el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
 el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
 function resetSession(message){
   accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();renderSaved();
-  el("results").replaceChildren();el("q").value="";el("access-key").value="";localTools();el("consent").checked=false;
+  el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";localTools();el("consent").checked=false;
   el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";
   el("status").textContent=message;el("access").textContent="Preview access";
   for(const id of ["access-dialog","saved-dialog","settings-dialog"])if(el(id).open)el(id).close();
@@ -45,9 +57,17 @@ function renderSaved(){
     remove.addEventListener("click",()=>{savedItems.delete(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-clear").focus()});
     row.append(a,remove);container.append(row);
   }
-  el("saved-clear").disabled=!savedItems.size;
+  el("saved-clear").disabled=!savedItems.size;el("saved-export").disabled=!savedItems.size;
 }
 el("saved").addEventListener("click",()=>{renderSaved();el("saved-status").textContent="";el("saved-dialog").showModal()});
+el("saved-export").addEventListener("click",()=>{
+  if(!savedItems.size)return;
+  // Explicit user download only. No query, access key, timestamps, snippets or network.
+  const payload={format:"goreecloud-search-collection-v1",results:[...savedItems].map(([url,item])=>({url,title:item.title}))};
+  const uri=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"}));
+  const a=document.createElement("a");a.href=uri;a.download="goreecloud-search-collection.json";document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(uri),1000);el("saved-status").textContent="Export requested. Keep the downloaded file private.";
+});
 el("saved-close").addEventListener("click",()=>el("saved-dialog").close());
 el("saved-clear").addEventListener("click",()=>{savedItems.clear();renderSaved();render();el("saved-status").textContent="Collection cleared.";el("saved-close").focus()});
 fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("access").hidden=!x.preview_auth_required}).catch(()=>{});
@@ -55,7 +75,7 @@ fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("
 for(const b of buttons)b.addEventListener("click",()=>{
   scope=b.dataset.scope;for(const c of buttons)c.setAttribute("aria-pressed",String(c===b));
   el("consent-label").hidden=scope==="library";el("consent").required=scope!=="library";
-  invalidateSearch();el("period-label").hidden=scope==="library";if(scope==="library")el("period").value="";
+  clearAdvanced();el("advanced").hidden=scope==="library"||scope==="all";invalidateSearch();el("period-label").hidden=scope==="library";if(scope==="library")el("period").value="";
   el("q").placeholder=scope==="library"?"Search public library":"Search "+(scope==="all"?"web and library":scope);
   el("privacy").textContent=scope==="library"?"Search stays within the public library. Private family content is not indexed.":"External providers receive web queries. This app stores no search history.";
 });

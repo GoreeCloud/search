@@ -50,6 +50,10 @@ try{
   await evaluate('document.getElementById("saved").click()');
   assert.equal(await evaluate('document.getElementById("saved-dialog").open'),true);
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
+  // Intercept only the local download boundary; inspect exact generated Blob.
+  const exported=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export").click();return JSON.parse(await blob.text())}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
+  assert.deepEqual(exported,{format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Synthetic web result"}]});
+
   await evaluate('document.getElementById("saved-close").click();document.getElementById("result-find").value="example.net";document.getElementById("result-find").dispatchEvent(new Event("input"))');
   assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
   assert.match(await evaluate('document.getElementById("results").textContent'),/Synthetic library result/);
@@ -84,6 +88,11 @@ try{
   assert.equal(await evaluate('document.getElementById("calc-result").textContent'),"0.3");
   await evaluate('document.getElementById("q").value="1/3";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
   assert.match(await evaluate('document.getElementById("calc-result").textContent'),/^≈ /);
+  const localCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("q").value="1 mi to km";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("convert").click()');
+  assert.equal(await evaluate('document.getElementById("conversion-result").textContent'),"1.609344 km");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),localCount);
+
   await cdp("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
   assert.equal(await evaluate('document.querySelector(".result a").rel'),"noopener noreferrer");
@@ -100,9 +109,17 @@ try{
   assert.equal(await evaluate('document.querySelectorAll(".result").length'),0);
   await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("access-dialog").open');
+  await evaluate('document.getElementById("access-close").click();document.querySelector("[data-scope=web]").click();document.getElementById("q").value="research";document.getElementById("advanced").open=true;document.getElementById("exact-phrase").value="public records";document.getElementById("site-domain").value="example.org";document.getElementById("exclude-word").value="advertising";document.getElementById("file-type").value="pdf";document.getElementById("consent").checked=true');
+  const advancedCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("apply-advanced").click()');
+  assert.equal(await evaluate('document.getElementById("q").value'),'research "public records" site:example.org -advertising filetype:pdf');
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),advancedCount);
+  await evaluate('document.querySelector("[data-scope=library]").click()');
+  assert.equal(await evaluate('document.getElementById("advanced").hidden'),true);
   ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
   await pause(500);
-  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection and pagehide cleanup");
+  console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, offline conversion, advanced query and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
   ws?.close();browser?.kill();fixture?.kill();
