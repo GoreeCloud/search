@@ -14,3 +14,14 @@ class Index(unittest.TestCase):
                   {"url":"https://user:pass@example.org","title":"x","description":"x","public":True},
                   {"url":"https://example.org","title":"x","description":"x","public":True,"secret":"x"}]:
             with self.assertRaises(ValueError):prepare(json.dumps([a]).encode())
+
+
+class InputSafety(unittest.TestCase):
+    @unittest.skipUnless(hasattr(__import__("os"),"mkfifo"),"POSIX FIFO")
+    def test_fifo_denied(self):
+        import os,tempfile
+        from pathlib import Path
+        from index_cli import read_private
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"fifo";os.mkfifo(p,0o600)
+            with self.assertRaises(ValueError):read_private(p)

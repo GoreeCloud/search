@@ -13,6 +13,7 @@ import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from search_features import fuse, plain_text
+import machine_identity
 
 VERSION = "0.4.0-dev"
 ROOT = Path(__file__).resolve().parent
@@ -229,22 +230,38 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
     def json(self, code, value):
         self.send(code, json.dumps(value, ensure_ascii=False).encode())
+    def machine_grants(self):
+        if len(self.headers.get_all("Authorization",[]))!=1:
+            self.json(401,{"error":"machine authentication denied"});return None
+        try:return machine_identity.inspect_token(self.headers.get("Authorization",""))
+        except machine_identity.Denied:
+            self.json(401,{"error":"machine authentication denied"})
+        except machine_identity.Unavailable:
+            self.json(503,{"error":"identity unavailable"})
+        return None
     def authorized(self):
         key=os.environ.get("SEARCH_API_KEY","")
+        if len(self.headers.get_all("Authorization",[]))>1:return False
         return bool(not key or hmac.compare_digest(self.headers.get("Authorization","").encode(),("Bearer "+key).encode()))
     def do_GET(self):
         if self.path=="/api/v1/readiness":
             # No ambient browser credentials or external query.
-            if not self.authorized():return self.json(401,{"error":"authentication required"})
-            if not self.server.rate.admit():return self.json(429,{"error":"request limit reached"})
+            if os.environ.get("SEARCH_AUTH_MODE","preview")=="machine":
+                if not self.server.rate.admit():return self.json(429,{"error":"request limit reached"})
+                grants=self.machine_grants()
+                if grants is None:return
+                if "search.health" not in grants:return self.json(403,{"error":"scope denied"})
+            else:
+                if not self.authorized():return self.json(401,{"error":"authentication required"})
+                if not self.server.rate.admit():return self.json(429,{"error":"request limit reached"})
             states=readiness()
             return self.json(200 if all(x=="reachable" for x in states.values()) else 503,{"sources":states,"probe":"web route health and scoped public index access; not live search qualification"})
 
         if self.path == "/healthz":
             return self.json(200, {"status":"alive","version":VERSION})
         if self.path == "/api/v1/capabilities":
-            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY")),"ranking":"reciprocal-rank-fusion","local_calculator":True,"readiness_path":"/api/v1/readiness","time_ranges":["day","month","year"]})
-        if self.path in STATIC:
+            return self.json(200, {"version":VERSION,"scopes":SCOPES,"private_index":False,"query_history":False,"external_web_consent_required":True,"preview_auth_required":bool(os.environ.get("SEARCH_API_KEY")),"authentication_mode":os.environ.get("SEARCH_AUTH_MODE","preview"),"ranking":"reciprocal-rank-fusion","local_calculator":True,"readiness_path":"/api/v1/readiness","time_ranges":["day","month","year"]})
+        if self.path in STATIC and os.environ.get("SEARCH_AUTH_MODE","preview")=="preview":
             file, kind = STATIC[self.path]
             return self.send(200, (ROOT/"web"/file).read_bytes(), kind)
         self.json(404, {"error":"not found"})
@@ -258,7 +275,8 @@ class Handler(BaseHTTPRequestHandler):
         if (origin and origin != allowed) or self.headers.get("Sec-Fetch-Site") == "cross-site":
             return self.json(403, {"error":"cross-origin request denied"})
         # Preview bearer is owner-local only, not a production identity session.
-        if not self.authorized():
+        machine=os.environ.get("SEARCH_AUTH_MODE","preview")=="machine"
+        if not machine and not self.authorized():
             return self.json(401, {"error":"authentication required"})
         if self.headers.get_content_type() != "application/json":
             return self.json(415, {"error":"JSON required"})
@@ -266,9 +284,13 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
             if not 0 < n <= 8192: return self.json(413, {"error":"invalid body size"})
             data = json.loads(self.rfile.read(n))
-            validate(data)
+            _,scope,_,_=validate(data)
             if not self.server.rate.admit():
                 return self.json(429, {"error":"Search request limit reached; retry later."})
+            if machine:
+                grants=self.machine_grants()
+                if grants is None:return
+                if not machine_identity.required(scope)<=grants:return self.json(403,{"error":"scope denied"})
             value = search(data)
         except (ValueError, TypeError, UnicodeError, RecursionError):
             return self.json(400, {"error":"invalid search request"})
@@ -300,7 +322,15 @@ if __name__ == "__main__":
     parser.add_argument("--host",default="127.0.0.1")
     parser.add_argument("--port",type=int,default=8787)
     args = parser.parse_args()
-    if args.host not in ("127.0.0.1", "::1", "localhost") and len(os.environ.get("SEARCH_API_KEY", "")) < 32:
+    mode=os.environ.get("SEARCH_AUTH_MODE","preview")
+    if mode not in ("preview","machine"):parser.error("invalid authentication mode")
+    if mode=="machine":
+        if os.environ.get("SEARCH_API_KEY"):parser.error("preview and machine authentication cannot be combined")
+        try:machine_identity.config()
+        except Exception:parser.error("invalid machine identity configuration")
+        if args.host not in ("127.0.0.1","localhost","::1"):
+            parser.error("machine candidate is loopback-only pending qualified TLS ingress")
+    elif args.host not in ("127.0.0.1", "::1", "localhost") and len(os.environ.get("SEARCH_API_KEY", "")) < 32:
         parser.error("non-loopback binding requires a strong preview API key")
     try:
         searxng_target()
