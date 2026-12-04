@@ -46,3 +46,7 @@ Use only a disposable loopback fixture and synthetic results. With an actual scr
 ## Packaging correction
 
 The Dockerfile defaults to the same reviewed immutable Python digest already used by hosted CI; explicit Compose digest selection remains required. This corrects the empty default build-argument warning without changing the runtime base or container isolation. Requalify default and explicit pinned builds before claiming equivalence.
+
+## Runtime package inventory
+
+The reviewed runtime has an offline, deterministic installed-package inventory using its existing dpkg-query and Python distribution metadata. CI runs the inventory twice under UID/GID 65532, network disabled, read-only root and all capabilities dropped, compares exact bytes and records a SHA-256 and package counts. This is package inventory evidence only, not a complete SBOM, signed provenance, vulnerability audit, license review or proof of absence of malware. No scanner database or third-party scanner is installed by this check. Compare inventory and image identity at each new qualification; do not treat an old inventory as evidence for a different image.

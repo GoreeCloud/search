@@ -37,6 +37,17 @@ jobs:
           PYARCHIVE
           docker build --network none --build-arg PYTHON_IMAGE=python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 -t gc-search-ci:assets "$context/source"
           docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 80 --entrypoint python gc-search-ci:assets -B - < tests/container_assets.py
+      - name: Verify reproducible offline package inventory
+        run: |
+          umask 077
+          inventory="$RUNNER_TEMP/search-inventory"
+          mkdir "$inventory"
+          for run in 1 2; do
+            docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m --pids-limit 40 --entrypoint python gc-search-ci:assets -B - < tests/container_inventory.py > "$inventory/$run.json"
+          done
+          cmp "$inventory/1.json" "$inventory/2.json"
+          sha256sum "$inventory/1.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("OS packages:",len(d["os_packages"]),"Python packages:",len(d["python_packages"]))' "$inventory/1.json"
       - name: Qualify container shutdown
         run: |
           name="gc-search-ci-shutdown-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
