@@ -34,6 +34,7 @@ try{
   await cdp("Page.navigate",{url:"http://127.0.0.1:"+port});
   await wait('document.readyState==="complete" && !!document.getElementById("q")');
   assert.equal(await evaluate('document.title'),"GoreeCloud Search");
+  assert.match(await evaluate('document.getElementById("fixture-note").innerText'),/Sample results only/);
   await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 320 && innerWidth === 320'),true,"320 CSS pixel initial reflow");
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});

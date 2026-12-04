@@ -1,8 +1,19 @@
 """Only synthetic loopback browser fixture, never contacts real upstream."""
 from unittest.mock import patch
-from search import BoundedServer, Handler
+from search import BoundedServer, Handler, ROOT
 class Fixture(Handler):
-    pass
+    def do_GET(self):
+        # Label the test-only HTML without changing the actual Search runtime,
+        # authentication, or external-consent behavior.
+        if self.path == "/":
+            html=(ROOT/"web"/"index.html").read_text(encoding="utf-8")
+            marker='<form id="search">'
+            assert html.count(marker)==1
+            html=html.replace(marker, '<p class="hint" id="fixture-note">Offline test preview · Sample results only. Try synthetic-density.</p>'+marker,1)
+            html=html.replace('aria-describedby="privacy"','aria-describedby="fixture-note privacy"',1)
+            html=html.replace('<span>Developer preview</span>','<span>Offline test preview</span>',1)
+            return self.send(200,html.encode("utf-8"),"text/html; charset=utf-8")
+        return super().do_GET()
 def fixture_source(url, title, partial):
     def find(q, *_args, **_kwargs):
         if q == "synthetic-outage":
