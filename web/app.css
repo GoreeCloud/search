@@ -152,3 +152,38 @@ input::placeholder{color:var(--gc-text-soft);opacity:1}
 .result a{text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--gc-outline);text-underline-offset:4px}
 .result a:hover{text-decoration-color:currentColor}
 @media(max-width:600px){.result-controls label:first-child{flex-basis:100%}.result-controls label:not(:first-child){flex:1 1 120px;min-width:0}}
+
+/* Result-first composition: keep secondary controls available, not permanently
+   between the query and the content. Native disclosure is keyboard operable. */
+.result-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:start;margin-top:8px}
+.result-toolbar #status{margin:12px 0;overflow-wrap:anywhere}
+#result-controls{min-width:0;grid-column:2;grid-row:1}
+#result-controls summary{cursor:pointer;min-height:44px;padding:10px 4px;color:var(--gc-text);font-size:var(--gc-type-support);font-weight:550}
+#result-controls[open]{grid-column:1/-1;grid-row:2}
+#result-controls[open] .result-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));border-bottom:0}
+#result-controls .result-controls label{min-width:0;max-width:100%}
+#visible-count{grid-column:1/-1;margin:0 0 8px;font-size:var(--gc-type-label)}
+#visible-count:empty,#result-controls[hidden]~#visible-count{display:none}
+body[data-results] .search-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+body[data-results] .search-area{padding-top:var(--gc-space-4)}
+.result-actions button{min-height:var(--gc-control-min)}
+@media(min-width:601px){
+ .result{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--gc-space-4)}
+ .result>*:not(.result-actions){grid-column:1}
+ .result .result-actions{grid-column:2;grid-row:1/4;align-self:start;margin:0;gap:0}
+ #results[data-layout=gallery] .result{display:block}
+}
+@media(max-width:600px){
+ .result-toolbar{gap:0 8px}
+ .result-toolbar #status{font-size:var(--gc-type-label)}
+ #result-controls summary{font-size:var(--gc-type-label)}
+ body[data-results] #privacy{margin-bottom:4px}
+}
+@media(max-width:360px){
+ .header-actions{display:grid;grid-template-columns:minmax(0,1fr) 44px 64px 44px 44px}
+ .header-actions button{min-width:0;padding:4px}
+ #access{white-space:normal;line-height:1.2;overflow-wrap:normal}
+ #saved{white-space:normal;line-height:1.2}
+ .scope-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .scope-row button{min-width:44px;padding:8px 4px;font-size:var(--gc-type-support)}
+}

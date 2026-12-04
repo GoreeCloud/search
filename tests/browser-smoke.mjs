@@ -102,6 +102,12 @@ try{
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
   assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
+  assert.equal(await evaluate('document.getElementById("result-controls").open'),false);
+  await evaluate('document.querySelector("#result-controls summary").focus()');
+  await key(" ","Space",32);
+  await wait('document.getElementById("result-controls").open');
+  assert.equal(await evaluate('document.getElementById("result-find").getClientRects().length>0'),true);
+
   await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 320 && innerWidth === 320'),true,"320 CSS pixel results reflow");
   const resultAX=await cdp("Accessibility.getFullAXTree");

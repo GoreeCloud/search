@@ -15,8 +15,11 @@ Existing published GC UI 1.0.0 token file is byte-identical to gc-ui 31513cd3fd7
 - [Results desktop](results-light-desktop.png)
 - [Results mobile](results-light-mobile.png)
 - [Settings mobile](settings-mobile.png)
+- [Result options mobile](result-options-mobile.png)
+- [Dark results desktop](results-dark-desktop.png)
+- [Narrow results, 320 × 568](results-light-narrow.png)
 
-These are real application screenshots, not generated concepts. The first render review revealed excessive mobile toolbar wrapping, empty results divider, weak dark placeholder contrast and cramped result filtering; corrected and recaptured. All seven capture viewports had no horizontal overflow. Existing browser smoke at 320 CSS px, consent behavior, five named dialogs, keyboard shortcuts and contrast checks passed, with an additional keyboard-operated filter disclosure check. Full manual screen-reader, native phone and owner-approved reference fidelity remain unqualified. No claim of complete visual acceptance. Results still require evaluation with realistic result density.
+These are real application screenshots, not generated concepts. The first render review revealed excessive mobile toolbar wrapping, empty results divider, weak dark placeholder contrast and cramped result filtering; corrected and recaptured. All ten captured states and viewports had no horizontal overflow. Existing browser smoke at 320 CSS px, consent behavior, five named dialogs, keyboard shortcuts and contrast checks passed, with an additional keyboard-operated filter disclosure check. Full manual screen-reader, native phone and owner-approved reference fidelity remain unqualified. No claim of complete visual acceptance. A second visual correction uses a 20-result synthetic fixture with longer titles and snippets. Results appear before the optional source/filter/sort/layout controls; native Result options disclosure is keyboard-operable. Desktop actions align beside result content. Compact header and a deliberate three-column scope layout at 320 CSS pixels avoid cramped labels. Final actual narrow capture reviewed. Owner-approved VFS reference, independent review and physical-device checks remain required.
 
 ## Reproduction
 
