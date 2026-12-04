@@ -47,3 +47,25 @@ window.localSearchTools.textStats=function(text){
   const normalized=text.replace(/\r\n?/g,"\n");
   return {characters:[...normalized].length,words:normalized.trim()?normalized.trim().split(/\s+/u).length:0,lines:normalized?normalized.split("\n").length:0,bytes:new TextEncoder().encode(normalized).length};
 };
+
+
+// Summarize only already loaded HTTP(S) destinations, never retrieve them.
+window.localSearchTools.sourceSummary=function(items){
+  const hosts=new Map();
+  for(const item of items){
+    let url;try{url=new URL(item.url)}catch{continue}
+    if(!["http:","https:"].includes(url.protocol)||url.username||url.password)continue;
+    const host=url.hostname,entry=hosts.get(host)||{host,total:0,web:0,library:0};
+    const sources=item.sources||[item.source];
+    entry.total++;if(sources.includes("web"))entry.web++;if(sources.includes("library"))entry.library++;
+    hosts.set(host,entry);
+  }
+  return [...hosts.values()].sort((a,b)=>b.total-a.total||a.host.localeCompare(b.host));
+};
+// Explicit site draft: replace no arbitrary operators and never submit.
+window.localSearchTools.siteDraft=function(host,query=""){
+  if(typeof host!=="string"||host.length>100||!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host))return null;
+  if(typeof query!=="string"||/[\p{Cc}\p{Cf}\p{Cs}]/u.test(query)||/(?:^|\s|["'])-?site:/i.test(query))return null;
+  const draft="site:"+host+(query.trim()?" "+query.trim():" ");
+  return draft.length<=400?draft:null;
+};

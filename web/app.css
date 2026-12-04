@@ -306,3 +306,15 @@ dialog [role=status]:not(:empty){font-size:var(--gc-type-support);color:var(--gc
 #text-stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:8px 0;font-size:var(--gc-type-support)}
 #text-stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:360px){#tools-dialog h2{font-size:var(--gc-type-heading)}#tools-dialog .settings-section{padding:8px 0}#offline-text{max-height:16dvh}}
+
+#sources-dialog[open]{display:flex;flex-direction:column}
+#sources-dialog>*{flex-shrink:0}
+#source-list{flex:0 1 auto;min-height:0;overflow:auto;max-height:56dvh;overscroll-behavior:contain}
+#sources-count{font-size:var(--gc-type-support);color:var(--gc-text-soft);margin:0 0 8px}
+.source-row{border-top:1px solid var(--gc-outline-soft);padding:12px 0;overflow-wrap:anywhere}
+.source-row h3{font-size:var(--gc-type-heading);margin:0 0 6px}
+.source-row p{font-size:var(--gc-type-support);color:var(--gc-text-soft);margin:0 0 6px}
+.source-actions{display:flex;flex-wrap:wrap;gap:4px}
+.source-actions button{background:transparent;border:0;min-height:var(--gc-control-min);font-size:var(--gc-type-support);padding:8px 10px;text-align:left}
+.source-actions button:hover{background:var(--gc-surface-tonal)}
+@media(max-width:360px){#sources-dialog h2{font-size:var(--gc-type-heading)}#source-list{max-height:48dvh}}

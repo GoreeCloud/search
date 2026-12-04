@@ -116,6 +116,19 @@ try{
   assert(resultAX.nodes.some(n=>!n.ignored&&n.name?.value==="Synthetic web result"&&n.role?.value==="link"));
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const resourceCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("result-controls").open=true;document.getElementById("sources-open").click()');
+  const sourcesAX=await cdp("Accessibility.getFullAXTree");
+  assert(sourcesAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Websites in results"));
+  assert.equal(await evaluate('document.getElementById("sources-count").textContent'),"2 websites · 2 results");
+  assert.equal(await evaluate('document.querySelectorAll("#source-list .source-row").length'),2);
+  assert.equal(await evaluate('document.querySelectorAll("#source-list button[aria-label^=Draft]").length'),1);
+  await evaluate('Array.from(document.querySelectorAll("#source-list button")).find(b=>b.getAttribute("aria-label")==="Filter results from example.net").click()');
+  assert.equal(await evaluate('document.getElementById("result-domain").value'),"example.net");
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
+  await evaluate('document.getElementById("reset-result-filters").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),2);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
+
   await evaluate('document.querySelectorAll(".compare-toggle").forEach(b=>b.click())');
   assert.equal(await evaluate('document.getElementById("compare-ready").textContent'),"Compare (2)");
   await evaluate('document.getElementById("compare-ready").click()');
@@ -395,6 +408,13 @@ try{
   await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-note").value="Remove with link";document.querySelector("#annotation-form button[type=submit]").click();document.querySelector(".saved-row-actions button:first-child").click();document.getElementById("saved-close").click();document.querySelector(".result-actions button").click();document.getElementById("saved").click()');
   assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
   await evaluate('document.getElementById("saved-close").click()');
+  await evaluate('document.getElementById("result-controls").open=true;document.getElementById("sources-open").click()');
+  const beforeDraft=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelector("#source-list button[aria-label^=Draft]").click()');
+  assert.equal(await evaluate('document.getElementById("q").value'),"site:example.org ");
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),beforeDraft);
   console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery, news date sorting, site search, preference reset and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}

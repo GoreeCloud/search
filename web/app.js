@@ -69,7 +69,7 @@ function resetSession(message){
   el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";el("language").value="";localTools();el("consent").checked=false;
   el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";resetResultOptions();
   clearDetail();el("status").textContent=message;el("access").textContent="Preview access";
-  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog","compare-dialog","annotation-dialog","tools-dialog"])if(el(id).open)el(id).close();
+  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog","compare-dialog","annotation-dialog","tools-dialog","sources-dialog"])if(el(id).open)el(id).close();
 }
 el("lock").addEventListener("click",()=>resetSession("Preview locked."));
 window.addEventListener("pagehide",()=>resetSession("Session cleared."));
@@ -247,7 +247,47 @@ function refreshDomains(){
   }
   select.value=counts.has(previous)?previous:"";
 }
+function clearSources(){
+  el("source-list").replaceChildren();el("sources-count").textContent="";
+  if(el("sources-dialog").open)el("sources-dialog").close();
+}
+function prepareSiteDraft(host){
+  // A new draft starts without the previous query or any stale operators.
+  const draft=localSearchTools.siteDraft(host);
+  if(draft===null)return;
+  el("sources-dialog").close();buttons.find(b=>b.dataset.scope==="web").click();
+  el("q").value=draft;el("q").dispatchEvent(new Event("input"));el("q").focus();
+}
+function openSources(){
+  const rows=localSearchTools.sourceSummary(last);
+  if(!rows.length)return;
+  const container=el("source-list");container.replaceChildren();
+  el("sources-count").textContent=rows.length+" websites · "+rows.reduce((n,x)=>n+x.total,0)+" results";
+  for(const item of rows){
+    const row=document.createElement("section");row.className="source-row";
+    const name=document.createElement("h3");name.textContent=item.host;
+    const detail=document.createElement("p");detail.textContent=item.total+" results · Web "+item.web+" · Library "+item.library;
+    const actions=document.createElement("div");actions.className="source-actions";
+    const filter=document.createElement("button");filter.type="button";filter.textContent="Filter results";filter.setAttribute("aria-label","Filter results from "+item.host);
+    filter.addEventListener("click",()=>{
+      el("filter").value="all";refreshDomains();el("result-domain").value=item.host;
+      el("result-find").value="";el("result-action-status").textContent="";render();el("sources-dialog").close();
+      el("result-domain").focus();
+    });
+    actions.append(filter);
+    if(item.web&&localSearchTools.siteDraft(item.host)!==null){
+      const draft=document.createElement("button");draft.type="button";draft.textContent="Draft site search";draft.setAttribute("aria-label","Draft search for "+item.host);
+      draft.addEventListener("click",()=>prepareSiteDraft(item.host));actions.append(draft);
+    }
+    row.append(name,detail,actions);container.append(row);
+  }
+  el("sources-dialog").showModal();
+}
+el("sources-open").addEventListener("click",openSources);
+el("sources-close").addEventListener("click",()=>el("sources-dialog").close());
+el("sources-dialog").addEventListener("close",()=>{if(!el("sources-dialog").open)clearSources()});
 function resetResultOptions(){
+  clearSources();el("sources-open").disabled=true;
   el("result-domain").replaceChildren(new Option("All websites",""));
   el("result-domain").value="";el("result-action-status").textContent="";el("save-visible").disabled=true;
 }
@@ -306,7 +346,7 @@ function render(){
     actions.append(save,compare,details);article.append(actions);el("results").append(article);
   }
   el("visible-count").textContent=last.length?visible+" of "+last.length+" current-page results"+(order==="newest"?" · Dated news first":""):"";
-  el("save-visible").disabled=!visible;syncComparison();
+  el("save-visible").disabled=!visible;el("sources-open").disabled=!last.length;syncComparison();
   if(last.length&&!el("results").children.length){const p=document.createElement("p");p.textContent="No results in this filter.";el("results").append(p)}
 }
 el("filter").addEventListener("change",()=>{refreshDomains();el("result-action-status").textContent="";render()});

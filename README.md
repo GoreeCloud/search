@@ -96,3 +96,7 @@ Saved links support optional notes of up to 500 characters and one category (Ref
 ### Offline tools
 
 Open Offline tools for a separate local calculator and text statistics without entering private content into the search field. The calculator supports bounded binary decimal arithmetic and percentages (for example 15% of 240). The same percentage syntax is supported by the CLI --calculate and existing calculate_local MCP tool. Text statistics count whitespace-separated words, Unicode code points, newline-separated lines and UTF-8 bytes, with line endings normalized. The text tool is browser-only and limited to 8192 UTF-16 code units. Dialog inputs clear when closed or when the session is cleared. No added network request or storage.
+
+### Explore websites
+
+Open Result options → Explore websites for a local summary of the loaded page's destination hostnames and web/library membership counts. Filter results instantly, or draft a fresh site-specific web query for a supported hostname. The draft never submits itself and resets external-search consent. Counts do not assess source reliability. No additional network requests or persistent history.
