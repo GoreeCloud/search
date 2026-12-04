@@ -151,6 +151,11 @@ try{
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   console.log("Accessibility: 320 CSS pixel home/results reflow, access and detail dialog names/bounds PASS");
   assert.equal(await evaluate('document.getElementById("detail-open").rel'),"noopener noreferrer");
+  for(const mode of ["light","dark"]){
+    const contrast=await evaluate(`(()=>{const b=document.body,previous=b.dataset.gcTheme;b.dataset.gcTheme=${JSON.stringify(mode)};const style=getComputedStyle(document.getElementById("detail-open"));const rgb=v=>v.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);const lum=v=>rgb(v).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);const a=lum(style.color),c=lum(style.backgroundColor);b.dataset.gcTheme=previous;return (Math.max(a,c)+.05)/(Math.min(a,c)+.05)})()`);
+    assert(contrast>=4.5,"detail primary action contrast "+mode+": "+contrast);
+  }
+
   await evaluate('document.getElementById("detail-close").click();document.getElementById("result-layout").value="standard";document.getElementById("result-layout").dispatchEvent(new Event("change"))');
 
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);

@@ -19,8 +19,20 @@ Existing published GC UI 1.0.0 token file is byte-identical to gc-ui 31513cd3fd7
 - [Dark results desktop](results-dark-desktop.png)
 - [Narrow results, 320 × 568](results-light-narrow.png)
 
-These are real application screenshots, not generated concepts. The first render review revealed excessive mobile toolbar wrapping, empty results divider, weak dark placeholder contrast and cramped result filtering; corrected and recaptured. All ten captured states and viewports had no horizontal overflow. Existing browser smoke at 320 CSS px, consent behavior, five named dialogs, keyboard shortcuts and contrast checks passed, with an additional keyboard-operated filter disclosure check. Full manual screen-reader, native phone and owner-approved reference fidelity remain unqualified. No claim of complete visual acceptance. A second visual correction uses a 20-result synthetic fixture with longer titles and snippets. Results appear before the optional source/filter/sort/layout controls; native Result options disclosure is keyboard-operable. Desktop actions align beside result content. Compact header and a deliberate three-column scope layout at 320 CSS pixels avoid cramped labels. Final actual narrow capture reviewed. Owner-approved VFS reference, independent review and physical-device checks remain required.
+These are real application screenshots, not generated concepts. The first render review revealed excessive mobile toolbar wrapping, empty results divider, weak dark placeholder contrast and cramped result filtering; corrected and recaptured. All seventeen captured states and viewports had no horizontal overflow. Existing browser smoke at 320 CSS px, consent behavior, five named dialogs, keyboard shortcuts and contrast checks passed, with an additional keyboard-operated filter disclosure check. Full manual screen-reader, native phone and owner-approved reference fidelity remain unqualified. No claim of complete visual acceptance. A second visual correction uses a 20-result synthetic fixture with longer titles and snippets. Results appear before the optional source/filter/sort/layout controls; native Result options disclosure is keyboard-operable. Desktop actions align beside result content. Compact header and a deliberate three-column scope layout at 320 CSS pixels avoid cramped labels. Final actual narrow capture reviewed. Owner-approved VFS reference, independent review and physical-device checks remain required.
 
 ## Reproduction
 
 From the reviewed Search source, run PYTHONPATH=. python3 -B -u tests/browser_fixture.py in a terminal. Open the printed loopback port in Chrome. Only synthetic fixture results and a disposable key are used. Stop with Ctrl+C. Do not use live credentials or private queries. Browser suite: CHROME_FLATPAK=1 node tests/browser-smoke.mjs.
+
+## Secondary surfaces, third correction
+
+All five dialogs use consistent flat sections, restrained primary actions and concise truthful privacy copy. Saved links retain explicit import/export and temporary collection behavior; fixed narrow Remove button wrapping. Metadata-only media gallery uses compact inspection affordances rather than empty thumbnail panels; no remote media fetch, fake playback or new network permissions. Corrected the dark Open original action's foreground/background contrast and added browser assertions in both appearances (4.5:1 minimum). Reduced metadata row spacing at 320 CSS pixels, retaining scrollable dialog content and all actions. Capture/recapture was performed in Chromium with synthetic data; browser suite and 66 Python tests passed. Earlier and current render evidence do not constitute founder-approved references or VFS acceptance.
+
+- [access-narrow](access-narrow.png)
+- [shortcuts-narrow](shortcuts-narrow.png)
+- [saved-empty-mobile](saved-empty-mobile.png)
+- [saved-populated-mobile](saved-populated-mobile.png)
+- [video-gallery-mobile](video-gallery-mobile.png)
+- [video-detail-narrow](video-detail-narrow.png)
+- [video-detail-dark-desktop](video-detail-dark-desktop.png)
