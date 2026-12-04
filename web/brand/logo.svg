@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 128" role="img" aria-labelledby="title desc">
+<title id="title">GoreeCloud Search</title>
+<desc id="desc">GoreeCloud Search wordmark with Focus Lens candidate.</desc>
+<svg x="16" y="16" width="96" height="96" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="16" fill="#111b32"/>
+<circle cx="27.5" cy="27.5" r="13.5" fill="none" stroke="#F3F8FF" stroke-width="6"/>
+<path d="M37.2 37.2 48 48" fill="none" stroke="#F3F8FF" stroke-width="6" stroke-linecap="round"/>
+</svg>
+<text x="136" y="68" fill="#1D2B46" font-family="system-ui, Arial, sans-serif" font-weight="750" font-size="50" letter-spacing="-1.8">GoreeCloud</text>
+<text x="139" y="100" fill="#45556F" font-family="system-ui, Arial, sans-serif" font-weight="650" font-size="19" letter-spacing="6">SEARCH</text>
+</svg>

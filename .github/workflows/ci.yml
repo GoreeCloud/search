@@ -1,0 +1,62 @@
+name: Search CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m compileall -q search.py machine_identity.py search_features.py unit_tools.py date_tools.py cli.py mcp_server.py index_cli.py index_manage.py index_recovery.py index_bundle.py
+      - run: node --check web/app.js
+      - run: node --check web/local-tools.js
+      - run: node tests/calculator-parity.mjs
+      - run: node tests/unit-parity.mjs
+      - run: node tests/date-parity.mjs
+      - run: node tests/collection-tools.mjs
+      - run: timeout 100s node tests/browser-smoke.mjs
+      - name: Verify owner-local stdio with the official MCP SDK
+        run: |
+          python3 -m venv "$RUNNER_TEMP/search-mcp-sdk"
+          "$RUNNER_TEMP/search-mcp-sdk/bin/python" -m pip install --disable-pip-version-check 'mcp==2.3.0'
+          "$RUNNER_TEMP/search-mcp-sdk/bin/python" tests/mcp_sdk_smoke.py
+      - name: Qualify nonroot container from restrictive source archive
+        run: |
+          umask 077
+          context="$(mktemp -d "$RUNNER_TEMP/search-context.XXXXXXXX")"
+          git archive HEAD > "$context/source.tar"
+          mkdir "$context/source"
+          python3 - "$context" <<'PYARCHIVE'
+          import pathlib, sys, tarfile
+          root = pathlib.Path(sys.argv[1])
+          with tarfile.open(root / "source.tar") as archive:
+              archive.extractall(root / "source", filter="data")
+          PYARCHIVE
+          docker build --network none --build-arg PYTHON_IMAGE=python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 -t gc-search-ci:assets "$context/source"
+          docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 80 --entrypoint python gc-search-ci:assets -B - < tests/container_assets.py
+      - name: Verify reproducible offline package inventory
+        run: |
+          umask 077
+          inventory="$RUNNER_TEMP/search-inventory"
+          mkdir "$inventory"
+          for run in 1 2; do
+            docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m --pids-limit 40 --entrypoint python gc-search-ci:assets -B - < tests/container_inventory.py > "$inventory/$run.json"
+          done
+          cmp "$inventory/1.json" "$inventory/2.json"
+          sha256sum "$inventory/1.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("OS packages:",len(d["os_packages"]),"Python packages:",len(d["python_packages"]))' "$inventory/1.json"
+      - name: Qualify container shutdown
+        run: |
+          name="gc-search-ci-shutdown-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 80 -e SEARCH_API_KEY=synthetic-container-shutdown-fixture-0001 -e SEARXNG_URL=http://127.0.0.1:9 gc-search-ci:assets
+          for attempt in $(seq 1 30); do
+            if docker exec "$name" python -B -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8787/healthz",timeout=1).read()'; then break; fi
+            sleep 1
+          done
+          docker exec "$name" python -B -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8787/healthz",timeout=1).read()'
+          docker stop --time 10 "$name"
+          test "$(docker inspect "$name" --format '{{.State.ExitCode}}')" = 0
