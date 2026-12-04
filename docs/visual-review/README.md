@@ -4,7 +4,7 @@ Disposition: original screen rejected by founder; corrected candidate awaiting o
 
 The actual previous screen exhibited an oversized generic slogan, repeated outlined utility controls, raw visible filter form, weak hierarchy and unproductive vertical space. The correction is a continuous neutral search workspace, compact identity, a single primary search field, flat scope tabs, integrated Advanced/Filters disclosure, visible explicit external-search consent, compact utility glyphs, and flat result lists rather than repeated cards. Mobile utilities use original GC UI glyphs while retaining accessible names and targets. Dialogs retain their functional security and interaction purpose.
 
-Existing published GC UI 1.0.0 token file is byte-identical to gc-ui 31513cd3fd72c760b4540cd864fd0e0d87446d95. Inline search, sun, settings and help glyphs are copied from that revision's src/icons.js. Existing Search brand assets remain unchanged. No new palette or font; no production keys, new access, automatic search or API changes. Source corrections stay within the visual stabilization scope.
+Existing published GC UI 1.0.0 token file is byte-identical to gc-ui 31513cd3fd72c760b4540cd864fd0e0d87446d95. Inline search, sun, settings and help glyphs are copied from that revision's src/icons.js. The original review used the prior Search identity. A subsequent owner rejection of that mark prompted the Focus Lens candidate from central brand-assets PR #53, pinned to fc3d6929de1da31b17cc51e924cfe76c37505470. The original identity remains preserved centrally until approval. No new palette or font; no production keys, new access, automatic search or API changes. Source corrections stay within the visual stabilization scope.
 
 ## Actual Chromium renders (synthetic loopback fixture)
 
@@ -36,3 +36,9 @@ All five dialogs use consistent flat sections, restrained primary actions and co
 - [video-gallery-mobile](video-gallery-mobile.png)
 - [video-detail-narrow](video-detail-narrow.png)
 - [video-detail-dark-desktop](video-detail-dark-desktop.png)
+
+## Identity correction
+
+The previous overlapping diamond/lens was rejected by the founder. The private review build now uses the Focus Lens candidate with existing navy and light brand colors, one clear lens and handle, and unchanged wordmark typography. Three exact candidate vectors are distributed in web/brand; the monochrome source is retained in the central candidate folder. Current captures use the proposed mark, not a new approved identity.
+
+Focus Lens validation: existing pinned sharp renderer produced 16, 32, 48, 64, 128, 192, 256 and 512 px images with retained high-contrast foreground; measured solid foreground/background contrast 16.05:1. All 17 synthetic Chromium states recaptured. Browser regression and 66 Python tests passed. Active USB phone preview returned favicon bytes identical to the proposed source. These are rendering and technical checks, not founder approval.
