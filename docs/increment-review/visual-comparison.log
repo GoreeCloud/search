@@ -1,0 +1,23 @@
+MATCH home-desktop 81 visible nodes 1440 900
+MATCH home-mobile 81 visible nodes 390 844
+MATCH home-narrow 81 visible nodes 320 568
+MATCH access-narrow 77 visible nodes 320 568
+MATCH results-desktop 249 visible nodes 1440 900
+MATCH results-mobile 249 visible nodes 390 844
+MATCH options-narrow 249 visible nodes 320 568
+MATCH sources-narrow 267 visible nodes 320 568
+MATCH compare-desktop 276 visible nodes 1440 900
+PIXEL DIFFERENCE compare-mobile
+MATCH compare-mobile 276 visible nodes 390 844
+PIXEL DIFFERENCE saved-mobile
+MATCH saved-mobile 393 visible nodes 390 844
+MATCH annotation-narrow 406 visible nodes 320 568
+PIXEL DIFFERENCE offline-mobile
+MATCH offline-mobile 276 visible nodes 390 844
+MATCH recent-off-mobile 263 visible nodes 390 844
+MATCH recent-dark-narrow 265 visible nodes 320 568
+PIXEL DIFFERENCE settings-dark
+MATCH settings-dark 264 visible nodes 390 844
+PASS 3753 visible node style and geometry comparisons; 16 captures compared
+Baseline stylesheet: 335 lines, 30564 bytes
+Candidate stylesheet: 323 lines, 29762 bytes
