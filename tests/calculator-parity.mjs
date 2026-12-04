@@ -32,3 +32,15 @@ assert.equal(context.localSearchTools.siteDraft("example.org","setup guide"),"si
 for(const host of ["example.org/path","example.org:123","evil..org","localhost","-bad.org","example.org\n"])assert.equal(context.localSearchTools.siteDraft(host),null);
 for(const query of ["site:example.net guide","-site:example.net","x".repeat(400),"bad\nquery"])assert.equal(context.localSearchTools.siteDraft("example.org",query),null);
 console.log("Source summaries, overlapping counts, safe site drafts PASS");
+
+const remember=context.localSearchTools.rememberRecent;
+let recent=[];
+for(let i=0;i<25;i++)recent=remember(recent,"query "+i,"web");
+assert.equal(recent.length,20);
+assert.equal(recent[0].q,"query 24");assert.equal(recent.at(-1).q,"query 5");
+const before=recent;
+recent=remember(recent,"query 10","web");assert.equal(recent[0].q,"query 10");assert.equal(recent.length,20);assert.equal(before[0].q,"query 24");
+recent=remember(recent,"query 10","library");assert.equal(recent.filter(x=>x.q==="query 10").length,2);
+for(const args of [["","web"],["x".repeat(401),"web"],["bad\u202equery","web"],["query","unknown"]])assert.deepEqual(JSON.stringify(remember(recent,...args)),JSON.stringify(recent));
+assert.deepEqual(Object.keys(recent[0]).sort(),["q","scope"]);
+console.log("Bounded recent-search deduplication and privacy field allowlist PASS");

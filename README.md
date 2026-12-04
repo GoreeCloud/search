@@ -39,7 +39,7 @@ The preview access key is held in browser memory only and cleared on lock/reload
 
 ## Local utilities and service admission
 
-The browser offers a strictly bounded local rational calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no query history is saved. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
+The browser offers a strictly bounded local rational calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no persistent query history is saved. Optional recent searches are held only in tab memory when explicitly enabled. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
 
 Authenticated diagnostics: python3 cli.py --health (exit 0 when the SearXNG health route responds and the scoped key can search the dedicated public index, 2 when degraded). The library probe uses an empty query and retrieves no document fields; no search query is sent to the external web engine. This is not live search qualification. See [private beta acceptance](docs/private-beta.md). Local arithmetic: python3 cli.py --calculate '0.1 + 0.2' (never calls network; omit expression to avoid shell history).
 
@@ -100,3 +100,7 @@ Open Offline tools for a separate local calculator and text statistics without e
 ### Explore websites
 
 Open Result options → Explore websites for a local summary of the loaded page's destination hostnames and web/library membership counts. Filter results instantly, or draft a fresh site-specific web query for a supported hostname. The draft never submits itself and resets external-search consent. Counts do not assess source reliability. No additional network requests or persistent history.
+
+### Optional recent searches
+
+Recent searches is off by default. Explicitly enable it for the current tab to remember up to 20 completed, explicitly submitted query/scope pairs in memory. Revisit restores query and scope only, resets external consent, and requires a new search action. Remove individual entries, clear the list or turn history off. Clearing invalidates pending history captures; locking, leaving the page or authorization failure clears and disables history. History is never written to application storage or exported, and does not change upstream provider retention. No additional network requests or backend permissions.

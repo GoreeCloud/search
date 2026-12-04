@@ -103,6 +103,9 @@ try{
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
   assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
+  assert.equal(await evaluate('document.getElementById("recent-open").textContent'),"Recent searches");
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+
   assert.equal(await evaluate('document.getElementById("result-controls").open'),false);
   await evaluate('document.querySelector("#result-controls summary").focus()');
   await key(" ","Space",32);
@@ -415,6 +418,51 @@ try{
   assert.equal(await evaluate('document.getElementById("consent").checked'),false);
   assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),beforeDraft);
+  // Opt-in only; no retroactive capture, no replay or storage side effects.
+  await evaluate('document.getElementById("recent-open").click()');
+  const recentAX=await cdp("Accessibility.getFullAXTree");
+  assert(recentAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Recent searches"));
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  await evaluate('document.getElementById("recent-enabled").click();document.getElementById("recent-close").click()');
+  await evaluate('document.getElementById("q").value="history fixture A";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  await evaluate('document.querySelector("[data-scope=library]").click();document.getElementById("q").value="history fixture B";document.getElementById("q").dispatchEvent(new Event("input"));document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (2)"');
+  await evaluate('document.getElementById("recent-open").click()');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".recent-revisit span")).map(x=>x.textContent)'),["history fixture B","history fixture A"]);
+  const historyResources=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelectorAll(".recent-revisit")[1].click()');
+  assert.equal(await evaluate('document.getElementById("q").value'),"history fixture A");
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),historyResources);
+  assert.equal(await evaluate('localStorage.getItem("gc-search-preferences")'),null);
+  assert.equal(await evaluate('sessionStorage.length'),0);
+  await evaluate('document.getElementById("recent-open").click();document.querySelector(".recent-row button:last-child").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),1);
+  await evaluate('document.getElementById("recent-enabled").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+  await evaluate('document.getElementById("recent-enabled").click();document.getElementById("recent-close").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  await evaluate('document.getElementById("recent-open").click();document.getElementById("recent-clear").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),true);
+  await evaluate('document.getElementById("recent-close").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  // Clearing while a synthetic response is pending must not resurrect history.
+  await evaluate('window.__historyFetch=window.fetch;window.fetch=async (...args)=>{const result=await window.__historyFetch(...args);await new Promise(resolve=>{window.__releaseHistoryResponse=resolve});return result};document.getElementById("q").value="history pending fixture";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('typeof window.__releaseHistoryResponse==="function"');
+  await evaluate('document.getElementById("recent-open").click();document.getElementById("recent-clear").click();document.getElementById("recent-close").click();window.__releaseHistoryResponse();window.fetch=window.__historyFetch;delete window.__historyFetch;delete window.__releaseHistoryResponse');
+  await wait('!document.getElementById("pages").hidden');
+  assert.equal(await evaluate('document.getElementById("recent-open").textContent'),"Recent searches (0)");
+  await evaluate('document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  await evaluate('window.dispatchEvent(new Event("pagehide"));document.getElementById("recent-open").click()');
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  await evaluate('document.getElementById("recent-close").click()');
   console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery, news date sorting, site search, preference reset and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}

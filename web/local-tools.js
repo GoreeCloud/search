@@ -69,3 +69,12 @@ window.localSearchTools.siteDraft=function(host,query=""){
   const draft="site:"+host+(query.trim()?" "+query.trim():" ");
   return draft.length<=400?draft:null;
 };
+
+
+// Only an explicit successful search submission is eligible for the recent list.
+// Query and scope only: no credentials, consent, results, timestamps or filters.
+window.localSearchTools.rememberRecent=function(entries,query,scope){
+  if(typeof query!=="string"||query.length>400||!query.trim()||/[\p{Cc}\p{Cf}\p{Cs}]/u.test(query)||!["web","news","images","videos","library","all"].includes(scope))return entries.slice();
+  const q=query.trim();
+  return [{q,scope},...entries.filter(item=>item.q!==q||item.scope!==scope)].slice(0,20);
+};
