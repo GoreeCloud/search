@@ -103,7 +103,7 @@ for(const b of buttons)b.addEventListener("click",()=>{
   el("consent-label").hidden=scope==="library";el("consent").required=scope!=="library";
   clearAdvanced();localTools();el("advanced").hidden=scope==="library"||scope==="all";invalidateSearch();el("period-label").hidden=scope==="library";el("language-label").hidden=scope==="library";if(scope==="library"){el("period").value="";el("language").value=""}
   el("q").placeholder=scope==="library"?"Search public library":"Search "+(scope==="all"?"web and library":scope);
-  el("privacy").textContent=scope==="library"?"Search stays within the public library. Private family content is not indexed.":"External providers receive web queries. This app stores no search history.";
+  el("privacy").textContent=scope==="library"?"Search stays within the public library. Private family content is not indexed.":"Web queries are sent to external providers. No search history is stored.";
 });
 const prefs=searchPrefs.read();if(prefs){theme(prefs.theme==="dark");el("safe").value=String(prefs.safe);buttons.find(b=>b.dataset.scope===prefs.scope)?.click();el("language").value=prefs.language;el("period").value=prefs.period;el("result-layout").value=prefs.layout;el("result-sort").value=defaultSort=prefs.sort;el("show-suggestions").checked=prefs.suggestions;localTools()}
 function clearDetail(){

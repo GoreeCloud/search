@@ -54,6 +54,15 @@ try{
     assert.equal(await evaluate('document.activeElement.id'),id);
   }
   await evaluate('document.getElementById("q").focus()');
+  assert.equal(await evaluate('document.getElementById("search-filters").open'),false);
+  assert.equal(await evaluate('document.getElementById("consent").closest("details")===null'),true);
+  await evaluate('document.querySelector("#search-filters summary").focus()');
+  assert.equal(await evaluate('document.activeElement.matches("#search-filters summary")'),true);
+  await key(" ","Space",32);
+  await wait('document.getElementById("search-filters").open');
+  await key(" ","Space",32);
+  await wait('!document.getElementById("search-filters").open');
+  await evaluate('document.getElementById("q").focus()');
   const contrastChecks=await evaluate(`(()=>{
     const rgb=s=>s.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
     const lum=s=>rgb(s).reduce((r,v,i)=>r+v*[0.2126,0.7152,0.0722][i],0);

@@ -1,0 +1,23 @@
+# Search visual correction candidate — December 4, 2026
+
+Disposition: original screen rejected by founder; corrected candidate awaiting owner visual approval. Not a Stable/VFS pass.
+
+The actual previous screen exhibited an oversized generic slogan, repeated outlined utility controls, raw visible filter form, weak hierarchy and unproductive vertical space. The correction is a continuous neutral search workspace, compact identity, a single primary search field, flat scope tabs, integrated Advanced/Filters disclosure, visible explicit external-search consent, compact utility glyphs, and flat result lists rather than repeated cards. Mobile utilities use original GC UI glyphs while retaining accessible names and targets. Dialogs retain their functional security and interaction purpose.
+
+Existing published GC UI 1.0.0 token file is byte-identical to gc-ui 31513cd3fd72c760b4540cd864fd0e0d87446d95. Inline search, sun, settings and help glyphs are copied from that revision's src/icons.js. Existing Search brand assets remain unchanged. No new palette or font; no production keys, new access, automatic search or API changes. Source corrections stay within the visual stabilization scope.
+
+## Actual Chromium renders (synthetic loopback fixture)
+
+- [Light desktop, 1440 × 900](home-light-desktop.png)
+- [Dark desktop, 1440 × 900](home-dark-desktop.png)
+- [Light mobile, 390 × 844](home-light-mobile.png)
+- [Expanded filters, desktop](filters-desktop.png)
+- [Results desktop](results-light-desktop.png)
+- [Results mobile](results-light-mobile.png)
+- [Settings mobile](settings-mobile.png)
+
+These are real application screenshots, not generated concepts. The first render review revealed excessive mobile toolbar wrapping, empty results divider, weak dark placeholder contrast and cramped result filtering; corrected and recaptured. All seven capture viewports had no horizontal overflow. Existing browser smoke at 320 CSS px, consent behavior, five named dialogs, keyboard shortcuts and contrast checks passed, with an additional keyboard-operated filter disclosure check. Full manual screen-reader, native phone and owner-approved reference fidelity remain unqualified. No claim of complete visual acceptance. Results still require evaluation with realistic result density.
+
+## Reproduction
+
+From the reviewed Search source, run PYTHONPATH=. python3 -B -u tests/browser_fixture.py in a terminal. Open the printed loopback port in Chrome. Only synthetic fixture results and a disposable key are used. Stop with Ctrl+C. Do not use live credentials or private queries. Browser suite: CHROME_FLATPAK=1 node tests/browser-smoke.mjs.
