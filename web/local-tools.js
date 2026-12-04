@@ -4,15 +4,19 @@ window.localSearchTools={
  calc(text){
   if(typeof text!=="string"||text.length>80)return null;
   const m=text.match(/^[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*([+*/-])[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*$(?![\s\S])/);
-  if(!m)return null;
-  // Use BigInt scaled integers for exact finite decimal +, -, *.
+  const percent=text.match(/^[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*%[ \t]+of[ \t]+(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*$(?![\s\S])/i);
+  if(!m&&!percent)return null;
   const scale=100000000n;
   const parse=s=>{const neg=s.startsWith("-");const [a,b=""]=s.replace(/^-/,"").split(".");return (BigInt(a)*scale+BigInt(b.padEnd(8,"0")))*(neg?-1n:1n)};
-  const a=parse(m[1]),b=parse(m[3]);let n,den;
-  if(m[2]==="+"){n=a+b;den=scale}
-  else if(m[2]==="-"){n=a-b;den=scale}
-  else if(m[2]==="*"){n=a*b;den=scale*scale}
-  else {if(b===0n)return null;n=a;den=b}
+  let n,den;
+  if(percent){n=parse(percent[1])*parse(percent[2]);den=100n*scale*scale}
+  else{
+    const a=parse(m[1]),b=parse(m[3]);
+    if(m[2]==="+"){n=a+b;den=scale}
+    else if(m[2]==="-"){n=a-b;den=scale}
+    else if(m[2]==="*"){n=a*b;den=scale*scale}
+    else {if(b===0n)return null;n=a;den=b}
+  }
   const neg=(n<0n)!==(den<0n);n=n<0n?-n:n;den=den<0n?-den:den;
   let out=String(n/den),rem=n%den,frac="";
   for(let i=0;i<16&&rem;i++){rem*=10n;frac+=String(rem/den);rem%=den}
@@ -33,4 +37,13 @@ window.localSearchTools={
   }
   return result;
  }
+};
+
+
+// Offline-only analysis. Words are whitespace-delimited tokens, not linguistic
+// segmentation; characters count Unicode code points rather than graphemes.
+window.localSearchTools.textStats=function(text){
+  if(typeof text!=="string"||text.length>8192)return null;
+  const normalized=text.replace(/\r\n?/g,"\n");
+  return {characters:[...normalized].length,words:normalized.trim()?normalized.trim().split(/\s+/u).length:0,lines:normalized?normalized.split("\n").length:0,bytes:new TextEncoder().encode(normalized).length};
 };

@@ -18,6 +18,23 @@ function localTools(){
   const options=el("show-suggestions").checked?localSearchTools.suggestions(el("q").value,last,scope):[];const list=el("suggestions");list.replaceChildren();list.hidden=!options.length;
   for(const option of options){const b=document.createElement("button");b.type="button";b.textContent=option;b.addEventListener("click",()=>{el("q").value=option;el("q").dispatchEvent(new Event("input"));el("q").focus()});list.append(b)}
 }
+function clearOfflineTools(){
+  el("offline-expression").value="";el("offline-result").textContent="";el("offline-text").value="";
+  for(const name of ["words","characters","lines","bytes"])el("stat-"+name).textContent="0";
+}
+el("tools-open").addEventListener("click",()=>{clearOfflineTools();el("tools-dialog").showModal()});
+el("tools-close").addEventListener("click",()=>el("tools-dialog").close());
+el("tools-dialog").addEventListener("close",()=>{if(!el("tools-dialog").open)clearOfflineTools()});
+el("tools-clear").addEventListener("click",clearOfflineTools);
+el("offline-expression").addEventListener("input",()=>el("offline-result").textContent="");
+el("offline-calculate").addEventListener("click",()=>{
+  const r=localSearchTools.calc(el("offline-expression").value);
+  el("offline-result").textContent=r?(r.approximate?"≈ ":"")+r.result:"Use a binary operation or percentage of a number.";
+});
+el("offline-text").addEventListener("input",()=>{
+  const stats=localSearchTools.textStats(el("offline-text").value);
+  for(const name of ["words","characters","lines","bytes"])el("stat-"+name).textContent=stats?String(stats[name]):"—";
+});
 function invalidateSearch(){if(controller){controller.abort();controller=null}active=null;el("pages").hidden=true;el("consent").checked=false;if(last.length)el("status").textContent="Previous results · Search again to update.";else el("status").textContent=""}
 el("q").addEventListener("input",()=>{invalidateSearch();localTools()});
 for(const id of ["safe","period","language"])el(id).addEventListener("change",invalidateSearch);el("calculate").addEventListener("click",()=>{const answer=localSearchTools.calc(el("q").value);if(answer){el("calculation").textContent=answer.expression;el("calc-result").textContent=(answer.approximate?"≈ ":"")+answer.result}});
@@ -47,11 +64,12 @@ el("access-close").addEventListener("click",()=>{el("access-key").value="";el("a
 el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
 el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
 function resetSession(message){
+  clearOfflineTools();
   collectionEpoch++;accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();annotations.clear();clearAnnotation();resetSavedView();renderSaved();clearComparison();
   el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";el("language").value="";localTools();el("consent").checked=false;
   el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";resetResultOptions();
   clearDetail();el("status").textContent=message;el("access").textContent="Preview access";
-  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog","compare-dialog","annotation-dialog"])if(el(id).open)el(id).close();
+  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog","compare-dialog","annotation-dialog","tools-dialog"])if(el(id).open)el(id).close();
 }
 el("lock").addEventListener("click",()=>resetSession("Preview locked."));
 window.addEventListener("pagehide",()=>resetSession("Session cleared."));
@@ -312,7 +330,7 @@ async function run(params){
   try{
     const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json",...(accessKey?{"Authorization":"Bearer "+accessKey}:{})},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
     const data=await response.json();if(controller!==current)return;
-    if(response.status===401){collectionEpoch++;accessKey="";savedItems.clear();annotations.clear();clearAnnotation();resetSavedView();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
+    if(response.status===401){clearOfflineTools();if(el("tools-dialog").open)el("tools-dialog").close();collectionEpoch++;accessKey="";savedItems.clear();annotations.clear();clearAnnotation();resetSavedView();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
     if(!data.sources){el("status").textContent=data.error||"Search unavailable.";return}
     const unavailable=Object.entries(data.sources).filter(([,s])=>s!=="ok").map(([s])=>s==="library"?"Public library":"Web");
     if(response.status===503){el("status").textContent="Search unavailable. Try again."+(unavailable.length?" Unavailable sources: "+unavailable.join(", ")+".":"");return}

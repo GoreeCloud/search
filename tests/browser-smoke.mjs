@@ -259,6 +259,20 @@ try{
   await evaluate('document.getElementById("q").value="1/3";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
   assert.match(await evaluate('document.getElementById("calc-result").textContent'),/^≈ /);
   const localCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("tools-open").click()');
+  const toolsAX=await cdp("Accessibility.getFullAXTree");
+  assert(toolsAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Offline tools"));
+  const previousQuery=await evaluate('document.getElementById("q").value');
+  await evaluate('document.getElementById("offline-expression").value="15% of 240";document.getElementById("offline-calculate").click();document.getElementById("offline-text").value="one two"+String.fromCharCode(10)+"three";document.getElementById("offline-text").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("offline-result").textContent'),"36");
+  assert.equal(await evaluate('document.getElementById("stat-words").textContent'),"3");
+  assert.equal(await evaluate('document.getElementById("stat-lines").textContent'),"2");
+  await evaluate('document.getElementById("tools-close").click()');
+  await wait('document.getElementById("offline-text").value===""');
+  assert.equal(await evaluate('document.getElementById("q").value'),previousQuery);
+  assert.equal(await evaluate('document.getElementById("offline-expression").value'),"");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),localCount);
+
   await evaluate('document.getElementById("q").value="1 mi to km";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("convert").click()');
   assert.equal(await evaluate('document.getElementById("conversion-result").textContent'),"1.609344 km");
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),localCount);

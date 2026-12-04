@@ -295,3 +295,14 @@ dialog [role=status]:not(:empty){font-size:var(--gc-type-support);color:var(--gc
  #annotation-remove{grid-column:1/-1;justify-self:start}
  #annotation-dialog .dialog-actions button{margin:0}
 }
+
+#tools-open{border:0;background:transparent;min-height:var(--gc-control-min);font-size:var(--gc-type-support);padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+#tools-dialog label{display:block;font-size:var(--gc-type-support);margin:6px 0}
+#offline-expression,#offline-text{width:100%;min-width:0;border:1px solid var(--gc-outline);border-radius:var(--gc-radius-sm);background:var(--gc-canvas);color:var(--gc-text);font:inherit;padding:10px}
+#offline-text{resize:vertical;max-height:24dvh}
+#offline-calculate{margin-top:8px}
+#offline-result{display:block;overflow-wrap:anywhere;margin-top:8px;font-size:var(--gc-type-heading)}
+#offline-result:empty{display:none}
+#text-stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:8px 0;font-size:var(--gc-type-support)}
+#text-stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:360px){#tools-dialog h2{font-size:var(--gc-type-heading)}#tools-dialog .settings-section{padding:8px 0}#offline-text{max-height:16dvh}}

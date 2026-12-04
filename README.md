@@ -92,3 +92,7 @@ Select up to three results from the loaded page, then open Compare to review sou
 ### Private research annotations
 
 Saved links support optional notes of up to 500 characters and one category (Reference, To review, Important, Completed or Uncategorized). Use Find and organize to filter by title, hostname, note or category. Annotations stay in tab memory and are excluded from all existing link exports; imported links do not import annotations. Remove a link or clear the collection/session to remove its notes. No automatic persistence or new network requests.
+
+### Offline tools
+
+Open Offline tools for a separate local calculator and text statistics without entering private content into the search field. The calculator supports bounded binary decimal arithmetic and percentages (for example 15% of 240). The same percentage syntax is supported by the CLI --calculate and existing calculate_local MCP tool. Text statistics count whitespace-separated words, Unicode code points, newline-separated lines and UTF-8 bytes, with line endings normalized. The text tool is browser-only and limited to 8192 UTF-16 code units. Dialog inputs clear when closed or when the session is cleared. No added network request or storage.

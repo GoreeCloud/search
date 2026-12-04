@@ -16,6 +16,11 @@ class Features(unittest.TestCase):
             self.assertEqual((r["result"],r["approximate"]),(expected,approx))
         for expression in ("١ + ٢","1 + 2\n","1 + 2\u00a0",None):
             self.assertIsNone(calculate(expression))
+    def test_percentage(self):
+        for expression,result in [("15% of 240","36"),("0.1% of 0.2","0.0002"),("-5 % OF 20","-1"),("100% of 0","0")]:
+            self.assertEqual(calculate(expression)["result"],result)
+        for expression in ("1% of 2 + 3","1% of 2\n","1% of 1e9","1% of 9999999999999"):
+            self.assertIsNone(calculate(expression))
     def test_tracking_dedup(self):
         self.assertEqual(dedup_key("https://example.org/a?utm_source=x&id=2#top"),"https://example.org/a?id=2#top")
         self.assertNotEqual(dedup_key("https://example.org/a?id=1"),dedup_key("https://example.org/a?id=2"))

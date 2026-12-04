@@ -40,17 +40,22 @@ def plain_text(value,limit):
                    if c.isspace() or unicodedata.category(c) not in ("Cc","Cf","Cs"))[:limit]
 
 CALC=re.compile(r"[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*([+*/-])[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*\Z")
+PERCENT=re.compile(r"[ \t]*(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*%[ \t]+of[ \t]+(-?[0-9]{1,12}(?:\.[0-9]{1,8})?)[ \t]*\Z",re.IGNORECASE|re.ASCII)
 def calculate(text):
     """One bounded exact rational operation, truncated to 16 decimal places."""
     if not isinstance(text,str) or len(text)>80:return None
-    m=CALC.fullmatch(text)
-    if not m:return None
-    a,b=Fraction(m[1]),Fraction(m[3])
-    if m[2]=="+":value=a+b
-    elif m[2]=="-":value=a-b
-    elif m[2]=="*":value=a*b
-    elif not b:return None
-    else:value=a/b
+    percent=PERCENT.fullmatch(text)
+    if percent:
+        value=Fraction(percent[1])*Fraction(percent[2])/100
+    else:
+        m=CALC.fullmatch(text)
+        if not m:return None
+        a,b=Fraction(m[1]),Fraction(m[3])
+        if m[2]=="+":value=a+b
+        elif m[2]=="-":value=a-b
+        elif m[2]=="*":value=a*b
+        elif not b:return None
+        else:value=a/b
     precision=10**16
     n=int(value*precision)
     whole,frac=divmod(abs(n),precision)

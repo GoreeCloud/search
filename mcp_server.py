@@ -25,7 +25,7 @@ TOOL = {
 
 CALC_TOOL={
     "name":"calculate_local",
-    "description":"Evaluate one bounded decimal operation locally. No network or external search.",
+    "description":"Evaluate one bounded decimal operation or percentage of a number locally. No network or external search.",
     "inputSchema":{"type":"object","required":["expression"],"additionalProperties":False,"properties":{"expression":{"type":"string","minLength":1,"maxLength":80}}},
     "annotations":{"readOnlyHint":True,"destructiveHint":False,"openWorldHint":False}
 }
