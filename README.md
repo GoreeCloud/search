@@ -84,3 +84,7 @@ Explicitly save bounded appearance, scope, safe search, language/region, recency
 ## Research controls — development candidate
 
 Filter the loaded result page by exact website with per-source counts, reset local filters, and explicitly save all currently visible valid links as an atomic batch (50-link collection limit). Export the temporary collection as plain UTF-8 title/URL text or its existing JSON format. These operations do not fetch more results, contact websites, store queries or persist preferences. Exports may contain sensitive URLs and persist outside the app; keep them private. New development is separate from the frozen staging qualification branch.
+
+### Session comparison and saved-link organization
+
+Select up to three results from the loaded page, then open Compare to review source-provided excerpts and websites side by side (stacked on mobile). No content is fetched or verified by comparison; selections clear with a new search, page, lock or pagehide. Search and sort saved links locally by title or website; exports still include the entire collection in its original added order. No new storage, backend access or production rollout.

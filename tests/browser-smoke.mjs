@@ -116,6 +116,24 @@ try{
   assert(resultAX.nodes.some(n=>!n.ignored&&n.name?.value==="Synthetic web result"&&n.role?.value==="link"));
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const resourceCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelectorAll(".compare-toggle").forEach(b=>b.click())');
+  assert.equal(await evaluate('document.getElementById("compare-ready").textContent'),"Compare (2)");
+  await evaluate('document.getElementById("compare-ready").click()');
+  const compareAX=await cdp("Accessibility.getFullAXTree");
+  assert(compareAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Compare results"));
+  assert.equal(await evaluate('document.querySelectorAll("#compare-items .comparison-item").length'),2);
+  assert.equal(await evaluate('(()=>{const d=document.getElementById("compare-dialog").getBoundingClientRect(),b=document.getElementById("compare-close").getBoundingClientRect();return b.bottom<=d.bottom})()'),true);
+  assert.match(await evaluate('document.getElementById("compare-items").textContent'),/Synthetic library result/);
+  assert.equal(await evaluate('document.querySelectorAll("#compare-items img,#compare-items iframe").length'),0);
+  assert.equal(await evaluate('document.querySelector("#compare-items a").rel'),"noopener noreferrer");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('(()=>{const d=document.getElementById("compare-dialog"),r=d.getBoundingClientRect();return r.left>=0&&r.right<=320&&r.top>=0&&r.bottom<=568&&d.scrollWidth<=d.clientWidth})()'),true);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await evaluate('document.getElementById("compare-clear").click()');
+  assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
+  assert.equal(await evaluate('document.getElementById("compare-items").children.length'),0);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
+
   await evaluate('document.querySelector(".result-actions button").click()');
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (1)");
   await evaluate('document.getElementById("saved").click()');
@@ -156,6 +174,12 @@ try{
   await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Duplicate"},{url:"https://example.org/imported",title:"Imported link"}]})],"fixture.json",{type:"application/json"}));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
   await wait('document.getElementById("saved").textContent==="Saved (2)"');
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Imported link/);
+  await evaluate('document.getElementById("saved-find").value="imported";document.getElementById("saved-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("saved-count").textContent'),"1 of 2 saved links");
+  assert.equal(await evaluate('document.querySelectorAll("#saved-items .saved-item").length'),1);
+  await evaluate('document.getElementById("saved-find").value="";document.getElementById("saved-find").dispatchEvent(new Event("input"));document.getElementById("saved-sort").value="title";document.getElementById("saved-sort").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelector("#saved-items a").textContent'),"Imported link");
+
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
   await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"javascript:alert(1)",title:"Unsafe"}]})],"bad.json"));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
   await wait('/Import rejected/.test(document.getElementById("saved-status").textContent)');
@@ -231,7 +255,9 @@ try{
   assert.equal(await evaluate('document.getElementById("pages").hidden'),true);
   await evaluate('document.getElementById("q").value="fixture";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.querySelectorAll(".result").length===2');
-  await evaluate('document.querySelector(".result-actions button").click();window.dispatchEvent(new Event("pagehide"))');
+  await evaluate('document.querySelector(".compare-toggle").click();document.querySelector(".result-actions button").click();window.dispatchEvent(new Event("pagehide"))');
+  assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
+  assert.equal(await evaluate('document.getElementById("compare-status").textContent'),"");
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (0)");
   assert.equal(await evaluate('document.getElementById("q").value'),"");
   assert.equal(await evaluate('document.querySelectorAll(".result").length'),0);
@@ -313,8 +339,21 @@ try{
   assert.equal(await evaluate('localStorage.getItem("gc-search-preferences")'),null);
   assert.equal(await evaluate('document.getElementById("show-suggestions").checked'),true);
   assert.equal(await evaluate('document.getElementById("result-layout").value'),"standard");
-  ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
-  await pause(500);
+  await evaluate('document.getElementById("settings-close").click();document.querySelector("[data-scope=all]").click();document.getElementById("q").value="synthetic-density";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  // A previous test may have cleared the preview key.
+  for(let attempt=0;attempt<50;attempt++){
+    if(await evaluate('document.querySelectorAll(".compare-toggle").length===20'))break;
+    if(await evaluate('document.getElementById("access-dialog").open'))await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
+    await pause(100);
+  }
+  await wait('document.querySelectorAll(".compare-toggle").length===20');
+  await evaluate('Array.from(document.querySelectorAll(".compare-toggle")).slice(0,4).forEach(b=>b.click())');
+  assert.equal(await evaluate('document.getElementById("compare-ready").textContent'),"Compare (3)");
+  assert.match(await evaluate('document.getElementById("compare-status").textContent'),/up to three/);
+  await evaluate('document.getElementById("next").click()');
+  await wait('document.getElementById("page").textContent==="Page 2"&&!document.getElementById("pages").hidden');
+  assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
+  assert.equal(await evaluate('document.querySelectorAll(".compare-toggle[aria-pressed=true]").length'),0);
   console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery, news date sorting, site search, preference reset and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}

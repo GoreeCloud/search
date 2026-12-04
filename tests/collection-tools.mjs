@@ -29,3 +29,12 @@ assert.throws(()=>context.mergeSearchCollection(original,[{url:"javascript:alert
 assert.equal(original.size,1);
 assert.throws(()=>context.mergeSearchCollection(original,[{url:"https://example.net/b",title:"Bad\nTitle"}]));
 console.log("Atomic collection merge, overflow rejection and plain text export PASS");
+
+const view=parse(bundle([{url:"https://example.org/a",title:"Zebra"},{url:"https://example.net/b",title:"Apple"},{url:"https://example.org/c",title:"Beta"}]));
+const titles=rows=>Array.from(rows,([,item])=>item.title);
+assert.deepEqual(titles(context.filterSavedCollection(view,"example.org","title")),["Beta","Zebra"]);
+assert.deepEqual(titles(context.filterSavedCollection(view,"APPLE","added")),["Apple"]);
+assert.deepEqual(titles(context.filterSavedCollection(view,"missing","added")),[]);
+assert.deepEqual(titles(context.filterSavedCollection(view,"","domain")),["Apple","Beta","Zebra"]);
+assert.deepEqual(titles(view),["Zebra","Apple","Beta"]);
+console.log("Saved-link view filtering and nonmutating ordering PASS");
