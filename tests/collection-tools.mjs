@@ -15,3 +15,17 @@ assert.throws(()=>parse(bundle([{url:"https://example.org",title:"x",secret:"x"}
 assert.throws(()=>parse(bundle(Array.from({length:51},(_,i)=>({url:"https://example.org/"+i,title:"x"})))));
 assert.throws(()=>parse(" ".repeat(262145)));
 console.log("Collection import bounds and inert link validation PASS");
+
+const original=parse(bundle([{url:"https://example.org/a",title:"Original title"}]));
+const merged=context.mergeSearchCollection(original,[{url:"https://example.org/a",title:"Different title"},{url:"https://example.net/b",title:"New title"}]);
+assert.equal(original.size,1);
+assert.equal(merged.size,2);
+assert.equal(merged.get("https://example.org/a").title,"Original title");
+assert.equal(context.searchCollectionText(merged),"Original title\nhttps://example.org/a\n\nNew title\nhttps://example.net/b\n");
+const full=parse(bundle(Array.from({length:50},(_,i)=>({url:"https://example.org/"+i,title:"Public result "+i}))));
+assert.throws(()=>context.mergeSearchCollection(full,[{url:"https://example.net/extra",title:"Extra"}]));
+assert.equal(full.size,50);
+assert.throws(()=>context.mergeSearchCollection(original,[{url:"javascript:alert(1)",title:"Invalid"}]));
+assert.equal(original.size,1);
+assert.throws(()=>context.mergeSearchCollection(original,[{url:"https://example.net/b",title:"Bad\nTitle"}]));
+console.log("Atomic collection merge, overflow rejection and plain text export PASS");

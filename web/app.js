@@ -44,7 +44,7 @@ el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.is
 function resetSession(message){
   collectionEpoch++;accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();renderSaved();
   el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";el("language").value="";localTools();el("consent").checked=false;
-  el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";
+  el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";resetResultOptions();
   clearDetail();el("status").textContent=message;el("access").textContent="Preview access";
   for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog"])if(el(id).open)el(id).close();
 }
@@ -64,7 +64,7 @@ function renderSaved(){
     remove.addEventListener("click",()=>{savedItems.delete(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-close").focus()});
     row.append(a,remove);container.append(row);
   }
-  el("saved-clear").disabled=!savedItems.size;el("saved-export").disabled=!savedItems.size;
+  el("saved-clear").disabled=!savedItems.size;el("saved-export").disabled=!savedItems.size;el("saved-export-text").disabled=!savedItems.size;
 }
 el("saved").addEventListener("click",()=>{renderSaved();el("saved-status").textContent="";el("saved-dialog").showModal()});
 el("saved-export").addEventListener("click",()=>{
@@ -74,6 +74,15 @@ el("saved-export").addEventListener("click",()=>{
   const uri=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"}));
   const a=document.createElement("a");a.href=uri;a.download="goreecloud-search-collection.json";document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(uri),1000);el("saved-status").textContent="Export requested. Keep the downloaded file private.";
+});
+el("saved-export-text").addEventListener("click",()=>{
+  if(!savedItems.size)return;
+  try{
+    const payload=searchCollectionText(savedItems);
+    const uri=URL.createObjectURL(new Blob([payload],{type:"text/plain;charset=utf-8"}));
+    const a=document.createElement("a");a.href=uri;a.download="goreecloud-search-links.txt";document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(uri),1000);el("saved-status").textContent="Text export requested. Keep exported links private.";
+  }catch{el("saved-status").textContent="Text export unavailable. Review collection entries."}
 });
 el("saved-import").addEventListener("click",()=>el("saved-file").click());
 el("saved-file").addEventListener("change",async()=>{
@@ -128,15 +137,37 @@ function showDetail(item,url){
 el("detail-close").addEventListener("click",()=>el("detail-dialog").close());
 el("detail-dialog").addEventListener("close",()=>{if(!el("detail-dialog").open)clearDetail()});
 el("detail-copy").addEventListener("click",async()=>{const link=el("detail-open").getAttribute("href");if(!link)return;try{await navigator.clipboard.writeText(link);if(el("detail-dialog").open)el("detail-status").textContent="Link copied."}catch{if(el("detail-dialog").open)el("detail-status").textContent="Clipboard unavailable. Use the original link."}});
-function render(){
-  el("results").replaceChildren();el("results").dataset.layout=el("result-layout").value;
-  const source=el("filter").value,term=el("result-find").value.trim().toLocaleLowerCase();
-  let rows=last.filter(item=>source==="all"||(item.sources||[item.source]).includes(source))
+function sourceRows(){
+  const source=el("filter").value;
+  return last.filter(item=>source==="all"||(item.sources||[item.source]).includes(source))
     .map(item=>source!=="all"&&item.variants?.[source]?{...item.variants[source],sources:[source]}:item)
-    .filter(item=>!term||[item.title,item.domain,item.snippet].some(x=>typeof x==="string"&&x.toLocaleLowerCase().includes(term)));
+    .filter(item=>safeLink(item));
+}
+function refreshDomains(){
+  const select=el("result-domain"),previous=select.value,counts=new Map();
+  for(const item of sourceRows()){const host=safeLink(item).hostname;counts.set(host,(counts.get(host)||0)+1)}
+  const option=document.createElement("option");option.value="";option.textContent="All websites";select.replaceChildren(option);
+  for(const [host,count] of [...counts].sort(([a],[b])=>a.localeCompare(b))){
+    const opt=document.createElement("option");opt.value=host;opt.textContent=host+" ("+count+")";select.append(opt)
+  }
+  select.value=counts.has(previous)?previous:"";
+}
+function resetResultOptions(){
+  el("result-domain").replaceChildren(new Option("All websites",""));
+  el("result-domain").value="";el("result-action-status").textContent="";el("save-visible").disabled=true;
+}
+function visibleRows(){
+  const term=el("result-find").value.trim().toLocaleLowerCase(),host=el("result-domain").value;
+  const rows=sourceRows().filter(item=>(!host||safeLink(item).hostname===host)&&(!term||[item.title,item.domain,item.snippet].some(x=>typeof x==="string"&&x.toLocaleLowerCase().includes(term))));
+
   const order=el("result-sort").value;
   if(order==="title"||order==="domain")rows.sort((a,b)=>String(a[order]||"").localeCompare(String(b[order]||"")));
   if(order==="newest")rows.sort((a,b)=>String(b.media?.publication_day||"").localeCompare(String(a.media?.publication_day||"")));
+  return rows;
+}
+function render(){
+  el("results").replaceChildren();el("results").dataset.layout=el("result-layout").value;
+  const order=el("result-sort").value,rows=visibleRows();
   let visible=0;
   for(const item of rows){
     const url=safeLink(item);if(!url)continue;visible++;
@@ -172,14 +203,26 @@ function render(){
     actions.append(save,details);article.append(actions);el("results").append(article);
   }
   el("visible-count").textContent=last.length?visible+" of "+last.length+" current-page results"+(order==="newest"?" · Dated news first":""):"";
+  el("save-visible").disabled=!visible;
   if(last.length&&!el("results").children.length){const p=document.createElement("p");p.textContent="No results in this filter.";el("results").append(p)}
 }
-el("filter").addEventListener("change",render);
-el("result-find").addEventListener("input",render);el("result-sort").addEventListener("change",render);el("result-layout").addEventListener("change",render);
+el("filter").addEventListener("change",()=>{refreshDomains();el("result-action-status").textContent="";render()});
+el("result-domain").addEventListener("change",()=>{el("result-action-status").textContent="";render()});
+el("reset-result-filters").addEventListener("click",()=>{el("filter").value="all";el("result-find").value="";el("result-domain").value="";refreshDomains();el("result-action-status").textContent="";render()});
+el("save-visible").addEventListener("click",()=>{
+  const items=visibleRows().map(item=>({url:safeLink(item).href,title:item.title}));
+  if(!items.length)return;
+  try{
+    const merged=mergeSearchCollection(savedItems,items),added=merged.size-savedItems.size;
+    savedItems.clear();for(const [url,item] of merged)savedItems.set(url,item);
+    renderSaved();render();el("result-action-status").textContent=added+" visible links saved.";
+  }catch{el("result-action-status").textContent="Cannot save this batch. Collection limit is 50 valid links; nothing added."}
+});
+el("result-find").addEventListener("input",()=>{el("result-action-status").textContent="";render()});el("result-sort").addEventListener("change",render);el("result-layout").addEventListener("change",render);
 async function run(params){
   if(controller)controller.abort();
   const current=new AbortController();controller=current;
-  document.body.dataset.results="true";el("status").textContent="Searching…";el("results").replaceChildren();el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("result-sort").value=defaultSort;last=[];el("suggestions").replaceChildren();el("suggestions").hidden=true;
+  document.body.dataset.results="true";el("status").textContent="Searching…";el("results").replaceChildren();el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("result-sort").value=defaultSort;last=[];resetResultOptions();el("suggestions").replaceChildren();el("suggestions").hidden=true;
   try{
     const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json",...(accessKey?{"Authorization":"Bearer "+accessKey}:{})},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
     const data=await response.json();if(controller!==current)return;
@@ -187,7 +230,7 @@ async function run(params){
     if(!data.sources){el("status").textContent=data.error||"Search unavailable.";return}
     const unavailable=Object.entries(data.sources).filter(([,s])=>s!=="ok").map(([s])=>s==="library"?"Public library":"Web");
     if(response.status===503){el("status").textContent="Search unavailable. Try again."+(unavailable.length?" Unavailable sources: "+unavailable.join(", ")+".":"");return}
-    last=data.results;el("result-controls").hidden=!last.length;el("filter").value="all";el("filter-label").hidden=params.scope!=="all"||!last.length;render();
+    last=data.results;el("result-controls").hidden=!last.length;el("filter").value="all";el("filter-label").hidden=params.scope!=="all"||!last.length;refreshDomains();render();
     el("status").textContent=(last.length?last.length+" results":"No results")+(unavailable.length?" · Limited availability: "+unavailable.join(", "):"");
     if(last.length||params.page>1){el("pages").hidden=false;el("page").textContent="Page "+params.page;el("prev").disabled=params.page===1;el("next").disabled=params.page===10||!last.length}
   }catch(e){if(e.name!=="AbortError"&&controller===current)el("status").textContent="Search unavailable. Try again."}finally{if(controller===current)controller=null}

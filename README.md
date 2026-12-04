@@ -1,6 +1,6 @@
 # GoreeCloud Search
 
-Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; feature freeze for [Stable acceptance](docs/stable-acceptance.md). Not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
+Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; separate post-freeze feature development branch, based on the preserved [Stable acceptance](docs/stable-acceptance.md) candidate. Not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
 
 ## Features
 - Web, news, image/video-result links, public-library search and explicit federated mode.
@@ -80,3 +80,7 @@ Gallery mode uses metadata cards, not thumbnails. Image/video tiles display avai
 ## Preferences, site search and news ordering
 
 Explicitly save bounded appearance, scope, safe search, language/region, recency, layout, sort and local-suggestion preferences. Legacy three-field preferences migrate to defaults for missing fields; unknown fields are discarded. Reset clears storage and restores defaults. Search this site in web-result details prepares a new site:domain query, never carries forward a private query, and requires a new external consent and submission. News newest sorting is current-page only, using validated ISO calendar dates or UTC dates from timezone-bearing ISO timestamps; unknown dates remain last without invented dates. No article or media fetch. SearXNG image proxy is enabled in canonical infrastructure documentation, but the existing Search gateway does not authorize its path; do not broaden gateway policy or add arbitrary URL fetching.
+
+## Research controls — development candidate
+
+Filter the loaded result page by exact website with per-source counts, reset local filters, and explicitly save all currently visible valid links as an atomic batch (50-link collection limit). Export the temporary collection as plain UTF-8 title/URL text or its existing JSON format. These operations do not fetch more results, contact websites, store queries or persist preferences. Exports may contain sensitive URLs and persist outside the app; keep them private. New development is separate from the frozen staging qualification branch.

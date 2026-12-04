@@ -14,3 +14,17 @@ window.parseSearchCollection=function(text){
   }
   return items;
 };
+
+// Atomic local batch addition. Existing titles and order win; reject overflow
+// before mutation. Only the versioned title/URL collection fields are accepted.
+window.mergeSearchCollection=function(existing, incoming){
+  const parsed=window.parseSearchCollection(JSON.stringify({format:"goreecloud-search-collection-v1",results:incoming}));
+  const merged=new Map(existing);
+  for(const [url,item] of parsed)if(!merged.has(url))merged.set(url,item);
+  if(merged.size>50)throw Error("Collection limit reached.");
+  return merged;
+};
+window.searchCollectionText=function(items){
+  const parsed=window.parseSearchCollection(JSON.stringify({format:"goreecloud-search-collection-v1",results:[...items].map(([url,item])=>({url,title:item.title}))}));
+  return [...parsed].map(([url,item])=>item.title+"\n"+url).join("\n\n")+"\n";
+};

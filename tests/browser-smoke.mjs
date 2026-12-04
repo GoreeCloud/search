@@ -124,6 +124,34 @@ try{
   // Intercept only the local download boundary; inspect exact generated Blob.
   const exported=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export").click();return JSON.parse(await blob.text())}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
   assert.deepEqual(exported,{format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Synthetic web result"}]});
+  const plain=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export-text").click();return {text:await blob.text(),type:blob.type}}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
+  assert.deepEqual(plain,{text:"Synthetic web result\nhttps://example.org/fixture\n",type:"text/plain;charset=utf-8"});
+
+
+  // Exact website facets and atomic batch saving do not contact any network.
+  await evaluate('document.getElementById("saved-close").click()');
+  assert.deepEqual(await evaluate('Array.from(document.getElementById("result-domain").options).map(o=>[o.value,o.textContent])'),[["","All websites"],["example.net","example.net (1)"],["example.org","example.org (1)"]]);
+  await evaluate('document.getElementById("result-domain").value="example.net";document.getElementById("result-domain").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
+  assert.match(await evaluate('document.querySelector(".result a").textContent'),/library/);
+  await evaluate('document.getElementById("save-visible").click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (2)");
+  assert.match(await evaluate('document.getElementById("result-action-status").textContent'),/1 visible links saved/);
+  await evaluate('document.getElementById("save-visible").click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (2)");
+  await evaluate('document.getElementById("filter").value="web";document.getElementById("filter").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.getElementById("result-domain").value'),"");
+  assert.equal(await evaluate('document.getElementById("result-domain").options.length'),2);
+  await evaluate('document.getElementById("reset-result-filters").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),2);
+  assert.equal(await evaluate('document.getElementById("filter").value'),"all");
+  assert.equal(await evaluate('document.getElementById("result-domain").options.length'),3);
+  await evaluate('document.getElementById("result-find").value="unmatched fixture";document.getElementById("result-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("save-visible").disabled'),true);
+  await evaluate('document.getElementById("reset-result-filters").click();document.getElementById("saved").click()');
+  await evaluate('Array.from(document.querySelectorAll("#saved-items button")).find(b=>b.getAttribute("aria-label").includes("Synthetic library result")).click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (1)");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
   const importCount=await evaluate('performance.getEntriesByType("resource").length');
   await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Duplicate"},{url:"https://example.org/imported",title:"Imported link"}]})],"fixture.json",{type:"application/json"}));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
   await wait('document.getElementById("saved").textContent==="Saved (2)"');

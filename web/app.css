@@ -230,3 +230,8 @@ dialog [role=status]:not(:empty){font-size:var(--gc-type-support);color:var(--gc
  #detail-meta dt,#detail-meta dd{padding:5px 0}
  #detail-dialog .hint{font-size:var(--gc-type-label);margin-bottom:8px}
 }
+
+#result-action-status:empty{display:none}
+#result-action-status{font-size:var(--gc-type-support);margin:0 0 var(--gc-space-2);overflow-wrap:anywhere}
+#result-controls .result-controls button{align-self:end;min-height:var(--gc-control-min);white-space:normal}
+#result-domain{min-width:0;width:100%}
