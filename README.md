@@ -88,3 +88,7 @@ Filter the loaded result page by exact website with per-source counts, reset loc
 ### Session comparison and saved-link organization
 
 Select up to three results from the loaded page, then open Compare to review source-provided excerpts and websites side by side (stacked on mobile). No content is fetched or verified by comparison; selections clear with a new search, page, lock or pagehide. Search and sort saved links locally by title or website; exports still include the entire collection in its original added order. No new storage, backend access or production rollout.
+
+### Private research annotations
+
+Saved links support optional notes of up to 500 characters and one category (Reference, To review, Important, Completed or Uncategorized). Use Find and organize to filter by title, hostname, note or category. Annotations stay in tab memory and are excluded from all existing link exports; imported links do not import annotations. Remove a link or clear the collection/session to remove its notes. No automatic persistence or new network requests.

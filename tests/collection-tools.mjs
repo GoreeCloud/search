@@ -38,3 +38,15 @@ assert.deepEqual(titles(context.filterSavedCollection(view,"missing","added")),[
 assert.deepEqual(titles(context.filterSavedCollection(view,"","domain")),["Apple","Beta","Zebra"]);
 assert.deepEqual(titles(view),["Zebra","Apple","Beta"]);
 console.log("Saved-link view filtering and nonmutating ordering PASS");
+
+const annotation=context.researchAnnotation("important","  Review this source  ");
+assert.equal(annotation.note,"Review this source");
+assert.equal(annotation.category,"important");
+assert.throws(()=>context.researchAnnotation("unknown","note"));
+assert.throws(()=>context.researchAnnotation("reference","x".repeat(501)));
+assert.throws(()=>context.researchAnnotation("reference","\u202ehidden"));
+const annotations=new Map([["https://example.org/a",annotation]]);
+assert.deepEqual(titles(context.filterSavedCollection(view,"review this","added",annotations,"important")),["Zebra"]);
+assert.deepEqual(titles(context.filterSavedCollection(view,"","added",annotations,"untagged")),["Apple","Beta"]);
+assert(!context.searchCollectionText(view).includes(annotation.note));
+console.log("Annotation validation, category and note filtering, export exclusion PASS");

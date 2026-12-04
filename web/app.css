@@ -267,3 +267,31 @@ dialog [role=status]:not(:empty){font-size:var(--gc-type-support);color:var(--gc
  #saved-dialog .dialog-actions button{min-width:0;white-space:normal;margin:0}
  #saved-dialog #saved-close{grid-column:1/-1}
 }
+
+.saved-content{flex:1;min-width:0}
+.saved-row-actions{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
+.saved-content p{margin:5px 0 0;font-size:var(--gc-type-support);line-height:1.4;overflow-wrap:anywhere}
+.saved-category-label{color:var(--gc-text-soft);font-weight:600}
+.saved-note{white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.saved-controls label:last-child{grid-column:1/-1}
+#annotation-form label{display:flex;flex-direction:column;gap:6px;margin-bottom:var(--gc-space-3);font-size:var(--gc-type-support)}
+#annotation-form textarea,#annotation-form select{width:100%;min-width:0;background:var(--gc-canvas);color:var(--gc-text);border:1px solid var(--gc-outline);border-radius:var(--gc-radius-sm);padding:10px;font:inherit}
+#annotation-form textarea{resize:vertical;max-height:30dvh}
+#annotation-title{overflow-wrap:anywhere}
+@media(max-height:650px){#saved-dialog .saved-controls{gap:4px}#saved-dialog .dialog-actions{gap:4px}#saved-dialog .dialog-intro{margin-bottom:8px}}
+#saved-filters{margin-bottom:var(--gc-space-2)}
+#saved-filters summary{cursor:pointer;min-height:var(--gc-control-min);padding:10px 0;font-size:var(--gc-type-support);font-weight:600}
+#saved-filters[open] .saved-controls{padding-top:4px}
+#saved-dialog #saved-items{min-height:72px}
+@media(max-width:360px){
+ #saved-dialog[open]{display:block}
+ #saved-dialog #saved-items{max-height:28dvh}
+ #saved-dialog h2,#annotation-dialog h2{font-size:var(--gc-type-heading)}
+ #saved-dialog .dialog-intro,#annotation-dialog .dialog-intro{font-size:var(--gc-type-label);margin-bottom:8px}
+ #saved-dialog .dialog-actions button,#annotation-dialog .dialog-actions button{font-size:var(--gc-type-label);padding:8px;min-height:44px}
+ #annotation-form label{margin-bottom:8px}
+ #annotation-form textarea{max-height:19dvh}
+ #annotation-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #annotation-remove{grid-column:1/-1;justify-self:start}
+ #annotation-dialog .dialog-actions button{margin:0}
+}

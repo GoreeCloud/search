@@ -2,6 +2,9 @@
 const el=id=>document.getElementById(id);
 let scope="web",page=1,active=null,controller=null,last=[],accessKey="";
 const savedItems=new Map();
+const annotations=new Map();
+let annotationKey="";
+const categoryLabels={reference:"Reference",review:"To review",important:"Important",completed:"Completed"};
 const compareItems=new Map();
 const MAX_COMPARE=3;
 const MAX_SAVED=50;
@@ -44,35 +47,67 @@ el("access-close").addEventListener("click",()=>{el("access-key").value="";el("a
 el("access-dialog").addEventListener("close",()=>{el("access-key").value=""});
 el("access-form").addEventListener("submit",e=>{e.preventDefault();if(!window.isSecureContext){el("access-key").value="";el("access-dialog").close();el("status").textContent="Preview key requires HTTPS or a trusted loopback context.";return}accessKey=el("access-key").value;el("access-key").value="";el("access-dialog").close();el("access").textContent="Lock / change key";});
 function resetSession(message){
-  collectionEpoch++;accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();resetSavedView();renderSaved();clearComparison();
+  collectionEpoch++;accessKey="";if(controller)controller.abort();controller=null;active=null;last=[];savedItems.clear();annotations.clear();clearAnnotation();resetSavedView();renderSaved();clearComparison();
   el("results").replaceChildren();clearAdvanced();el("q").value="";el("access-key").value="";el("language").value="";localTools();el("consent").checked=false;
   el("pages").hidden=true;el("filter-label").hidden=true;el("result-controls").hidden=true;el("result-find").value="";el("visible-count").textContent="";resetResultOptions();
   clearDetail();el("status").textContent=message;el("access").textContent="Preview access";
-  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog","compare-dialog"])if(el(id).open)el(id).close();
+  for(const id of ["access-dialog","saved-dialog","settings-dialog","shortcuts-dialog","detail-dialog","compare-dialog","annotation-dialog"])if(el(id).open)el(id).close();
 }
 el("lock").addEventListener("click",()=>resetSession("Preview locked."));
 window.addEventListener("pagehide",()=>resetSession("Session cleared."));
 function safeLink(item){
   try{const url=new URL(item.url);return ["http:","https:"].includes(url.protocol)&&!url.username&&!url.password?url:null}catch{return null}
 }
-function resetSavedView(){el("saved-find").value="";el("saved-sort").value="added"}
+function resetSavedView(){el("saved-filters").open=false;el("saved-find").value="";el("saved-sort").value="added";el("saved-category").value=""}
+function clearAnnotation(){
+  annotationKey="";el("annotation-title").textContent="";el("annotation-category").value="";el("annotation-note").value="";el("annotation-status").textContent="";
+  if(el("annotation-dialog").open)el("annotation-dialog").close();
+}
+function removeSaved(url){savedItems.delete(url);annotations.delete(url);if(annotationKey===url)clearAnnotation()}
+function openAnnotation(key){
+  if(!savedItems.has(key))return;
+  clearAnnotation();annotationKey=key;
+  const value=annotations.get(key)||{category:"",note:""};
+  el("annotation-title").textContent=savedItems.get(key).title;
+  el("annotation-category").value=value.category;el("annotation-note").value=value.note;
+  el("annotation-remove").disabled=!annotations.has(key);
+  el("annotation-dialog").showModal();
+}
+el("annotation-dialog").addEventListener("close",()=>{if(!el("annotation-dialog").open){clearAnnotation();if(el("saved-dialog").open)el("saved-filters").querySelector("summary").focus()}});
+el("annotation-cancel").addEventListener("click",clearAnnotation);
+el("annotation-remove").addEventListener("click",()=>{if(savedItems.has(annotationKey))annotations.delete(annotationKey);clearAnnotation();renderSaved()});
+el("annotation-form").addEventListener("submit",e=>{
+  e.preventDefault();if(!savedItems.has(annotationKey)){clearAnnotation();return}
+  try{
+    const value=researchAnnotation(el("annotation-category").value,el("annotation-note").value);
+    if(value.category||value.note)annotations.set(annotationKey,value);else annotations.delete(annotationKey);
+    clearAnnotation();renderSaved();el("saved-status").textContent="Research annotation updated.";
+  }catch{el("annotation-status").textContent="Use a valid category and a note of up to 500 characters."}
+});
 function renderSaved(){
   el("saved").textContent="Saved ("+savedItems.size+")";
   const container=el("saved-items");container.replaceChildren();
-  const rows=filterSavedCollection(savedItems,el("saved-find").value,el("saved-sort").value);
+  const rows=filterSavedCollection(savedItems,el("saved-find").value,el("saved-sort").value,annotations,el("saved-category").value);
   el("saved-count").textContent=savedItems.size?rows.length+" of "+savedItems.size+" saved links":"";
   if(!rows.length){const p=document.createElement("p");p.textContent=savedItems.size?"No saved links match.":"No saved results.";container.append(p)}
   for(const [key,item] of rows){
     const row=document.createElement("div");row.className="saved-item";
     const a=document.createElement("a");a.href=key;a.target="_blank";a.rel="noopener noreferrer";a.textContent=item.title;
     const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.setAttribute("aria-label","Remove "+item.title);
-    remove.addEventListener("click",()=>{savedItems.delete(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-close").focus()});
-    row.append(a,remove);container.append(row);
+    remove.addEventListener("click",()=>{removeSaved(key);renderSaved();render();el("saved-status").textContent="Result removed.";el("saved-close").focus()});
+    const content=document.createElement("div");content.className="saved-content";content.append(a);
+    const annotation=annotations.get(key);
+    if(annotation?.category){const tag=document.createElement("p");tag.className="saved-category-label";tag.textContent=categoryLabels[annotation.category];content.append(tag)}
+    if(annotation?.note){const note=document.createElement("p");note.className="saved-note";note.textContent=annotation.note;content.append(note)}
+    const actions=document.createElement("div");actions.className="saved-row-actions";
+    const edit=document.createElement("button");edit.type="button";edit.textContent=annotation?"Edit note":"Annotate";edit.setAttribute("aria-label","Annotate "+item.title);edit.addEventListener("click",()=>openAnnotation(key));
+    actions.append(remove,edit);row.append(content,actions);container.append(row);
   }
   el("saved-clear").disabled=!savedItems.size;el("saved-export").disabled=!savedItems.size;el("saved-export-text").disabled=!savedItems.size;
 }
 el("saved-find").addEventListener("input",renderSaved);
 el("saved-sort").addEventListener("change",renderSaved);
+el("saved-category").addEventListener("change",renderSaved);
 el("saved-dialog").addEventListener("close",()=>{if(!el("saved-dialog").open){resetSavedView();renderSaved()}});
 el("saved").addEventListener("click",()=>{resetSavedView();renderSaved();el("saved-status").textContent="";el("saved-dialog").showModal()});
 el("saved-export").addEventListener("click",()=>{
@@ -112,7 +147,7 @@ el("saved-file").addEventListener("change",async()=>{
 el("shortcuts").addEventListener("click",()=>el("shortcuts-dialog").showModal());
 el("shortcuts-close").addEventListener("click",()=>el("shortcuts-dialog").close());
 el("saved-close").addEventListener("click",()=>el("saved-dialog").close());
-el("saved-clear").addEventListener("click",()=>{collectionEpoch++;savedItems.clear();resetSavedView();renderSaved();render();el("saved-status").textContent="Collection cleared.";el("saved-close").focus()});
+el("saved-clear").addEventListener("click",()=>{collectionEpoch++;savedItems.clear();annotations.clear();clearAnnotation();resetSavedView();renderSaved();render();el("saved-status").textContent="Collection cleared.";el("saved-close").focus()});
 fetch("/api/v1/capabilities",{cache:"no-store"}).then(r=>r.json()).then(x=>{el("access").hidden=!x.preview_auth_required}).catch(()=>{});
 
 for(const b of buttons)b.addEventListener("click",()=>{
@@ -236,7 +271,7 @@ function render(){
     const save=document.createElement("button");save.type="button";
     function updateSave(){const selected=savedItems.has(url.href);save.textContent=selected?"Saved":"Save";save.setAttribute("aria-pressed",String(selected));save.setAttribute("aria-label",(selected?"Remove saved result: ":"Save result: ")+item.title)}
     updateSave();save.addEventListener("click",()=>{
-      if(savedItems.has(url.href))savedItems.delete(url.href);
+      if(savedItems.has(url.href))removeSaved(url.href);
       else if(savedItems.size<MAX_SAVED)savedItems.set(url.href,{title:item.title});
       else{el("visible-count").textContent="Collection limit reached (50). Remove a saved result first.";return}
       updateSave();renderSaved();
@@ -277,7 +312,7 @@ async function run(params){
   try{
     const response=await fetch("/api/v1/search",{method:"POST",headers:{"Content-Type":"application/json",...(accessKey?{"Authorization":"Bearer "+accessKey}:{})},body:JSON.stringify(params),signal:current.signal,cache:"no-store"});
     const data=await response.json();if(controller!==current)return;
-    if(response.status===401){collectionEpoch++;accessKey="";savedItems.clear();resetSavedView();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
+    if(response.status===401){collectionEpoch++;accessKey="";savedItems.clear();annotations.clear();clearAnnotation();resetSavedView();renderSaved();el("access").hidden=false;el("access").textContent="Preview access";el("status").textContent="Enter the preview access key, then search again.";el("access-dialog").showModal();return}
     if(!data.sources){el("status").textContent=data.error||"Search unavailable.";return}
     const unavailable=Object.entries(data.sources).filter(([,s])=>s!=="ok").map(([s])=>s==="library"?"Public library":"Web");
     if(response.status===503){el("status").textContent="Search unavailable. Try again."+(unavailable.length?" Unavailable sources: "+unavailable.join(", ")+".":"");return}

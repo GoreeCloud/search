@@ -139,6 +139,21 @@ try{
   await evaluate('document.getElementById("saved").click()');
   assert.equal(await evaluate('document.getElementById("saved-dialog").open'),true);
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click()');
+  const annotationAX=await cdp("Accessibility.getFullAXTree");
+  assert(annotationAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Research annotation"));
+  await evaluate('document.getElementById("annotation-category").value="important";document.getElementById("annotation-note").value="Private synthetic note <b>literal</b>";document.querySelector("#annotation-form button[type=submit]").click()');
+  assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Private synthetic note <b>literal<\/b>/);
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note b").length'),0);
+  await evaluate('document.getElementById("saved-category").value="reference";document.getElementById("saved-category").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelectorAll("#saved-items .saved-item").length'),0);
+  await evaluate('document.getElementById("saved-category").value="important";document.getElementById("saved-category").dispatchEvent(new Event("change"));document.getElementById("saved-find").value="synthetic note";document.getElementById("saved-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("saved-count").textContent'),"1 of 1 saved links");
+  await evaluate('document.getElementById("saved-category").value="";document.getElementById("saved-category").dispatchEvent(new Event("change"));document.getElementById("saved-find").value="";document.getElementById("saved-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('localStorage.length'),0);
+  assert.equal(await evaluate('sessionStorage.length'),0);
+  assert.equal(await evaluate('document.getElementById("annotation-note").value'),"");
+
   // Intercept only the local download boundary; inspect exact generated Blob.
   const exported=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export").click();return JSON.parse(await blob.text())}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
   assert.deepEqual(exported,{format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Synthetic web result"}]});
@@ -228,6 +243,9 @@ try{
   assert.equal(await evaluate('document.getElementById("results").children.length'),0);
   assert.equal(await evaluate('document.getElementById("q").value'),"");
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (0)");
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
+  assert.equal(await evaluate('document.getElementById("annotation-note").value'),"");
+
   await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("access-dialog").open');
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
@@ -354,6 +372,15 @@ try{
   await wait('document.getElementById("page").textContent==="Page 2"&&!document.getElementById("pages").hidden');
   assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
   assert.equal(await evaluate('document.querySelectorAll(".compare-toggle[aria-pressed=true]").length'),0);
+  await evaluate('document.querySelector(".result-actions button").click();document.getElementById("saved").click();document.querySelector(".saved-row-actions button:last-child").click()');
+  await evaluate('document.getElementById("annotation-category").value="review";document.getElementById("annotation-note").value="Temporary draft";document.querySelector("#annotation-form button[type=submit]").click()');
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-note").value="Discarded draft";document.getElementById("annotation-cancel").click()');
+  assert.equal(await evaluate('document.querySelector(".saved-note").textContent'),"Temporary draft");
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-remove").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-note").value="Remove with link";document.querySelector("#annotation-form button[type=submit]").click();document.querySelector(".saved-row-actions button:first-child").click();document.getElementById("saved-close").click();document.querySelector(".result-actions button").click();document.getElementById("saved").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
+  await evaluate('document.getElementById("saved-close").click()');
   console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery, news date sorting, site search, preference reset and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}
