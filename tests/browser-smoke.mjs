@@ -103,6 +103,9 @@ try{
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("results").children.length===2');
   assert.match(await evaluate('document.getElementById("status").textContent'),/Limited availability/);
+  assert.equal(await evaluate('document.getElementById("recent-open").textContent'),"Recent searches");
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+
   assert.equal(await evaluate('document.getElementById("result-controls").open'),false);
   await evaluate('document.querySelector("#result-controls summary").focus()');
   await key(" ","Space",32);
@@ -116,18 +119,98 @@ try{
   assert(resultAX.nodes.some(n=>!n.ignored&&n.name?.value==="Synthetic web result"&&n.role?.value==="link"));
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const resourceCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("result-controls").open=true;document.getElementById("sources-open").click()');
+  const sourcesAX=await cdp("Accessibility.getFullAXTree");
+  assert(sourcesAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Websites in results"));
+  assert.equal(await evaluate('document.getElementById("sources-count").textContent'),"2 websites · 2 results");
+  assert.equal(await evaluate('document.querySelectorAll("#source-list .source-row").length'),2);
+  assert.equal(await evaluate('document.querySelectorAll("#source-list button[aria-label^=Draft]").length'),1);
+  await evaluate('Array.from(document.querySelectorAll("#source-list button")).find(b=>b.getAttribute("aria-label")==="Filter results from example.net").click()');
+  assert.equal(await evaluate('document.getElementById("result-domain").value'),"example.net");
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
+  await evaluate('document.getElementById("reset-result-filters").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),2);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
+
+  await evaluate('document.querySelectorAll(".compare-toggle").forEach(b=>b.click())');
+  assert.equal(await evaluate('document.getElementById("compare-ready").textContent'),"Compare (2)");
+  await evaluate('document.getElementById("compare-ready").click()');
+  const compareAX=await cdp("Accessibility.getFullAXTree");
+  assert(compareAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Compare results"));
+  assert.equal(await evaluate('document.querySelectorAll("#compare-items .comparison-item").length'),2);
+  assert.equal(await evaluate('(()=>{const d=document.getElementById("compare-dialog").getBoundingClientRect(),b=document.getElementById("compare-close").getBoundingClientRect();return b.bottom<=d.bottom})()'),true);
+  assert.match(await evaluate('document.getElementById("compare-items").textContent'),/Synthetic library result/);
+  assert.equal(await evaluate('document.querySelectorAll("#compare-items img,#compare-items iframe").length'),0);
+  assert.equal(await evaluate('document.querySelector("#compare-items a").rel'),"noopener noreferrer");
+  await cdp("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('(()=>{const d=document.getElementById("compare-dialog"),r=d.getBoundingClientRect();return r.left>=0&&r.right<=320&&r.top>=0&&r.bottom<=568&&d.scrollWidth<=d.clientWidth})()'),true);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await evaluate('document.getElementById("compare-clear").click()');
+  assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
+  assert.equal(await evaluate('document.getElementById("compare-items").children.length'),0);
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
+
   await evaluate('document.querySelector(".result-actions button").click()');
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (1)");
   await evaluate('document.getElementById("saved").click()');
   assert.equal(await evaluate('document.getElementById("saved-dialog").open'),true);
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click()');
+  const annotationAX=await cdp("Accessibility.getFullAXTree");
+  assert(annotationAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Research annotation"));
+  await evaluate('document.getElementById("annotation-category").value="important";document.getElementById("annotation-note").value="Private synthetic note <b>literal</b>";document.querySelector("#annotation-form button[type=submit]").click()');
+  assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Private synthetic note <b>literal<\/b>/);
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note b").length'),0);
+  await evaluate('document.getElementById("saved-category").value="reference";document.getElementById("saved-category").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelectorAll("#saved-items .saved-item").length'),0);
+  await evaluate('document.getElementById("saved-category").value="important";document.getElementById("saved-category").dispatchEvent(new Event("change"));document.getElementById("saved-find").value="synthetic note";document.getElementById("saved-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("saved-count").textContent'),"1 of 1 saved links");
+  await evaluate('document.getElementById("saved-category").value="";document.getElementById("saved-category").dispatchEvent(new Event("change"));document.getElementById("saved-find").value="";document.getElementById("saved-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('localStorage.length'),0);
+  assert.equal(await evaluate('sessionStorage.length'),0);
+  assert.equal(await evaluate('document.getElementById("annotation-note").value'),"");
+
   // Intercept only the local download boundary; inspect exact generated Blob.
   const exported=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export").click();return JSON.parse(await blob.text())}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
   assert.deepEqual(exported,{format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Synthetic web result"}]});
+  const plain=await evaluate('(async()=>{let blob;const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;try{URL.createObjectURL=b=>{blob=b;return "blob:fixture"};HTMLAnchorElement.prototype.click=function(){};document.getElementById("saved-export-text").click();return {text:await blob.text(),type:blob.type}}finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}})()');
+  assert.deepEqual(plain,{text:"Synthetic web result\nhttps://example.org/fixture\n",type:"text/plain;charset=utf-8"});
+
+
+  // Exact website facets and atomic batch saving do not contact any network.
+  await evaluate('document.getElementById("saved-close").click()');
+  assert.deepEqual(await evaluate('Array.from(document.getElementById("result-domain").options).map(o=>[o.value,o.textContent])'),[["","All websites"],["example.net","example.net (1)"],["example.org","example.org (1)"]]);
+  await evaluate('document.getElementById("result-domain").value="example.net";document.getElementById("result-domain").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),1);
+  assert.match(await evaluate('document.querySelector(".result a").textContent'),/library/);
+  await evaluate('document.getElementById("save-visible").click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (2)");
+  assert.match(await evaluate('document.getElementById("result-action-status").textContent'),/1 visible links saved/);
+  await evaluate('document.getElementById("save-visible").click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (2)");
+  await evaluate('document.getElementById("filter").value="web";document.getElementById("filter").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.getElementById("result-domain").value'),"");
+  assert.equal(await evaluate('document.getElementById("result-domain").options.length'),2);
+  await evaluate('document.getElementById("reset-result-filters").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".result").length'),2);
+  assert.equal(await evaluate('document.getElementById("filter").value'),"all");
+  assert.equal(await evaluate('document.getElementById("result-domain").options.length'),3);
+  await evaluate('document.getElementById("result-find").value="unmatched fixture";document.getElementById("result-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("save-visible").disabled'),true);
+  await evaluate('document.getElementById("reset-result-filters").click();document.getElementById("saved").click()');
+  await evaluate('Array.from(document.querySelectorAll("#saved-items button")).find(b=>b.getAttribute("aria-label").includes("Synthetic library result")).click()');
+  assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (1)");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),resourceCount);
   const importCount=await evaluate('performance.getEntriesByType("resource").length');
   await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"https://example.org/fixture",title:"Duplicate"},{url:"https://example.org/imported",title:"Imported link"}]})],"fixture.json",{type:"application/json"}));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
   await wait('document.getElementById("saved").textContent==="Saved (2)"');
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Imported link/);
+  await evaluate('document.getElementById("saved-find").value="imported";document.getElementById("saved-find").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("saved-count").textContent'),"1 of 2 saved links");
+  assert.equal(await evaluate('document.querySelectorAll("#saved-items .saved-item").length'),1);
+  await evaluate('document.getElementById("saved-find").value="";document.getElementById("saved-find").dispatchEvent(new Event("input"));document.getElementById("saved-sort").value="title";document.getElementById("saved-sort").dispatchEvent(new Event("change"))');
+  assert.equal(await evaluate('document.querySelector("#saved-items a").textContent'),"Imported link");
+
   assert.match(await evaluate('document.getElementById("saved-items").textContent'),/Synthetic web result/);
   await evaluate('(()=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({format:"goreecloud-search-collection-v1",results:[{url:"javascript:alert(1)",title:"Unsafe"}]})],"bad.json"));const f=document.getElementById("saved-file");f.files=dt.files;f.dispatchEvent(new Event("change"))})()');
   await wait('/Import rejected/.test(document.getElementById("saved-status").textContent)');
@@ -176,6 +259,9 @@ try{
   assert.equal(await evaluate('document.getElementById("results").children.length'),0);
   assert.equal(await evaluate('document.getElementById("q").value'),"");
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (0)");
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
+  assert.equal(await evaluate('document.getElementById("annotation-note").value'),"");
+
   await evaluate('document.getElementById("q").value="fixture";document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.getElementById("access-dialog").open');
   await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
@@ -189,6 +275,20 @@ try{
   await evaluate('document.getElementById("q").value="1/3";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("calculate").click()');
   assert.match(await evaluate('document.getElementById("calc-result").textContent'),/^≈ /);
   const localCount=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.getElementById("tools-open").click()');
+  const toolsAX=await cdp("Accessibility.getFullAXTree");
+  assert(toolsAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Offline tools"));
+  const previousQuery=await evaluate('document.getElementById("q").value');
+  await evaluate('document.getElementById("offline-expression").value="15% of 240";document.getElementById("offline-calculate").click();document.getElementById("offline-text").value="one two"+String.fromCharCode(10)+"three";document.getElementById("offline-text").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.getElementById("offline-result").textContent'),"36");
+  assert.equal(await evaluate('document.getElementById("stat-words").textContent'),"3");
+  assert.equal(await evaluate('document.getElementById("stat-lines").textContent'),"2");
+  await evaluate('document.getElementById("tools-close").click()');
+  await wait('document.getElementById("offline-text").value===""');
+  assert.equal(await evaluate('document.getElementById("q").value'),previousQuery);
+  assert.equal(await evaluate('document.getElementById("offline-expression").value'),"");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),localCount);
+
   await evaluate('document.getElementById("q").value="1 mi to km";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("convert").click()');
   assert.equal(await evaluate('document.getElementById("conversion-result").textContent'),"1.609344 km");
   assert.equal(await evaluate('performance.getEntriesByType("resource").length'),localCount);
@@ -203,7 +303,9 @@ try{
   assert.equal(await evaluate('document.getElementById("pages").hidden'),true);
   await evaluate('document.getElementById("q").value="fixture";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
   await wait('document.querySelectorAll(".result").length===2');
-  await evaluate('document.querySelector(".result-actions button").click();window.dispatchEvent(new Event("pagehide"))');
+  await evaluate('document.querySelector(".compare-toggle").click();document.querySelector(".result-actions button").click();window.dispatchEvent(new Event("pagehide"))');
+  assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
+  assert.equal(await evaluate('document.getElementById("compare-status").textContent'),"");
   assert.equal(await evaluate('document.getElementById("saved").textContent'),"Saved (0)");
   assert.equal(await evaluate('document.getElementById("q").value'),"");
   assert.equal(await evaluate('document.querySelectorAll(".result").length'),0);
@@ -285,8 +387,82 @@ try{
   assert.equal(await evaluate('localStorage.getItem("gc-search-preferences")'),null);
   assert.equal(await evaluate('document.getElementById("show-suggestions").checked'),true);
   assert.equal(await evaluate('document.getElementById("result-layout").value'),"standard");
-  ws.send(JSON.stringify({id:++id,method:"Browser.close"}));
-  await pause(500);
+  await evaluate('document.getElementById("settings-close").click();document.querySelector("[data-scope=all]").click();document.getElementById("q").value="synthetic-density";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  // A previous test may have cleared the preview key.
+  for(let attempt=0;attempt<50;attempt++){
+    if(await evaluate('document.querySelectorAll(".compare-toggle").length===20'))break;
+    if(await evaluate('document.getElementById("access-dialog").open'))await evaluate('document.getElementById("access-key").value="synthetic-browser-fixture-key-not-secret";document.querySelector("#access-form button[type=submit]").click();document.querySelector("#search button[type=submit]").click()');
+    await pause(100);
+  }
+  await wait('document.querySelectorAll(".compare-toggle").length===20');
+  await evaluate('Array.from(document.querySelectorAll(".compare-toggle")).slice(0,4).forEach(b=>b.click())');
+  assert.equal(await evaluate('document.getElementById("compare-ready").textContent'),"Compare (3)");
+  assert.match(await evaluate('document.getElementById("compare-status").textContent'),/up to three/);
+  await evaluate('document.getElementById("next").click()');
+  await wait('document.getElementById("page").textContent==="Page 2"&&!document.getElementById("pages").hidden');
+  assert.equal(await evaluate('document.getElementById("compare-ready").hidden'),true);
+  assert.equal(await evaluate('document.querySelectorAll(".compare-toggle[aria-pressed=true]").length'),0);
+  await evaluate('document.querySelector(".result-actions button").click();document.getElementById("saved").click();document.querySelector(".saved-row-actions button:last-child").click()');
+  await evaluate('document.getElementById("annotation-category").value="review";document.getElementById("annotation-note").value="Temporary draft";document.querySelector("#annotation-form button[type=submit]").click()');
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-note").value="Discarded draft";document.getElementById("annotation-cancel").click()');
+  assert.equal(await evaluate('document.querySelector(".saved-note").textContent'),"Temporary draft");
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-remove").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
+  await evaluate('document.querySelector(".saved-row-actions button:last-child").click();document.getElementById("annotation-note").value="Remove with link";document.querySelector("#annotation-form button[type=submit]").click();document.querySelector(".saved-row-actions button:first-child").click();document.getElementById("saved-close").click();document.querySelector(".result-actions button").click();document.getElementById("saved").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".saved-note,.saved-category-label").length'),0);
+  await evaluate('document.getElementById("saved-close").click()');
+  await evaluate('document.getElementById("result-controls").open=true;document.getElementById("sources-open").click()');
+  const beforeDraft=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelector("#source-list button[aria-label^=Draft]").click()');
+  assert.equal(await evaluate('document.getElementById("q").value'),"site:example.org ");
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),beforeDraft);
+  // Opt-in only; no retroactive capture, no replay or storage side effects.
+  await evaluate('document.getElementById("recent-open").click()');
+  const recentAX=await cdp("Accessibility.getFullAXTree");
+  assert(recentAX.nodes.some(n=>!n.ignored&&n.role?.value==="dialog"&&n.name?.value==="Recent searches"));
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  await evaluate('document.getElementById("recent-enabled").click();document.getElementById("recent-close").click()');
+  await evaluate('document.getElementById("q").value="history fixture A";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  await evaluate('document.querySelector("[data-scope=library]").click();document.getElementById("q").value="history fixture B";document.getElementById("q").dispatchEvent(new Event("input"));document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (2)"');
+  await evaluate('document.getElementById("recent-open").click()');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".recent-revisit span")).map(x=>x.textContent)'),["history fixture B","history fixture A"]);
+  const historyResources=await evaluate('performance.getEntriesByType("resource").length');
+  await evaluate('document.querySelectorAll(".recent-revisit")[1].click()');
+  assert.equal(await evaluate('document.getElementById("q").value'),"history fixture A");
+  assert.equal(await evaluate('document.getElementById("consent").checked'),false);
+  assert.equal(await evaluate('document.querySelector("[data-scope=web]").getAttribute("aria-pressed")'),"true");
+  assert.equal(await evaluate('performance.getEntriesByType("resource").length'),historyResources);
+  assert.equal(await evaluate('localStorage.getItem("gc-search-preferences")'),null);
+  assert.equal(await evaluate('sessionStorage.length'),0);
+  await evaluate('document.getElementById("recent-open").click();document.querySelector(".recent-row button:last-child").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),1);
+  await evaluate('document.getElementById("recent-enabled").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+  await evaluate('document.getElementById("recent-enabled").click();document.getElementById("recent-close").click();document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  await evaluate('document.getElementById("recent-open").click();document.getElementById("recent-clear").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),true);
+  await evaluate('document.getElementById("recent-close").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  // Clearing while a synthetic response is pending must not resurrect history.
+  await evaluate('window.__historyFetch=window.fetch;window.fetch=async (...args)=>{const result=await window.__historyFetch(...args);await new Promise(resolve=>{window.__releaseHistoryResponse=resolve});return result};document.getElementById("q").value="history pending fixture";document.getElementById("q").dispatchEvent(new Event("input"));document.getElementById("consent").click();document.querySelector("#search button[type=submit]").click()');
+  await wait('typeof window.__releaseHistoryResponse==="function"');
+  await evaluate('document.getElementById("recent-open").click();document.getElementById("recent-clear").click();document.getElementById("recent-close").click();window.__releaseHistoryResponse();window.fetch=window.__historyFetch;delete window.__historyFetch;delete window.__releaseHistoryResponse');
+  await wait('!document.getElementById("pages").hidden');
+  assert.equal(await evaluate('document.getElementById("recent-open").textContent'),"Recent searches (0)");
+  await evaluate('document.querySelector("#search button[type=submit]").click()');
+  await wait('document.getElementById("recent-open").textContent==="Recent searches (1)"');
+  await evaluate('window.dispatchEvent(new Event("pagehide"));document.getElementById("recent-open").click()');
+  assert.equal(await evaluate('document.getElementById("recent-enabled").checked'),false);
+  assert.equal(await evaluate('document.querySelectorAll(".recent-row").length'),0);
+  await evaluate('document.getElementById("recent-close").click()');
   console.log("Browser smoke passed: mobile/desktop overflow, bearer admission and lock, consent, combined results, source filter, theme, saved settings, safe links, local filter/sort, session collection, export payload, bounded import, shortcuts, offline conversion, advanced query, locale, compact details, no remote media, site suggestions, local dates, media gallery, news date sorting, site search, preference reset and pagehide cleanup");
 }finally{
   if(ws?.readyState===WebSocket.OPEN){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));await pause(500)}catch{}}

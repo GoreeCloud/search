@@ -1,6 +1,6 @@
 # GoreeCloud Search
 
-Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; feature freeze for [Stable acceptance](docs/stable-acceptance.md). Not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
+Independent, self-hosted search web application for GoreeCloud. Developer preview 0.4.0-dev; separate post-freeze feature development branch, based on the preserved [Stable acceptance](docs/stable-acceptance.md) candidate. Not stable or publicly deployed. SearXNG handles external searches, Meilisearch handles a separate opt-in **public-document** index. Neither backend is exposed to browser clients. No mobile or desktop application.
 
 ## Features
 - Web, news, image/video-result links, public-library search and explicit federated mode.
@@ -39,7 +39,7 @@ The preview access key is held in browser memory only and cleared on lock/reload
 
 ## Local utilities and service admission
 
-The browser offers a strictly bounded local rational calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no query history is saved. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
+The browser offers a strictly bounded local rational calculator (single binary operation, no evaluation or network) and suggestions only from already returned in-memory result titles. No keystrokes are transmitted and no persistent query history is saved. Optional recent searches are held only in tab memory when explicitly enabled. Editing a query clears external consent and old pagination. Combined search uses reciprocal rank fusion and deduplicates tracking variants without changing actual destination links. See docs/service-admission.md for the explicitly authorized service-to-service route and production Identity/ACL gates; no ingress or private indexing is enabled.
 
 Authenticated diagnostics: python3 cli.py --health (exit 0 when the SearXNG health route responds and the scoped key can search the dedicated public index, 2 when degraded). The library probe uses an empty query and retrieves no document fields; no search query is sent to the external web engine. This is not live search qualification. See [private beta acceptance](docs/private-beta.md). Local arithmetic: python3 cli.py --calculate '0.1 + 0.2' (never calls network; omit expression to avoid shell history).
 
@@ -80,3 +80,27 @@ Gallery mode uses metadata cards, not thumbnails. Image/video tiles display avai
 ## Preferences, site search and news ordering
 
 Explicitly save bounded appearance, scope, safe search, language/region, recency, layout, sort and local-suggestion preferences. Legacy three-field preferences migrate to defaults for missing fields; unknown fields are discarded. Reset clears storage and restores defaults. Search this site in web-result details prepares a new site:domain query, never carries forward a private query, and requires a new external consent and submission. News newest sorting is current-page only, using validated ISO calendar dates or UTC dates from timezone-bearing ISO timestamps; unknown dates remain last without invented dates. No article or media fetch. SearXNG image proxy is enabled in canonical infrastructure documentation, but the existing Search gateway does not authorize its path; do not broaden gateway policy or add arbitrary URL fetching.
+
+## Research controls — development candidate
+
+Filter the loaded result page by exact website with per-source counts, reset local filters, and explicitly save all currently visible valid links as an atomic batch (50-link collection limit). Export the temporary collection as plain UTF-8 title/URL text or its existing JSON format. These operations do not fetch more results, contact websites, store queries or persist preferences. Exports may contain sensitive URLs and persist outside the app; keep them private. New development is separate from the frozen staging qualification branch.
+
+### Session comparison and saved-link organization
+
+Select up to three results from the loaded page, then open Compare to review source-provided excerpts and websites side by side (stacked on mobile). No content is fetched or verified by comparison; selections clear with a new search, page, lock or pagehide. Search and sort saved links locally by title or website; exports still include the entire collection in its original added order. No new storage, backend access or production rollout.
+
+### Private research annotations
+
+Saved links support optional notes of up to 500 characters and one category (Reference, To review, Important, Completed or Uncategorized). Use Find and organize to filter by title, hostname, note or category. Annotations stay in tab memory and are excluded from all existing link exports; imported links do not import annotations. Remove a link or clear the collection/session to remove its notes. No automatic persistence or new network requests.
+
+### Offline tools
+
+Open Offline tools for a separate local calculator and text statistics without entering private content into the search field. The calculator supports bounded binary decimal arithmetic and percentages (for example 15% of 240). The same percentage syntax is supported by the CLI --calculate and existing calculate_local MCP tool. Text statistics count whitespace-separated words, Unicode code points, newline-separated lines and UTF-8 bytes, with line endings normalized. The text tool is browser-only and limited to 8192 UTF-16 code units. Dialog inputs clear when closed or when the session is cleared. No added network request or storage.
+
+### Explore websites
+
+Open Result options → Explore websites for a local summary of the loaded page's destination hostnames and web/library membership counts. Filter results instantly, or draft a fresh site-specific web query for a supported hostname. The draft never submits itself and resets external-search consent. Counts do not assess source reliability. No additional network requests or persistent history.
+
+### Optional recent searches
+
+Recent searches is off by default. Explicitly enable it for the current tab to remember up to 20 completed, explicitly submitted query/scope pairs in memory. Revisit restores query and scope only, resets external consent, and requires a new search action. Remove individual entries, clear the list or turn history off. Clearing invalidates pending history captures; locking, leaving the page or authorization failure clears and disables history. History is never written to application storage or exported, and does not change upstream provider retention. No additional network requests or backend permissions.
