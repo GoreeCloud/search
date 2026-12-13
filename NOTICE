@@ -1,0 +1,11 @@
+GoreeCloud Search
+Copyright 2026 GoreeCloud, for independently authored components.
+Selective extraction source: Trafilatura, copyright 2019-present Adrien
+Barbaresi and contributors; Apache-2.0. See engines/trafilatura/LICENSE.
+Embedded jusText-derived classifier: Jan Pomikalek (2011), Michal Belica
+(2013); its BSD-style terms and disclaimers are retained in justext_lite.py.
+Embedded readability-lxml-derived code: original author/contributor and
+Apache-2.0 notices retained in readability_lxml.py.
+TEI P5 DTD 4.8.0: redistribution permission and provenance retained in
+data/tei_corpus.dtd. Dependency wheels are not distributed in this repository.
+See docs/IMPORTS.md and engines/trafilatura/wheel-evidence.json.

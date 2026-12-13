@@ -1,0 +1,124 @@
+{
+  "upstream": "https://github.com/adbar/trafilatura",
+  "commit": "195a969613c8f262128b7238b534d372a56db2f5",
+  "release": "v2.4.0",
+  "excluded_modules": [
+    "cli",
+    "cli_utils",
+    "downloads",
+    "feeds",
+    "meta",
+    "sitemaps",
+    "spider"
+  ],
+  "files": [
+    {
+      "path": "engines/trafilatura/trafilatura/__init__.py",
+      "sha256": "f98cf901e2b3ba86ce73755ddaad9f04a4643b9b56d07eb7bb4d1e75d87e0ee8",
+      "upstream_sha256": "30c459c03ccef3d004d60af3df9adcb66c2a907e0508ffad69eed1b54eebaf55",
+      "modified": true
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/baseline.py",
+      "sha256": "9ee57b40b350cc56c74f5e00e4ffbdb0a22b3a54b402eb290fbd16be371372de",
+      "upstream_sha256": "9ee57b40b350cc56c74f5e00e4ffbdb0a22b3a54b402eb290fbd16be371372de",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/core.py",
+      "sha256": "5a93bd3a225ec69824e6b287d33ff3fd9d46c5bdb7462e6f959e7eed614a5799",
+      "upstream_sha256": "5a93bd3a225ec69824e6b287d33ff3fd9d46c5bdb7462e6f959e7eed614a5799",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/data/tei_corpus.dtd",
+      "sha256": "501e7178ea91d27dae5d8ea2b68499952b0e96d223adad5433ca492ff8d71d97",
+      "upstream_sha256": "501e7178ea91d27dae5d8ea2b68499952b0e96d223adad5433ca492ff8d71d97",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/deduplication.py",
+      "sha256": "c2b5cde0942414a5b520f86e199ceeb1284e47414995246dcd8a2cc01d4c557b",
+      "upstream_sha256": "c2b5cde0942414a5b520f86e199ceeb1284e47414995246dcd8a2cc01d4c557b",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/external.py",
+      "sha256": "d710ee3f3b8e4a2831deb047d5e0fc185a84662019ac4a0a27822de1f9f53be7",
+      "upstream_sha256": "d710ee3f3b8e4a2831deb047d5e0fc185a84662019ac4a0a27822de1f9f53be7",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/htmlprocessing.py",
+      "sha256": "f4a6958e58c38a27547b5cf910614656cfd4110cc52c2c63a529c8aebe60ec31",
+      "upstream_sha256": "f4a6958e58c38a27547b5cf910614656cfd4110cc52c2c63a529c8aebe60ec31",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/json_metadata.py",
+      "sha256": "bd9f88156e0e9ed9f5595638cef639ff43bb30c4422e6b8c79775a2f66ee9dc2",
+      "upstream_sha256": "bd9f88156e0e9ed9f5595638cef639ff43bb30c4422e6b8c79775a2f66ee9dc2",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/justext_lite.py",
+      "sha256": "27e7fa98538a2516985f07f21237e5bb38f6560de9053d51480f9d6d19d25914",
+      "upstream_sha256": "27e7fa98538a2516985f07f21237e5bb38f6560de9053d51480f9d6d19d25914",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/main_extractor.py",
+      "sha256": "c1d33004873ae706de7843e0159651635c0f1cf89bae8df315d032be6cf8b1a7",
+      "upstream_sha256": "c1d33004873ae706de7843e0159651635c0f1cf89bae8df315d032be6cf8b1a7",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/metadata.py",
+      "sha256": "004fc61c2995f7b9eebe16d3038ae6dc640e2521138fe1f819da5a57094efebc",
+      "upstream_sha256": "004fc61c2995f7b9eebe16d3038ae6dc640e2521138fe1f819da5a57094efebc",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/py.typed",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/readability_lxml.py",
+      "sha256": "0f6255466dba54e28907fc197f3e20cee51787eee23db6dae2779ffdfc3bd86e",
+      "upstream_sha256": "0f6255466dba54e28907fc197f3e20cee51787eee23db6dae2779ffdfc3bd86e",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/settings.cfg",
+      "sha256": "f4ee3bd2d004b5c1fd66750398e235c66c44ae09f3ea41f64faa1cc59dedec25",
+      "upstream_sha256": "f4ee3bd2d004b5c1fd66750398e235c66c44ae09f3ea41f64faa1cc59dedec25",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/settings.py",
+      "sha256": "4457806f4badd3d616ef288da0c3d765e75b81335dd8d7efc6cbeb04a26c63cb",
+      "upstream_sha256": "4457806f4badd3d616ef288da0c3d765e75b81335dd8d7efc6cbeb04a26c63cb",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/utils.py",
+      "sha256": "ddc5ddaa6748e5628da146cfbdd31bb92213e515235daef6e7877eb3ea745d07",
+      "upstream_sha256": "ddc5ddaa6748e5628da146cfbdd31bb92213e515235daef6e7877eb3ea745d07",
+      "modified": false
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/xml.py",
+      "sha256": "3c856842201bad07f1656ab4e5a0c6cb173e8c10d33be9ab19837f4823d11ca2",
+      "upstream_sha256": "226b2da76cbf4b56b478a46cd4f85bba9d294d75ca56eaecb79da4c34e98540c",
+      "modified": true
+    },
+    {
+      "path": "engines/trafilatura/trafilatura/xpaths.py",
+      "sha256": "0a19d3d0c0d56e2fe3a53e32a4f78efc70645293be8dc44eb7322a14e8e16f1f",
+      "upstream_sha256": "0a19d3d0c0d56e2fe3a53e32a4f78efc70645293be8dc44eb7322a14e8e16f1f",
+      "modified": false
+    }
+  ]
+}

@@ -10,7 +10,6 @@ from collections.abc import Iterator
 from copy import deepcopy
 from html import unescape
 from html.entities import html5
-from importlib.metadata import version
 from io import StringIO
 from json import dumps as json_dumps
 from pathlib import Path
@@ -21,7 +20,7 @@ from .settings import INLINE_CARRIED, INLINE_CONSUMING, INLINE_FORMATTABLE, Docu
 from .utils import sanitize, sanitize_tree, text_chars_test
 
 LOGGER = logging.getLogger(__name__)
-PKG_VERSION = version("trafilatura")
+from . import __version__ as PKG_VERSION  # GoreeCloud: vendored source has no installed distribution metadata
 
 # validation
 TEI_SCHEMA = str(Path(__file__).parent / "data" / "tei_corpus.dtd")

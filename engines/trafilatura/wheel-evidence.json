@@ -1,0 +1,127 @@
+[
+  {
+    "name": "charset-normalizer",
+    "version": "3.5.3",
+    "wheel": "charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+    "sha256": "e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6",
+    "license": "MIT",
+    "license_files": [
+      "charset_normalizer-3.5.3.dist-info/licenses/LICENSE"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/67/92/6db11254f4009dd980e17473a0ee4a4b54945df4d8346af4bef8999ab85a/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl"
+  },
+  {
+    "name": "courlan",
+    "version": "1.5.0",
+    "wheel": "courlan-1.5.0-py3-none-any.whl",
+    "sha256": "a5b121409f864e6ddf39a026ebafabf59c64511d11b336ae30ad4034bbd42b77",
+    "license": "Apache-2.0",
+    "license_files": [
+      "courlan-1.5.0.dist-info/licenses/LICENSE"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/8b/59/4f564893812e0b1f2775437f43bb6b9d492e36c659dd3a1f52a29a0b189e/courlan-1.5.0-py3-none-any.whl"
+  },
+  {
+    "name": "dateparser",
+    "version": "1.5.1",
+    "wheel": "dateparser-1.5.1-py3-none-any.whl",
+    "sha256": "1d312d2dbc3cddd61fe96d336af733b54bd01d7beb5657a432c7d1c2a144a5c8",
+    "license": "BSD-3-Clause",
+    "license_files": [
+      "dateparser-1.5.1.dist-info/licenses/AUTHORS.rst",
+      "dateparser-1.5.1.dist-info/licenses/LICENSE"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/81/f0/1efe5925fb65ba58628656ae19bea27764f6e6817ecbc756c98746fce8e1/dateparser-1.5.1-py3-none-any.whl"
+  },
+  {
+    "name": "htmldate",
+    "version": "1.11.0",
+    "wheel": "htmldate-1.11.0-py3-none-any.whl",
+    "sha256": "2a5a0d80cce38d3f986a64bb9ab64ba03e5953159b38fd78a841492131ead348",
+    "license": "Apache-2.0",
+    "license_files": [
+      "htmldate-1.11.0.dist-info/licenses/LICENSE"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/42/f8/6139fc95b889f44e9a4b373778f10315ade81b395a6298adf3c08415de64/htmldate-1.11.0-py3-none-any.whl"
+  },
+  {
+    "name": "lxml",
+    "version": "6.2.1",
+    "wheel": "lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl",
+    "sha256": "0871dd64bfd2e230a8ed6d05edcd94add024f8449f973a19dfec53708917ffc8",
+    "license": "BSD-3-Clause",
+    "license_files": [
+      "lxml-6.2.1.dist-info/licenses/LICENSE.txt",
+      "lxml-6.2.1.dist-info/licenses/LICENSES.txt"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/34/63/2a5d801dd93a07a04e68fa90dd6ea666c4137607600bc2f4cd341f6be1d0/lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    "name": "python-dateutil",
+    "version": "4.0.0",
+    "wheel": "python_dateutil-4.0.0-py3-none-any.whl",
+    "sha256": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c",
+    "license": "BSD-3-Clause",
+    "license_files": [
+      "python_dateutil-4.0.0.dist-info/licenses/AUTHORS.md",
+      "python_dateutil-4.0.0.dist-info/licenses/LICENSE"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl"
+  },
+  {
+    "name": "pytz",
+    "version": "2026.6",
+    "wheel": "pytz-2026.6-py2.py3-none-any.whl",
+    "sha256": "7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3",
+    "license": "MIT",
+    "license_files": [
+      "pytz-2026.6.dist-info/LICENSE.txt"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/b6/25/564f3fc5b70c1398d706c51f2b1470d0ea0b1b2f96fee67877b6f5bdf3b6/pytz-2026.6-py2.py3-none-any.whl"
+  },
+  {
+    "name": "regex",
+    "version": "2026.12.10",
+    "wheel": "regex-2026.12.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    "sha256": "dd1e49a1e6739678cf4769f1976e6795171313747e0210308da7a722b570b04b",
+    "license": "Apache-2.0 AND CNRI-Python",
+    "license_files": [
+      "regex-2026.12.10.dist-info/licenses/LICENSE.txt"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/aa/c3/b3577bec897034d69596968beffa047ac058c972709f2a8f4e0941293245/regex-2026.12.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  {
+    "name": "tzdata",
+    "version": "2026.6",
+    "wheel": "tzdata-2026.6-py2.py3-none-any.whl",
+    "sha256": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec",
+    "license": "Apache-2.0",
+    "license_files": [
+      "tzdata-2026.6.dist-info/licenses/LICENSE",
+      "tzdata-2026.6.dist-info/licenses/licenses/LICENSE_APACHE"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl"
+  },
+  {
+    "name": "tzlocal",
+    "version": "5.4.5",
+    "wheel": "tzlocal-5.4.5-py3-none-any.whl",
+    "sha256": "ecab534f6d65d9deb4c4ea52c121ab6dd5958e9b878e71dcb102578269752454",
+    "license": "MIT",
+    "license_files": [
+      "tzlocal-5.4.5.dist-info/licenses/LICENSE.txt"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/7b/c1/9be4e1a8a30db8729a86628073910e56f85aaf8a659e053f376a2e6ea5a8/tzlocal-5.4.5-py3-none-any.whl"
+  },
+  {
+    "name": "urllib3",
+    "version": "2.8.0",
+    "wheel": "urllib3-2.8.0-py3-none-any.whl",
+    "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+    "license": "MIT",
+    "license_files": [
+      "urllib3-2.8.0.dist-info/licenses/LICENSE.txt"
+    ],
+    "publisher_url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl"
+  }
+]

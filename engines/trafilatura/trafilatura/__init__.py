@@ -1,3 +1,4 @@
+# GoreeCloud modification: offline extraction-only entry point; download exports removed.
 """
 Python & command-line tool to gather text on the Web:
 web crawling/scraping, extraction of text, metadata, comments.
@@ -14,7 +15,6 @@ import logging
 
 from .baseline import baseline, html2txt
 from .core import bare_extraction, extract, extract_with_metadata
-from .downloads import fetch_response, fetch_url
 from .metadata import extract_metadata
 from .utils import load_html
 
@@ -26,8 +26,6 @@ __all__ = [
     "extract",
     "extract_metadata",
     "extract_with_metadata",
-    "fetch_response",
-    "fetch_url",
     "html2txt",
     "load_html",
 ]
