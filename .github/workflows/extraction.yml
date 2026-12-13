@@ -15,7 +15,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - run: python -m pip install --only-binary=:all: --require-hashes -r engines/trafilatura/requirements-cp312-linux-x86_64.lock
+      - run: >-
+          python -m pip install --only-binary=:all: --require-hashes
+          -r engines/trafilatura/requirements-cp312-linux-x86_64.lock
       - run: python -m unittest discover -s tests -v
         env:
           PYTHONPATH: engines/trafilatura:.
