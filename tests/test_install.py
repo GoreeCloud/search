@@ -62,6 +62,14 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.here.ready(), ["two", "three"])
         self.assertIn("three", self.run_command())
 
+    def test_the_version_in_use_is_kept_after_going_back(self):
+        for number, name in enumerate(("one", "two", "three")):
+            self.version(name)
+            os.utime(self.folder / "versions" / name / "complete", (number, number))
+        self.here.use("one")
+        self.assertEqual(self.here.keep_two(), ["two"])
+        self.assertIn("one", self.run_command())
+
     def test_a_foreign_command_is_never_replaced(self):
         self.version("one")
         self.command.parent.mkdir(parents=True)
