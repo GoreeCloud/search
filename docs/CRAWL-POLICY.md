@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:02:07Z |
+| Last edited | 2026-12-22T12:25:05Z |
 | Format | UTF-8 Markdown |
 
 The `crawling` package decides whether, where and how fast a job may fetch. It contains no network client: a caller supplies a resolver and a transport. The `transports` package provides both, and is the only first-party code that may use the network.
@@ -43,7 +43,19 @@ The operator file is private and stays outside this repository. It holds one add
 2001:db8:12::/48
 ```
 
-There is no command for live crawls yet. Extraction still runs inside the crawler process, so only fetch sites you trust until it is isolated.
+There is no command for live crawls yet.
+
+## Reading documents
+A live crawler never parses a page itself. `workers.client.IsolatedReader` starts one process per page, and that process:
+
+1. limits its own CPU time (10 s), memory (768 MiB), file writes and core dumps;
+2. loads the parser and runs it once on a built-in sample;
+3. installs a kernel system call filter that leaves memory management, its open standard streams and exit;
+4. only then reads the page.
+
+After step 3 it cannot open files, use the network, start processes or send signals. The crawler ends it after 20 s, limits the size of its answer and checks every field, so a page that takes over its worker can only return wrong text and links for itself. Links still pass the full admission sequence.
+
+A page that exceeds a limit is recorded as `reader_timeout`, `reader_crashed` or `reader_invalid`, and the job continues. Building a live crawler fails on a host that cannot run the sandbox. The filter is written for Linux on x86_64.
 
 ## Deliberately stricter than the standards
 - robots.txt answers 401, 403 and 429 deny; RFC 9309 permits treating them as "no rules".
@@ -60,4 +72,5 @@ Keep the operator file complete when your public addresses change. A home connec
 - Finding the networks of the host needs Linux and `/usr/bin/ip`.
 - Only HTTP/1.1 is used, and each request opens a new connection.
 - A job runs in one process and is not saved. The report lists pending URLs, but there is no resume yet.
-- Parsing happens in-process. CPU and memory isolation of a worker is still required before untrusted content is accepted.
+- robots.txt and compressed bodies are handled in the crawler process, within size and work limits.
+- Starting a process for each page takes roughly a second, and a job cannot be cancelled while a page is being read.

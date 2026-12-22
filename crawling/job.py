@@ -15,10 +15,10 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 from typing import Protocol
 
-from adapters.extraction import MAX_INPUT_BYTES, extract_html
-from crawling.content import (ContentRejected, decode_body, html_as_utf8,
-                              read_page)
+from adapters.extraction import MAX_INPUT_BYTES
+from crawling.content import ContentRejected, decode_body, html_as_utf8
 from crawling.egress import Destination, EgressDenied, EgressPolicy, Resolver
+from crawling.reading import DocumentReader
 from crawling.robots import (DENY_ALL, MAX_ROBOTS_BYTES, PRODUCT_TOKEN,
                              RobotsRules, rules_for_status)
 from crawling.urls import (CrawlUrl, UrlRejected, parse_url, resolve_reference,
@@ -190,7 +190,8 @@ class Crawler:
     """Run one job. An instance keeps job state and is used once."""
 
     def __init__(self, scope: CrawlScope, transport: Transport,
-                 resolver: Resolver, *, limits: CrawlLimits | None = None,
+                 resolver: Resolver, reader: DocumentReader, *,
+                 limits: CrawlLimits | None = None,
                  egress: EgressPolicy | None = None,
                  cancelled: Callable[[], bool] = lambda: False,
                  clock: Callable[[], float] = time.monotonic,
@@ -199,6 +200,7 @@ class Crawler:
         self._scope = scope
         self._transport = transport
         self._resolver = resolver
+        self._reader = reader
         self._limits = limits or CrawlLimits()
         self._egress = egress or EgressPolicy()
         self._cancelled = cancelled
@@ -375,12 +377,12 @@ class Crawler:
                 decode_body(response.body, headers.get("content-encoding", ""),
                             MAX_INPUT_BYTES),
                 headers.get("content-type", ""))
-            found = read_page(html, url, headers.get("x-robots-tag", ""),
-                              self._limits.max_links_per_page)
+            document = self._reader(html, url, headers.get("x-robots-tag", ""),
+                                    self._limits.max_links_per_page)
         except ContentRejected as error:
             raise _Skip(error.reason, response.status) from None
-        self._report.links_rejected.update(found.rejected)
-        for link in found.links:
+        self._report.links_rejected.update(document.rejected)
+        for link in document.links:
             reason = self._scope.rejection(link)
             if reason is None and depth >= self._limits.max_depth:
                 reason = "depth_limit"
@@ -388,14 +390,9 @@ class Crawler:
                 self._report.links_rejected[reason] += 1
             else:
                 self._enqueue(link, depth + 1)
-        if not found.index:
-            raise _Skip("noindex", response.status)
-        try:
-            extraction = extract_html(html)
-        except Exception:  # noqa: BLE001 - hostile markup must not end the job
-            raise _Skip("extraction_failed", response.status) from None
+        extraction = document.extraction
         if extraction is None:
-            raise _Skip("no_text", response.status)
+            raise _Skip(document.failure, response.status)
         if extraction.sha256 in self._content:
             raise _Skip("duplicate_content", response.status)
         self._content.add(extraction.sha256)

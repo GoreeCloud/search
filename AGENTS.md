@@ -11,7 +11,8 @@ Use CPython 3.12 on Linux x86_64 with both hash-locked requirement files install
 ## Rules
 - `crawling/` decides and never connects. Only `transports/` may use the network; a test enforces this.
 - Build live crawlers only with `transports.live.live_crawler`. Never make its operator file optional, and never commit one.
-- Do not add a live crawl command before extraction runs in an isolated worker.
+- Read untrusted documents only through `workers.client.IsolatedReader`. `crawling.reading.read_document` is for the worker and for tests.
+- Do not add a system call to the sandbox filter unless a legitimate document needs it and a test shows why.
 - Every request and every redirect hop goes through the same admission sequence. Do not add a shortcut.
 - Reject ambiguous input with a stable reason code. Do not repair it, and do not put URLs or content in errors.
 - Files in `engines/` are third-party. Changing one requires updating `provenance.json` and `docs/IMPORTS.md`.

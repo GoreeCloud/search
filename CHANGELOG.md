@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:02:07Z |
+| Last edited | 2026-12-22T12:25:05Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — isolated document worker (unreleased)
+Added `workers`: each page of a live crawl is parsed in its own process with CPU, memory, time and output limits. A system call filter removes access to files, network and processes before the page is read, and the crawler validates the answer. `Crawler` now takes its document reader as a required argument, and live crawlers always use the isolated one. A page that breaks a limit is recorded and the job continues.
 
 ## 2026-12-22 — pinned transport (unreleased)
 Added `transports`: a direct HTTP/1.1 client on the standard library that connects only to the approved address, and the assembly of live crawlers. Live crawlers also deny the networks of their own host and require a private file naming the operator's public networks. Transport failures now carry a specific reason, and an oversized page counts against the byte budget instead of its host. Scrapy was reviewed for this role and not selected; docs/IMPORTS.md gives the reasons. There is no live crawl command.

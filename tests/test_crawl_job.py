@@ -7,6 +7,7 @@ from unittest.mock import patch
 from crawling.egress import EgressPolicy
 from crawling.job import (Crawler, CrawlLimits, CrawlScope, Response,
                           TransportError)
+from crawling.reading import read_document
 from crawling.robots import MAX_ROBOTS_BYTES
 from crawling.urls import UrlRejected
 
@@ -57,7 +58,7 @@ class World:
 
     def crawler(self, scope=None, limits=None, **options):
         return Crawler(scope or CrawlScope(frozenset({"example.com"})), self,
-                       self.resolve, limits=limits, clock=lambda: self.time,
+                       self.resolve, read_document, limits=limits, clock=lambda: self.time,
                        sleep=self.sleep, now=lambda: datetime(2026, 12, 22, tzinfo=UTC),
                        **options)
 
@@ -391,7 +392,7 @@ class FailureTests(unittest.TestCase):
 
     def test_extractor_crash_does_not_end_the_job(self):
         world = World({f"{SITE}/": article("home", "/a"), f"{SITE}/a": article("a")})
-        with patch("crawling.job.extract_html", side_effect=RecursionError):
+        with patch("crawling.reading.extract_html", side_effect=RecursionError):
             report = world.crawl()
         self.assertEqual(report.stopped, "complete")
         self.assertEqual(set(reasons(report).values()), {"extraction_failed"})

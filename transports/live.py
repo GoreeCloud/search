@@ -3,7 +3,8 @@
 Private infrastructure is excluded in three ways: non-public addresses are
 always denied, networks this host is attached to are denied automatically, and
 the operator must supply a private file naming every other network they own.
-Without that file no live crawler can be built.
+Without that file no live crawler can be built. Documents are always read in the
+sandboxed worker, and assembly fails on a host that cannot run it.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from threading import Thread
 from crawling.egress import EgressPolicy
 from crawling.job import Crawler, CrawlLimits, CrawlScope
 from transports.direct import DirectTransport
+from workers.client import IsolatedReader
 
 _IP_COMMAND = "/usr/bin/ip"
 _MAX_CONFIG_BYTES = 64 * 1024
@@ -85,5 +87,7 @@ def live_crawler(scope: CrawlScope, operator_networks: Path, *,
                  ) -> Crawler:
     """Build a crawler with real name resolution and network access."""
     denied = [*read_operator_networks(operator_networks), *local_networks()]
-    return Crawler(scope, DirectTransport(), SystemResolver(), limits=limits,
+    reader = IsolatedReader()
+    reader.verify()
+    return Crawler(scope, DirectTransport(), SystemResolver(), reader, limits=limits,
                    egress=EgressPolicy(denied), cancelled=cancelled)

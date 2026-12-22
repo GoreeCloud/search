@@ -21,6 +21,7 @@ from test_crawl_job import article
 from transports.direct import DirectTransport
 from transports.live import (SystemResolver, attached_networks, live_crawler,
                              read_operator_networks)
+from workers.client import IsolatedReader
 
 ROOT = Path(__file__).resolve().parents[1]
 LOOPBACK = "127.0.0.1"
@@ -343,7 +344,7 @@ class TlsTests(TransportCase):
         with (Server(handler, self.valid) as server,
               patch("crawling.egress.is_public_address", lambda address: str(address) == LOOPBACK)):
             scope = CrawlScope(frozenset({"example.com"}), ports=frozenset({server.port}))
-            report = Crawler(scope, self.transport, lambda host: [LOOPBACK],
+            report = Crawler(scope, self.transport, lambda host: [LOOPBACK], IsolatedReader(),
                              limits=CrawlLimits(min_delay=0.5, max_seconds=30),
                              ).run([f"https://example.com:{server.port}/"])
         paths = [data.split(b" ")[1].decode() for data in server.received]
@@ -376,6 +377,15 @@ class LiveAssemblyTests(unittest.TestCase):
             read_operator_networks(self.write("# mine\n93.184.215.0/24 # web\n2606:4700::1\n")),
             ["93.184.215.0/24", "2606:4700::1/128"])
 
+    def test_the_document_sandbox_is_required(self):
+        with (patch("transports.live.IsolatedReader.verify", side_effect=RuntimeError),
+              self.assertRaises(RuntimeError)):
+            live_crawler(self.scope, self.write("93.184.215.0/24"))
+        with patch("transports.live.Crawler") as crawler:
+            live_crawler(self.scope, self.write("93.184.215.0/24"))
+        self.assertIsInstance(crawler.call_args.args[3], IsolatedReader)
+
+    @patch("transports.live.IsolatedReader.verify", new=lambda reader: None)
     def test_no_request_reaches_owned_or_attached_networks(self):
         for answer in ("93.184.215.14", "8.8.4.4", "127.0.0.1", "169.254.169.254",
                        "10.1.2.3", "2606:4700::9"):
@@ -423,9 +433,8 @@ class LiveAssemblyTests(unittest.TestCase):
 
 class NetworkBoundaryTests(unittest.TestCase):
     def test_only_transports_may_reach_the_network(self):
-        network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl",
-                   "subprocess", "urllib3"}
-        for folder in ("adapters", "cli", "crawling"):
+        network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl", "urllib3"}
+        for folder in ("adapters", "cli", "crawling", "workers"):
             for path in (ROOT / folder).glob("*.py"):
                 for node in ast.walk(ast.parse(path.read_text())):
                     names = ([alias.name for alias in node.names]
