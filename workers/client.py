@@ -16,7 +16,7 @@ from hashlib import sha256
 from threading import Timer
 
 from adapters.extraction import MAX_OUTPUT_CHARS, Extraction
-from crawling.content import ContentRejected
+from crawling.content import ContentRejected, clean_title
 from crawling.reading import Document
 from crawling.urls import CrawlUrl, parse_url
 
@@ -37,8 +37,8 @@ def _document(output: bytes, html: bytes, max_links: int) -> Document:
     result = json.loads(output)
     if "reason" in result:
         raise ContentRejected(*_reasons([result["reason"]]))
-    index, links, rejected, failure, text = (
-        result[name] for name in ("index", "links", "rejected", "failure", "text"))
+    index, links, rejected, failure, text, title = (
+        result[name] for name in ("index", "links", "rejected", "failure", "text", "title"))
     if (type(index) is not bool or type(links) is not list
             or type(rejected) is not list
             or len(links) > max_links or len(rejected) > max_links + 1):
@@ -46,14 +46,17 @@ def _document(output: bytes, html: bytes, max_links: int) -> Document:
     urls = tuple(parse_url(link) for link in links)
     if [url.url for url in urls] != links:
         raise ValueError("a link is not canonical")
+    if type(title) is not str or clean_title(title) != title:
+        raise ValueError("unexpected title")
     if text is None:
-        return Document(index, urls, _reasons(rejected), failure=_reasons([failure])[0])
+        return Document(index, urls, _reasons(rejected), failure=_reasons([failure])[0],
+                        title=title)
     if (type(text) is not str or not text or len(text) > MAX_OUTPUT_CHARS
             or not index or failure):
         raise ValueError("unexpected text")
     text.encode("utf-8")
     return Document(index, urls, _reasons(rejected),
-                    Extraction(text, sha256(html).hexdigest()))
+                    Extraction(text, sha256(html).hexdigest()), title=title)
 
 
 class IsolatedReader:

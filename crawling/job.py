@@ -148,6 +148,7 @@ class Page:
     depth: int
     fetched_at: str
     sha256: str
+    title: str
     text: str
     engine: str
 
@@ -404,5 +405,5 @@ class Crawler:
         self._report.pages.append(Page(
             url.url, requested.url, depth,
             self._now().astimezone(UTC).isoformat(timespec="seconds"),
-            extraction.sha256, extraction.text, extraction.engine))
+            extraction.sha256, document.title, extraction.text, extraction.engine))
         self._record(Outcome(url.url, depth, "extracted", response.status))

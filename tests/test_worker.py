@@ -19,7 +19,8 @@ from workers.sandbox import lock_down
 
 BASE = parse_url("https://example.com/dir/page")
 MIB = 1024 * 1024
-HONEST = {"index": True, "links": [], "rejected": [], "failure": "", "text": "text"}
+HONEST = {"index": True, "links": [], "rejected": [], "failure": "", "text": "text",
+          "title": ""}
 
 
 def hostile(**options):
@@ -30,6 +31,7 @@ class HonestDocumentTests(unittest.TestCase):
     def test_same_answer_as_reading_in_process(self):
         reader = IsolatedReader()
         for name, html, header in (
+            ("no title", b"<p>word", ""), ("odd title", b"<title> a\n\x1b b </title><p>x", ""),
             ("article", article("garden", "/a", "b?q=\u00e9", "javascript:x", "//\u00e9.com/",
                                 "https://[::1/", "https://10.0.0.1/"), ""),
             ("noindex", article("river", "/a"), "noindex"),
@@ -117,7 +119,9 @@ class HostileDocumentTests(unittest.TestCase):
             "too many rejected": changed(rejected=["a"] * 7),
             "long text": changed(text="x" * (128 * 1024 + 1)),
             "empty text": changed(text=""), "text type": changed(text=["x"]),
-            "surrogate": changed(text="\ud800"),
+            "surrogate": changed(text="\ud800"), "title type": changed(title=None),
+            "long title": changed(title="x" * 301),
+            "title control": changed(title="a\x1b[31m"),
             "text without permission": changed(index=False),
             "text with failure": changed(failure="no_text"),
             "no text or failure": changed(text=None),

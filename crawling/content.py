@@ -9,6 +9,7 @@ from lxml import etree
 
 from crawling.urls import CrawlUrl, UrlRejected, resolve_reference
 
+MAX_TITLE_CHARS = 300
 HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 ROBOT_NAMES = frozenset({"robots", "goreecloudsearch"})
 
@@ -69,9 +70,16 @@ def html_as_utf8(body: bytes, content_type: str) -> bytes:
     return text.encode("utf-8")
 
 
+def clean_title(raw: str) -> str:
+    """Return one printable line of bounded length."""
+    visible = "".join(char if char.isprintable() else " " for char in raw)
+    return " ".join(visible.split())[:MAX_TITLE_CHARS].rstrip()
+
+
 @dataclass(slots=True)
 class PageLinks:
-    """What a page asks of crawlers, and the links it offers them."""
+    """The title of a page, what it asks of crawlers and the links it offers."""
+    title: str = ""
     index: bool = True
     follow: bool = True
     links: list[CrawlUrl] = field(default_factory=list)
@@ -98,6 +106,9 @@ def read_page(html: bytes, base: CrawlUrl, robots_header: str,
         root = None
     if root is None:
         raise ContentRejected("unparseable_html")
+    title = root.find("head/title")
+    if title is not None:
+        page.title = clean_title("".join(title.itertext()))
     for meta in root.iter("meta"):
         if meta.get("name", "").strip().lower() in ROBOT_NAMES:
             page.apply(meta.get("content", ""))

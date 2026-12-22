@@ -49,6 +49,7 @@ def main() -> None:
         result = {"index": document.index,
                   "links": [link.url for link in document.links],
                   "rejected": document.rejected, "failure": document.failure,
+                  "title": document.title,
                   "text": document.extraction and document.extraction.text}
     sys.stdout.write(json.dumps(result))
     sys.stdout.flush()
