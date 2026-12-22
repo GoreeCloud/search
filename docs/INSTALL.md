@@ -1,0 +1,55 @@
+# Installation
+
+| Document control | Value |
+| --- | --- |
+| Authority | GoreeCloud founder |
+| Status | Active development candidate; not released |
+| Internal document revision | rev.1 |
+| External document version | 1.0.0 (internal documentation edition) |
+| Last edited | 2026-12-22T18:38:12Z |
+| Format | UTF-8 Markdown |
+
+Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network, and nothing runs in the background.
+
+## Install or update
+From a clone, after checking out the revision you trust:
+```sh
+python3 scripts/install.py
+```
+The installer takes the committed files of that exact revision, installs the hash-locked packages, runs the whole test suite there, and only then switches the command over. If anything fails, the version in use stays in use. `--wheels FOLDER` installs from packages you already have, without network access. Make sure `~/.local/bin` is in your `PATH`.
+
+## Set up
+Create the private operator file described in the [crawl policy](CRAWL-POLICY.md). Then, if you like, save your usual choices in `~/.config/goreecloud/search/settings.toml`; every line is optional:
+```toml
+collections = "~/.local/share/goreecloud/search"
+operator_networks = "~/.config/goreecloud/search/operator-networks.txt"
+address_lookup = "https://address.example.org/"
+```
+
+## Use
+```sh
+gc-search crawl https://www.example.org/ --into research
+gc-search search research "river bank"
+gc-search list
+gc-search --help
+gc-search version
+```
+
+## Go back, or remove
+```sh
+python3 scripts/install.py --list
+python3 scripts/install.py --use VERSION
+python3 scripts/install.py --remove
+```
+The version in use and the one before it are kept. Removing deletes only the program. Collections, settings and the operator file stay, wherever they are.
+
+## Protect your collections
+Collections are ordinary files, one per collection, and are not encrypted by Search. Include the collections folder in your encrypted backup. A copy taken while a page is being added may be incomplete; `gc-search backup COLLECTION FILE` always makes a complete one. To restore, put a copy back in the folder and run `gc-search verify COLLECTION`.
+
+## Files
+| Place | Content |
+| --- | --- |
+| `~/.local/opt/goreecloud/search` | Program versions |
+| `~/.local/bin/gc-search` | The command |
+| `~/.config/goreecloud/search` | Settings and the operator file |
+| `~/.local/share/goreecloud/search` | Collections |

@@ -1,4 +1,4 @@
-"""Crawl named public sites within explicit limits and save a private report.
+"""Crawl named public sites within explicit limits into a private collection.
 
 Only crawl sites you own or are permitted to crawl.
 """
@@ -8,18 +8,21 @@ import argparse
 import json
 import os
 import signal
+import sqlite3
 import sys
 from collections import Counter
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from cli.settings import Settings, SettingsError, read_settings
 from crawling.job import CrawlLimits, CrawlReport, CrawlScope, Outcome
 from crawling.urls import CrawlUrl, UrlRejected, parse_url
+from library.records import to_harvest
+from library.store import Library, LibraryError
 from transports.live import NotReady, live_crawler
 
 SCHEMA = "goreecloud.search.crawl-report/1"
-DEFAULT_OPERATOR_FILE = "~/.config/goreecloud/search/operator-networks.txt"
 
 
 def _url(value: str) -> CrawlUrl:
@@ -29,18 +32,21 @@ def _url(value: str) -> CrawlUrl:
         raise argparse.ArgumentTypeError(f"not an accepted URL ({error.reason})") from None
 
 
-def _parser() -> argparse.ArgumentParser:
+def _parser(prog: str, settings: Settings) -> argparse.ArgumentParser:
     defaults = CrawlLimits()
-    parser = argparse.ArgumentParser(prog="python -m cli.crawl", description=__doc__)
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("start", nargs="+", type=_url, metavar="URL",
                         help="page to start from; only the hosts named here are crawled")
     parser.add_argument("--output", type=Path, metavar="FILE",
-                        help="new private file for the JSON report (required to crawl)")
+                        help="save the JSON report in this new private file")
+    parser.add_argument("--into", metavar="COLLECTION",
+                        help="add the pages to this collection, creating it if needed")
     parser.add_argument("--operator-networks", type=Path, metavar="FILE",
-                        default=Path(DEFAULT_OPERATOR_FILE),
+                        default=Path(settings.operator_networks),
                         help="private list of the public networks you own "
                              "(default: %(default)s)")
     parser.add_argument("--address-lookup", type=_url, metavar="URL",
+                        default=settings.address_lookup,
                         help="page that reports your public address, which is then "
                              "never crawled; needed when this host has none of its own")
     parser.add_argument("--plan", action="store_true",
@@ -95,8 +101,13 @@ def _summary(report: CrawlReport) -> str:
             + (f"\nSkipped: {skipped}." if skipped else ""))
 
 
-def main(arguments: list[str] | None = None) -> int:
-    parser = _parser()
+def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl") -> int:
+    try:
+        settings = read_settings()
+    except SettingsError as error:
+        _say(str(error))
+        return 2
+    parser = _parser(prog, settings)
     options = parser.parse_args(arguments)
     try:
         scope = CrawlScope(frozenset(url.host for url in options.start),
@@ -113,8 +124,8 @@ def main(arguments: list[str] | None = None) -> int:
     _say(_describe(scope, limits))
     if options.plan:
         return 0
-    if options.output is None:
-        parser.error("--output is required to crawl")
+    if options.output is None and options.into is None:
+        parser.error("name a collection with --into, or a report file with --output")
 
     stopping: list[int] = []
 
@@ -122,7 +133,7 @@ def main(arguments: list[str] | None = None) -> int:
         stopping.append(number)
         for repeated in (signal.SIGINT, signal.SIGTERM):
             signal.signal(repeated, signal.default_int_handler)
-        _say("Stopping after the current page. Repeat to end without a report.")
+        _say("Stopping after the current page. Repeat to end without a result.")
 
     def progress(outcome: Outcome) -> None:
         _say(f"{outcome.status or '---'} {outcome.reason} {outcome.url}")
@@ -137,30 +148,51 @@ def main(arguments: list[str] | None = None) -> int:
     except (OSError, ValueError) as error:
         _say(f"The operator file cannot be used: {error}")
         return 2
+    library = Library(Path(settings.collections).expanduser())
     try:
-        output = os.open(options.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        # Both destinations are proved usable before the first request.
+        if options.into is not None:
+            library.open(options.into, create=True).close()
+        output = None if options.output is None else os.open(
+            options.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except LibraryError as error:
+        _say(str(error))
+        return 2
     except OSError as error:
-        _say(f"The report cannot be created: {error.strerror}")
+        _say(f"The result cannot be saved: {error.strerror}")
         return 2
     saved = False
     previous = {number: signal.signal(number, stop)
                 for number in (signal.SIGINT, signal.SIGTERM)}
     try:
-        with os.fdopen(output, "w", encoding="utf-8") as file:
-            began = datetime.now(UTC)
-            report = crawler.run([url.url for url in options.start])
-            json.dump(_document(report, options.start, scope, limits, began), file,
-                      ensure_ascii=False, indent=1)
-        saved = True
+        began = datetime.now(UTC)
+        report = crawler.run([url.url for url in options.start])
+        document = _document(report, options.start, scope, limits, began)
+        if output is not None:
+            with os.fdopen(output, "w", encoding="utf-8") as file:
+                output = None
+                json.dump(document, file, ensure_ascii=False, indent=1)
+            saved = True
+            _say(f"Report: {options.output}")
+        if options.into is not None:
+            with library.open(options.into) as collection:
+                changes = asdict(collection.add(to_harvest(json.loads(json.dumps(document)))))
+            _say(f"Collection {options.into}: "
+                 + ", ".join(f"{count} {kind}" for kind, count in changes.items()))
     except KeyboardInterrupt:
-        _say("Ended without a report.")
+        _say("Ended without a result.")
         return 130
+    except (LibraryError, sqlite3.Error) as error:
+        _say(f"The pages could not be added to {options.into}: {error}")
+        return 2
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)
-        if not saved:
+        if output is not None:
+            os.close(output)
+        if options.output is not None and not saved:
             options.output.unlink(missing_ok=True)
-    _say(f"{_summary(report)}\nReport: {options.output}")
+    _say(_summary(report))
     if report.stopped == "cancelled":
         return 130
     return 0 if report.pages else 1

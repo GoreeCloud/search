@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T17:49:10Z |
+| Last edited | 2026-12-22T18:38:12Z |
 | Format | UTF-8 Markdown |
 
 The `crawling` package decides whether, where and how fast a job may fetch. It contains no network client: a caller supplies a resolver and a transport. The `transports` package provides both, and is the only first-party code that may use the network.
@@ -45,7 +45,7 @@ The operator file is private and stays outside this repository. It holds one add
 
 A host without a public IPv4 address shares one with its local network, and a home provider can change it. Such a host must name an address lookup: a page that returns the caller's address, alone or as an `ip=` line. The crawler asks it before every crawl and adds the answer to the denied addresses for that crawl. It does not start when the lookup fails.
 
-`python -m cli.crawl` is the command for live crawls. It shows the scope and limits before the first request, writes a new file that only its owner can read, and never overwrites one. The first Ctrl+C or termination signal stops after the current page and keeps the report; the second ends without one. Exit status: 0 when at least one page was read, 1 when none was, 2 when nothing was started, 130 when stopped.
+`gc-search crawl` (`python -m cli.crawl` from a clone) is the command for live crawls. It shows the scope and limits before the first request, then adds the pages to a collection, writes a report that only its owner can read, or both. It never overwrites a report. The first Ctrl+C or termination signal stops after the current page and keeps what was read; the second ends without a result. Exit status: 0 when at least one page was read, 1 when none was, 2 when nothing was started, 130 when stopped.
 
 ## Reading documents
 A live crawler never parses a page itself. `workers.client.IsolatedReader` starts one process per page, and that process:

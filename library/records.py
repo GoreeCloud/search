@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from adapters.extraction import MAX_OUTPUT_CHARS
 from crawling.content import MAX_TITLE_CHARS
@@ -64,16 +65,23 @@ class Harvest:
 
 
 def read_report(path: Path) -> Harvest:
-    """Read a report of ``cli.crawl``; raise ``ValueError`` if it is not one.
-
-    A page that is gone or that now asks not to be indexed is withdrawn.
-    """
+    """Read a report of ``cli.crawl``; raise ``ValueError`` if it is not one."""
     with path.open("rb") as file:
         raw = file.read(MAX_REPORT_BYTES + 1)
     if len(raw) > MAX_REPORT_BYTES:
         raise ValueError("the report is too large")
     try:
-        report = json.loads(raw)
+        return to_harvest(json.loads(raw))
+    except RecursionError:
+        raise ValueError("the report is damaged") from None
+
+
+def to_harvest(report: Any) -> Harvest:
+    """Validate a report and return what it adds and withdraws.
+
+    A page that is gone or that now asks not to be indexed is withdrawn.
+    """
+    try:
         if report["schema"] != REPORT_SCHEMA:
             raise ValueError("the report has another format")
         records = tuple(
@@ -84,5 +92,5 @@ def read_report(path: Path) -> Harvest:
             parse_url(outcome["url"]).url for outcome in report["outcomes"]
             if outcome["reason"] == "noindex" or outcome["status"] in _GONE)
         return Harvest(records, withdrawn, _time(report["finished_at"]))
-    except (KeyError, TypeError, AttributeError, RecursionError):
+    except (KeyError, TypeError, AttributeError):
         raise ValueError("the report is damaged") from None

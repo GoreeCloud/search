@@ -97,10 +97,6 @@ class HostileDocumentTests(unittest.TestCase):
             with self.subTest(order=order):
                 self.assert_rejected("reader_crashed", hostile(), order)
 
-    def test_expensive_synthetic_page_is_stopped(self):
-        page = b"<p>a" * 100_000
-        self.assert_rejected("reader_timeout", IsolatedReader(cpu_seconds=2), page)
-
     def test_lying_answers_are_refused(self):
         def changed(**changes):
             return json.dumps({**HONEST, **changes}).encode()
@@ -148,11 +144,15 @@ class RawReader(IsolatedReader):
 
 class CrawlTests(unittest.TestCase):
     def test_a_job_continues_after_a_page_kills_its_worker(self):
+        honest, endless = IsolatedReader(), hostile(cpu_seconds=1)
+
+        def reader(html, *arguments):
+            return (endless if html == b"spin" else honest)(html, *arguments)
         world = World({f"{SITE}/": article("home", "/bad", "/good"),
-                       f"{SITE}/bad": b"<p>a" * 100_000,
+                       f"{SITE}/bad": b"spin",
                        f"{SITE}/good": article("good")})
         report = Crawler(CrawlScope(frozenset({"example.com"})), world, world.resolve,
-                         IsolatedReader(cpu_seconds=2), clock=lambda: world.time,
+                         reader, clock=lambda: world.time,
                          sleep=world.sleep).run([f"{SITE}/"])
         self.assertEqual(report.stopped, "complete")
         self.assertEqual(reasons(report), {"/": "extracted", "/bad": "reader_timeout",

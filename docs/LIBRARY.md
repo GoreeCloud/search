@@ -4,26 +4,26 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:19:18Z |
+| Last edited | 2026-12-22T18:38:12Z |
 | Format | UTF-8 Markdown |
 
 The library keeps crawled pages in named collections and searches them offline. It never uses the network.
 
 ## Commands
 ```sh
-python -m cli.library add research report.json
-python -m cli.library search research "river bank" -flood garden*
-python -m cli.library list
-python -m cli.library show research 12
-python -m cli.library delete research 12
-python -m cli.library remove research --confirm research
-python -m cli.library verify research
-python -m cli.library rebuild research
-python -m cli.library backup research copy.sqlite3
+gc-search add research report.json
+gc-search search research "river bank" -flood garden*
+gc-search list
+gc-search show research 12
+gc-search delete research 12
+gc-search remove research --confirm research
+gc-search verify research
+gc-search rebuild research
+gc-search backup research copy.sqlite3
 ```
-Use the same `PYTHONPATH` as the tests. Collections are kept in `~/.local/share/goreecloud/search`; `--folder` names another place. Leave the words out of `search` to be asked for them, which keeps them out of the shell history.
+`gc-search crawl URL --into research` adds pages directly. From a clone, use `python -m cli.main` in place of `gc-search`, with the same `PYTHONPATH` as the tests. Collections are kept in `~/.local/share/goreecloud/search` unless the [settings](INSTALL.md) or `--folder` name another place. Leave the words out of `search` to be asked for them, which keeps them out of the shell history.
 
 All words must appear. Quotation marks keep words together, a leading hyphen excludes, and a final `*` matches beginnings. Accents and capitals do not matter, and English endings are ignored, so `gardens` finds `garden`. A match in the title counts for more.
 
