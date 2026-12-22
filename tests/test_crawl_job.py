@@ -342,6 +342,19 @@ class FailureTests(unittest.TestCase):
         self.assertEqual([found[f"/{i}"] for i in (1, 2, 4, 5)],
                          ["transport_failed", "extracted"] * 2)
 
+    def test_oversized_pages_cost_bytes_but_not_the_host(self):
+        world = World({f"{SITE}/": article("home", *(f"/{i}" for i in range(5))),
+                       **{f"{SITE}/{i}": TransportError("body_too_large") for i in range(4)},
+                       f"{SITE}/4": article("last")})
+        report = world.crawl()
+        self.assertEqual([outcome.reason for outcome in report.outcomes],
+                         ["extracted", *["body_too_large"] * 4, "extracted"])
+        self.assertGreater(report.received_bytes, 4 * 524_288)
+
+    def test_transport_reasons_are_reported(self):
+        world = World({f"{SITE}/": TransportError("tls_failed")})
+        self.assertEqual(reasons(world.crawl()), {"/": "tls_failed"})
+
     def test_oversized_body_is_rejected_whatever_the_status(self):
         for status in (200, 404):
             report = World({f"{SITE}/": (status, {}, b"x" * 600_000)}).crawl()

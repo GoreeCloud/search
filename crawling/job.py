@@ -34,7 +34,15 @@ REQUEST_HEADERS: Mapping[str, str] = MappingProxyType({
 
 
 class TransportError(Exception):
-    """The transport could not complete a request."""
+    """The transport could not complete a request; ``reason`` is a stable code.
+
+    ``body_too_large`` describes the page. Every other reason counts against
+    the host.
+    """
+
+    def __init__(self, reason: str = "transport_failed") -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,12 +287,13 @@ class Crawler:
                 min(self._limits.request_timeout, self._deadline - self._clock()))
             self._egress.verify_peer(destination, response.peer_address)
         except (EgressDenied, TransportError) as error:
+            if error.reason == "body_too_large":
+                self._report.received_bytes += max_bytes
+                raise _Skip(error.reason) from None
             self._failures[url.host] += 1
             if self._failures[url.host] >= self._limits.max_host_failures:
                 self._abandoned.add(url.host)
-            reason = (error.reason if isinstance(error, EgressDenied)
-                      else "transport_failed")
-            raise _Skip(reason) from None
+            raise _Skip(error.reason) from None
         finally:
             self._last_request[url.host] = self._clock()
         self._report.received_bytes += len(response.body)

@@ -6,12 +6,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T11:37:30Z |
+| Last edited | 2026-12-22T12:02:07Z |
 | Format | UTF-8 Markdown |
 
-I direct development of an independent self-hosted search, crawling, scraping, indexing and research platform. It currently contains offline HTML text extraction and a crawl policy layer that decides what a crawl may fetch. The policy layer is tested against an in-memory site and includes no network client, so nothing here can fetch a live page. No index, API, server, UI or production deployment exists yet.
+I direct development of an independent self-hosted search, crawling, scraping, indexing and research platform. It currently contains offline HTML text extraction and a crawl policy layer that decides what a crawl may fetch. A direct transport can fetch approved pages for library callers; there is no command that starts a live crawl, because extraction is not isolated yet. No index, API, server, UI or production deployment exists yet.
 
 ## Local development
 Linux x86_64, CPython 3.12 qualification only. In a disposable virtual environment, install the hash-locked binary dependencies, then run tests:
