@@ -4,14 +4,15 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T11:37:30Z |
+| Last edited | 2026-12-22T12:02:07Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Direct transport pinned to approved addresses, and live crawler assembly that requires a private operator file. No live crawl command. |
 | 2026-12-22 | Crawl policy foundation: URL, destination, robots, content and job admission, with synthetic crawls. No live transport. |
 | 2026-12-13 | Selective Trafilatura import, extraction adapter, development CLI and provenance checks. |

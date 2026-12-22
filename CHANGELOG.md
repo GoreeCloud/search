@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T11:37:30Z |
+| Last edited | 2026-12-22T12:02:07Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — pinned transport (unreleased)
+Added `transports`: a direct HTTP/1.1 client on the standard library that connects only to the approved address, and the assembly of live crawlers. Live crawlers also deny the networks of their own host and require a private file naming the operator's public networks. Transport failures now carry a specific reason, and an oversized page counts against the byte budget instead of its host. Scrapy was reviewed for this role and not selected; docs/IMPORTS.md gives the reasons. There is no live crawl command.
 
 ## 2026-12-22 — crawl policy foundation (unreleased)
 Added `crawling`: strict URL admission, public-address checks with DNS pinning and peer verification, robots.txt decisions through Protego 0.7.0, bounded content decoding, and a sequential job with scope, pace, budgets, cancellation and provenance. Whole crawls run against an in-memory site; there is no live transport. Added the required documentation set and AGENTS.md. CI now installs both lock files and runs once per pull request update. The extraction source is unchanged.
