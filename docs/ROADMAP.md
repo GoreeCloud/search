@@ -4,12 +4,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:25:05Z |
+| Last edited | 2026-12-22T12:55:59Z |
 | Format | UTF-8 Markdown |
 
-1. Qualify provenance and minimal imports. Extraction, the crawl policy layer, a direct transport and an isolated document worker are the first four increments. Next: a command for live crawls, then the document store and index. Complete source/dependency reviews, crawler and index qualification, security and recovery.
+1. Qualify provenance and minimal imports. Extraction, the crawl policy layer, a direct transport, an isolated document worker and a crawl command are the first five increments. Next: the document store and index. Complete source/dependency reviews, crawler and index qualification, security and recovery.
 2. Independent crawl, extraction, normalized storage, index and API.
 3. Approved SearXNG federation and Search Fusion.
 4. Original Search/Crawl/Library/Console and native clients.

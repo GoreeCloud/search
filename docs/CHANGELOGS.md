@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:25:05Z |
+| Last edited | 2026-12-22T12:55:59Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Crawl command with explicit limits, a private report and a check of the shared public address. |
 | 2026-12-22 | Isolated document worker: one limited, sandboxed process per page. |
 | 2026-12-22 | Direct transport pinned to approved addresses, and live crawler assembly that requires a private operator file. No live crawl command. |
 | 2026-12-22 | Crawl policy foundation: URL, destination, robots, content and job admission, with synthetic crawls. No live transport. |

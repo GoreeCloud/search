@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:25:05Z |
+| Last edited | 2026-12-22T12:55:59Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — crawl command (unreleased)
+Added `python -m cli.crawl`: it crawls the hosts of the given start pages within shown limits and saves a private JSON report. One interrupt stops after the current page and keeps the report. A live crawler on a host without its own public IPv4 address now needs an address lookup, and does not start when the current address is missing from the operator file.
 
 ## 2026-12-22 — isolated document worker (unreleased)
 Added `workers`: each page of a live crawl is parsed in its own process with CPU, memory, time and output limits. A system call filter removes access to files, network and processes before the page is read, and the crawler validates the answer. `Crawler` now takes its document reader as a required argument, and live crawlers always use the isolated one. A page that breaks a limit is recorded and the job continues.

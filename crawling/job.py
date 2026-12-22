@@ -194,6 +194,7 @@ class Crawler:
                  limits: CrawlLimits | None = None,
                  egress: EgressPolicy | None = None,
                  cancelled: Callable[[], bool] = lambda: False,
+                 progress: Callable[[Outcome], None] = lambda outcome: None,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep,
                  now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
@@ -204,6 +205,7 @@ class Crawler:
         self._limits = limits or CrawlLimits()
         self._egress = egress or EgressPolicy()
         self._cancelled = cancelled
+        self._progress = progress
         self._clock = clock
         self._sleep = sleep
         self._now = now
@@ -239,11 +241,14 @@ class Crawler:
                 self._report.stopped = str(stop)
                 break
             except _Skip as skip:
-                self._report.outcomes.append(
-                    Outcome(url.url, depth, skip.reason, skip.status))
+                self._record(Outcome(url.url, depth, skip.reason, skip.status))
             self._frontier.popleft()
         self._report.pending = tuple((url.url, depth) for url, depth in self._frontier)
         return self._report
+
+    def _record(self, outcome: Outcome) -> None:
+        self._report.outcomes.append(outcome)
+        self._progress(outcome)
 
     def _enqueue(self, url: CrawlUrl, depth: int) -> None:
         if url.url in self._seen:
@@ -400,5 +405,4 @@ class Crawler:
             url.url, requested.url, depth,
             self._now().astimezone(UTC).isoformat(timespec="seconds"),
             extraction.sha256, extraction.text, extraction.engine))
-        self._report.outcomes.append(
-            Outcome(url.url, depth, "extracted", response.status))
+        self._record(Outcome(url.url, depth, "extracted", response.status))
