@@ -261,6 +261,12 @@ class BudgetTests(unittest.TestCase):
         self.assertTrue(all(0 < timeout <= min(5, 1_010 - at)
                             for at, _, _, _, timeout in world.requests))
 
+    def test_no_waiting_for_a_turn_after_the_deadline(self):
+        self.pages[f"{SITE}/robots.txt"] = (200, {}, b"User-agent: *\nCrawl-delay: 20")
+        world = World(self.pages)
+        report = world.crawl(limits=CrawlLimits(max_seconds=10))
+        self.assertEqual((report.stopped, world.time), ("time_budget", 1_000))
+
     def test_byte_budget(self):
         self.pages[f"{SITE}/0"] = (200, {"content-type": "text/plain"}, b"x" * 500_000)
         report = World(self.pages).crawl(limits=CrawlLimits(max_total_bytes=600_000))
