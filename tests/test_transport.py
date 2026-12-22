@@ -100,7 +100,8 @@ class TransportCase(unittest.TestCase):
             with self.assertRaises(TransportError) as caught:
                 fetch(server, **options)
             elapsed = time.monotonic() - started
-        self.assertEqual(caught.exception.reason, reason)
+        accepted = (reason,) if isinstance(reason, str) else reason
+        self.assertIn(caught.exception.reason, accepted)
         return elapsed
 
 
@@ -174,11 +175,18 @@ class HostileServerTests(TransportCase):
             "undeclared": endless(OK + b"\r\n", b"x" * 4_096),
             "chunked": endless(chunked, b"1000\r\n" + b"x" * 4_096 + b"\r\n"),
             "tiny chunks": endless(chunked, b"1;" + b"p" * 200 + b"\r\nx\r\n"),
-            "endless trailer": endless(chunked + b"0\r\n", b"a: b\r\n"),
-            "endless interim": endless(b"", b"HTTP/1.1 100 Continue\r\n\r\n"),
         }.items():
             with self.subTest(name=name):
                 self.assertLess(self.assert_fails("body_too_large", handler), 3)
+        # Newer Python patch releases stop these two in the HTTP parser; older
+        # ones reach the size limit. Either way the reply is refused quickly.
+        for name, handler in {
+            "trailer": endless(chunked + b"0\r\n", b"a: b\r\n"),
+            "interim": endless(b"", b"HTTP/1.1 100 Continue\r\n\r\n"),
+        }.items():
+            with self.subTest(name=name):
+                reasons = ("body_too_large", "protocol_error")
+                self.assertLess(self.assert_fails(reasons, handler), 3)
         with Server(replying(OK + b"Content-Length: 10000\r\n\r\n" + b"x" * 10_000)) as server:
             self.assertEqual(len(fetch(server).body), 10_000)
 
@@ -360,7 +368,8 @@ class LiveAssemblyTests(unittest.TestCase):
     def test_operator_file_is_required_and_strict(self):
         with self.assertRaises(FileNotFoundError):
             live_crawler(self.scope, self.path)
-        for text in ("", "# nothing\n\n", "not-a-network", "93.184.215.14/24", "#" * 70_000):
+        for text in ("", "# nothing\n\n", "not-a-network", "93.184.215.14/24",
+                     "93.184.215.14\n" + "#" * 70_000):
             with self.subTest(text=text[:20]), self.assertRaises(ValueError):
                 live_crawler(self.scope, self.write(text))
         self.assertEqual(
