@@ -181,8 +181,9 @@ class RealWorkerTests(unittest.TestCase):
 class AvailabilityTests(unittest.TestCase):
     def test_verify(self):
         IsolatedReader().verify()
+        no_text = json.dumps({**HONEST, "text": None, "failure": "no_text"}).encode()
         for reader in (IsolatedReader(module="no_such_module"), hostile(),
-                       IsolatedReader(memory_bytes=8 * MIB)):
+                       IsolatedReader(memory_bytes=8 * MIB), RawReader(no_text)):
             with self.assertRaises(RuntimeError):
                 reader.verify()
 
