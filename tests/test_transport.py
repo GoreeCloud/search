@@ -15,11 +15,11 @@ from unittest.mock import patch
 
 from crawling.egress import Destination, EgressDenied, EgressPolicy
 from crawling.job import (REQUEST_HEADERS, Crawler, CrawlLimits, CrawlScope,
-                          TransportError)
+                          Response, TransportError)
 from crawling.urls import parse_url
 from test_crawl_job import article
 from transports.direct import DirectTransport
-from transports.live import (SystemResolver, attached_networks, live_crawler,
+from transports.live import (NotReady, SystemResolver, attached_networks, live_crawler,
                              read_operator_networks)
 from workers.client import IsolatedReader
 
@@ -380,9 +380,11 @@ class LiveAssemblyTests(unittest.TestCase):
     def test_the_document_sandbox_is_required(self):
         with (patch("transports.live.IsolatedReader.verify", side_effect=RuntimeError),
               self.assertRaises(RuntimeError)):
-            live_crawler(self.scope, self.write("93.184.215.0/24"))
+            live_crawler(self.scope, self.write("93.184.215.0/24"),
+                         local_networks=lambda: ["8.8.4.4/32"])
         with patch("transports.live.Crawler") as crawler:
-            live_crawler(self.scope, self.write("93.184.215.0/24"))
+            live_crawler(self.scope, self.write("93.184.215.0/24"),
+                         local_networks=lambda: ["8.8.4.4/32"])
         self.assertIsInstance(crawler.call_args.args[3], IsolatedReader)
 
     @patch("transports.live.IsolatedReader.verify", new=lambda reader: None)
@@ -400,6 +402,49 @@ class LiveAssemblyTests(unittest.TestCase):
                 report = crawler.run(["https://example.com/"])
                 self.assertEqual(report.robots_failures,
                                  {"https://example.com": "address_not_public"})
+
+    def look_up(self, *, body=b"ip=8.8.4.4", status=200, answers=("93.184.215.14",),
+                listed="8.8.4.0/24", local=("192.168.0.0/24", "2606:4700::/64"), url=True):
+        lookup = parse_url("https://address.example.com/trace") if url else None
+        sent = []
+
+        def reply(transport, destination, target, headers, max_bytes, timeout):
+            sent.append((destination.address, target.url, dict(headers)))
+            return Response(status, {}, body, destination.address)
+        with (patch("transports.live.IsolatedReader.verify", new=lambda reader: None),
+              patch("transports.live.SystemResolver.__call__", new=lambda _, host: list(answers)),
+              patch("transports.live.DirectTransport.get", new=reply)):
+            try:
+                live_crawler(self.scope, self.write(listed), address_lookup=lookup,
+                             local_networks=lambda: local)
+            except NotReady as error:
+                return str(error), sent
+        return None, sent
+
+    def test_a_shared_address_must_be_listed(self):
+        self.assertEqual(self.look_up(), (None, [
+            ("93.184.215.14", "https://address.example.com/trace", {})]))
+        self.assertIsNone(self.look_up(body=b"fl=1\nip=8.8.4.4\nts=2\n")[0])
+        self.assertIsNone(self.look_up(body=b"8.8.4.4\n")[0])
+        self.assertIsNone(self.look_up(answers=("2606:4700::9", "93.184.215.14"))[0])
+        message, _ = self.look_up(listed="93.184.216.0/24")
+        self.assertIn("8.8.4.4", message)
+        self.assertIn("missing from the operator file", message)
+
+    def test_a_shared_address_needs_a_lookup(self):
+        message, sent = self.look_up(url=False)
+        self.assertIn("Name an address lookup", message)
+        self.assertEqual(sent, [])
+        self.assertEqual(self.look_up(local=("8.8.4.4/32",)), (None, []))
+
+    def test_a_failed_or_odd_lookup_is_not_ready(self):
+        for options in ({"body": b""}, {"body": b"\xff"}, {"body": b"<html>"},
+                        {"body": b"8.8.4.4 8.8.4.5"}, {"body": b"ip=8.8.4.4 ip=8.8.4.4"},
+                        {"body": b"ip=192.168.0.7"}, {"body": b"ip=2606:4700::1"},
+                        {"status": 500}, {"answers": ("2606:4700::9",)},
+                        {"answers": ("192.168.0.1",)}):
+            with self.subTest(options=options):
+                self.assertIn("The address lookup", self.look_up(**options)[0])
 
     def test_attached_networks_include_loopback(self):
         networks = attached_networks()
@@ -440,6 +485,9 @@ class NetworkBoundaryTests(unittest.TestCase):
                     names = ([alias.name for alias in node.names]
                              if isinstance(node, ast.Import) else
                              [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+                    # The command may reach the network only through the assembly.
+                    if path.name == "crawl.py" and folder == "cli":
+                        names = [name for name in names if name != "transports.live"]
                     for name in names:
                         with self.subTest(file=str(path.relative_to(ROOT)), module=name):
                             self.assertNotIn(name.partition(".")[0], network | {"transports"})

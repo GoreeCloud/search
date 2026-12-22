@@ -3,7 +3,9 @@
 Private infrastructure is excluded in three ways: non-public addresses are
 always denied, networks this host is attached to are denied automatically, and
 the operator must supply a private file naming every other network they own.
-Without that file no live crawler can be built. Documents are always read in the
+Without that file no live crawler can be built. A host without a public IPv4
+address shares one with its local network, and that address can change, so it is
+looked up and must be in the file. Documents are always read in the
 sandboxed worker, and assembly fails on a host that cannot run it.
 """
 from __future__ import annotations
@@ -12,18 +14,26 @@ import json
 import socket
 import subprocess
 from collections.abc import Callable, Iterable
-from ipaddress import ip_interface, ip_network
+from ipaddress import IPv4Address, ip_interface, ip_network
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from threading import Thread
 
-from crawling.egress import EgressPolicy
-from crawling.job import Crawler, CrawlLimits, CrawlScope
+from crawling.egress import (EgressDenied, EgressPolicy, Resolver,
+                             is_public_address)
+from crawling.job import (Crawler, CrawlLimits, CrawlScope, Outcome,
+                          TransportError)
+from crawling.urls import CrawlUrl
 from transports.direct import DirectTransport
 from workers.client import IsolatedReader
 
 _IP_COMMAND = "/usr/bin/ip"
 _MAX_CONFIG_BYTES = 64 * 1024
+_MAX_LOOKUP_BYTES = 4 * 1024
+
+
+class NotReady(Exception):
+    """This host is not set up for live crawls; the message says what to do."""
 
 
 class SystemResolver:
@@ -80,14 +90,53 @@ def read_operator_networks(path: Path) -> list[str]:
     return networks
 
 
+def shared_address(url: CrawlUrl, egress: EgressPolicy, resolver: Resolver,
+                   transport: DirectTransport) -> IPv4Address:
+    """Ask ``url`` which public IPv4 address this host's requests come from.
+
+    The reply is either the address alone or lines with one ``ip=`` entry.
+    """
+    def ipv4_only(host: str) -> list[str]:
+        return [answer for answer in resolver(host) if ":" not in answer]
+
+    try:
+        destination = egress.admit(url.host, url.port, ipv4_only)
+        reply = transport.get(destination, url, {}, _MAX_LOOKUP_BYTES, 15.0)
+        lines = reply.body.decode("ascii").split()
+        named = [line[3:] for line in lines if line.startswith("ip=")]
+        (value,) = named or lines
+        address = IPv4Address(value)
+    except (EgressDenied, TransportError) as error:
+        raise NotReady(f"The address lookup failed: {error.reason}.") from None
+    except ValueError:
+        raise NotReady("The address lookup gave an unexpected answer.") from None
+    if reply.status != 200 or not is_public_address(address):
+        raise NotReady("The address lookup gave an unexpected answer.")
+    return address
+
+
 def live_crawler(scope: CrawlScope, operator_networks: Path, *,
+                 address_lookup: CrawlUrl | None = None,
                  limits: CrawlLimits | None = None,
                  cancelled: Callable[[], bool] = lambda: False,
+                 progress: Callable[[Outcome], None] = lambda outcome: None,
                  local_networks: Callable[[], Iterable[str]] = attached_networks,
                  ) -> Crawler:
     """Build a crawler with real name resolution and network access."""
-    denied = [*read_operator_networks(operator_networks), *local_networks()]
+    owned = read_operator_networks(operator_networks)
+    attached = [ip_network(network) for network in local_networks()]
+    egress = EgressPolicy([*owned, *map(str, attached)])
+    resolver, transport = SystemResolver(), DirectTransport()
+    if not any(network.version == 4 and is_public_address(network.network_address)
+               for network in attached):
+        if address_lookup is None:
+            raise NotReady("This host shares a public address with its network. "
+                           "Name an address lookup to check that it is excluded.")
+        address = shared_address(address_lookup, egress, resolver, transport)
+        if not any(address in ip_network(network) for network in owned):
+            raise NotReady(f"Your current public address, {address}, is missing from "
+                           "the operator file. Add it and try again.")
     reader = IsolatedReader()
     reader.verify()
-    return Crawler(scope, DirectTransport(), SystemResolver(), reader, limits=limits,
-                   egress=EgressPolicy(denied), cancelled=cancelled)
+    return Crawler(scope, transport, resolver, reader, limits=limits, egress=egress,
+                   cancelled=cancelled, progress=progress)
