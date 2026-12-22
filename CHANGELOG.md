@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:07:58Z |
+| Last edited | 2026-12-22T18:38:12Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — installed command (unreleased)
+Added `scripts/install.py` and the `gc-search` command, which combines crawling and collections. `crawl --into COLLECTION` adds pages directly, and `--output` is optional then. An optional settings file holds the collections folder, the operator file and the address lookup. An update runs the test suite before switching, the previous version stays available, and removal keeps all data.
 
 ## 2026-12-22 — document library (unreleased)
 Added `library` and `python -m cli.library`: crawl reports become private collections that are searched offline. A collection is one SQLite file whose pages and full-text index change together; it can be verified, rebuilt and backed up, and deletion overwrites content. Pages, reports and the isolated worker now carry the page title. Tantivy was reviewed and measured, and not selected for the first index; docs/IMPORTS.md gives the reasons.
