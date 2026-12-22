@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from cli.settings import SettingsError, read_settings
 from library.query import InvalidQuery
 from library.records import read_report
 from library.store import MAX_RESULTS, Library, LibraryError
-
-DEFAULT_FOLDER = "~/.local/share/goreecloud/search"
 
 
 def _printable(text: str) -> str:
@@ -19,9 +19,10 @@ def _printable(text: str) -> str:
     return "".join(char if char.isprintable() else " " for char in text)
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m cli.library", description=__doc__)
-    parser.add_argument("--folder", type=Path, default=Path(DEFAULT_FOLDER),
+def _parser(prog: str, more: str, folder: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__, epilog=more,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--folder", type=Path, default=Path(folder),
                         help="where collections are kept (default: %(default)s)")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -37,7 +38,7 @@ def _parser() -> argparse.ArgumentParser:
     search = command("search", "Find pages. All words must appear; use \"a phrase\", "
                      "-exclude and begin*.")
     search.add_argument("words", nargs="*",
-                        help="leave out to be asked, which keeps them out of the shell history")
+                        help="leave out to be asked; they then stay out of the shell history")
     search.add_argument("--limit", type=int, default=10, choices=range(1, MAX_RESULTS + 1),
                         metavar=f"1-{MAX_RESULTS}")
     search.add_argument("--json", action="store_true")
@@ -112,13 +113,14 @@ def _run(options: argparse.Namespace) -> int:
     return 0
 
 
-def main(arguments: list[str] | None = None) -> int:
-    options = _parser().parse_args(arguments)
+def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.library",
+         more: str = "") -> int:
     try:
-        return _run(options)
-    except (LibraryError, InvalidQuery) as error:
+        parser = _parser(prog, more, read_settings().collections)
+        return _run(parser.parse_args(arguments))
+    except (LibraryError, InvalidQuery, SettingsError) as error:
         print(error, file=sys.stderr)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, sqlite3.Error) as error:
         print(f"This did not work: {error}", file=sys.stderr)
     return 2
 

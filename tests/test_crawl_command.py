@@ -4,13 +4,16 @@ import io
 import json
 import os
 import signal
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from cli.crawl import main
+from cli.main import main as search_main
 from crawling.job import TransportError
+from library.store import Library
 from test_crawl_job import SITE, World, article
 from transports.live import NotReady
 
@@ -26,6 +29,9 @@ class CommandCase(unittest.TestCase):
         self.world = World({START: article("home", "/a", "/b", "https://other.com/"),
                             f"{SITE}/a": article("river"), f"{SITE}/b": article("forest")})
         self.built = []
+        home = patch.dict(os.environ, {"HOME": str(self.folder)})
+        home.start()
+        self.addCleanup(home.stop)
 
     def build(self, scope, operator_networks, *, address_lookup, limits, cancelled, progress):
         self.built.append((scope, operator_networks, address_lookup, limits))
@@ -91,6 +97,89 @@ class CrawlTests(CommandCase):
         self.assertEqual(status, 1)
         self.assertIn("Skipped: timeout 1.", shown)
         self.assertEqual(json.loads(self.output.read_text())["pages"], [])
+
+
+class CollectionTests(CommandCase):
+    def names(self, query="synthetic"):
+        with Library(self.folder / ".local/share/goreecloud/search").open("family") as found:
+            return [hit.url.removeprefix(SITE) for hit in found.search(query).hits]
+
+    def test_straight_into_a_collection(self):
+        status, shown = self.run_command(START, "--into", "family")
+        self.assertEqual(status, 0)
+        self.assertIn("Collection family: 3 added", shown)
+        self.assertCountEqual(self.names(), ["/", "/a", "/b"])
+        self.world.pages[f"{SITE}/a"] = (404, {}, b"")
+        self.world = World({**self.world.pages})
+        self.assertIn("1 withdrawn", self.run_command(START, "--into", "family")[1])
+        self.assertCountEqual(self.names(), ["/", "/b"])
+
+    def test_both_destinations(self):
+        self.assertEqual(self.crawl("--into", "family")[0], 0)
+        self.assertEqual((len(json.loads(self.output.read_text())["pages"]),
+                          len(self.names())), (3, 3))
+
+    def test_a_bad_collection_stops_before_any_request(self):
+        for name in ("../family", "Family"):
+            self.assertEqual(self.run_command(START, "--into", name)[0], 2)
+        self.assertEqual(self.world.requests, [])
+
+    def test_the_report_survives_a_failed_collection(self):
+        with patch("library.store.Collection.add", side_effect=sqlite3.OperationalError("full")):
+            status, shown = self.crawl("--into", "family")
+        self.assertEqual(status, 2)
+        self.assertIn("could not be added", shown)
+        self.assertEqual(len(json.loads(self.output.read_text())["pages"]), 3)
+
+
+class SettingsTests(CommandCase):
+    def write(self, text):
+        path = self.folder / ".config/goreecloud/search/settings.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def test_settings_are_defaults_that_options_override(self):
+        self.write(f'collections = "{self.folder}/elsewhere"\n'
+                   'operator_networks = "/private/list"\n'
+                   'address_lookup = "https://address.example.com/x"\n')
+        self.run_command(START, "--into", "family")
+        self.assertEqual((self.built[0][1], self.built[0][2].url),
+                         (Path("/private/list"), "https://address.example.com/x"))
+        self.assertTrue((self.folder / "elsewhere/family.sqlite3").exists())
+        self.run_command(START, "--into", "family", "--operator-networks", "/other",
+                         "--address-lookup", "https://address.example.com/y")
+        self.assertEqual((self.built[1][1], self.built[1][2].url),
+                         (Path("/other"), "https://address.example.com/y"))
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            self.assertEqual(search_main(["list"]), 0)
+        self.assertEqual(shown.getvalue(), "family  3 pages\n")
+
+    def test_bad_settings_are_explained(self):
+        for text in ("collections = 1", 'colections = "/x"', "[", 'collections = ""',
+                     'address_lookup = "http://10.0.0.1/"'):
+            self.write(text)
+            with self.subTest(text=text):
+                self.assertEqual(self.run_command(START, "--plan")[0], 2)
+        self.write("nonsense")
+        with contextlib.redirect_stderr(io.StringIO()) as shown:
+            self.assertEqual(search_main(["list"]), 2)
+        self.assertIn("settings.toml", shown.getvalue())
+
+
+class CombinedCommandTests(CommandCase):
+    def test_every_command_is_reachable(self):
+        with (contextlib.redirect_stdout(io.StringIO()) as shown,
+              contextlib.redirect_stderr(shown),
+              patch("cli.main.REVISION_FILE", self.folder / "absent"),
+              patch("cli.crawl.live_crawler", side_effect=self.build)):
+            self.assertEqual(search_main(["crawl", START, "--into", "family"]), 0)
+            self.assertEqual(search_main(["search", "family", "river"]), 0)
+            self.assertEqual(search_main(["version"]), 0)
+            for arguments in (["--help"], ["crawl", "--help"]):
+                with self.assertRaises(SystemExit):
+                    search_main(arguments)
+        for text in ("1 found", "not installed", "gc-search crawl", "Show every collection"):
+            self.assertIn(text, shown.getvalue())
 
 
 class RefusalTests(CommandCase):
@@ -183,7 +272,7 @@ class CancellationTests(CommandCase):
     def test_a_second_signal_ends_at_once(self):
         status, shown = self.interrupting(signal.SIGINT, signal.SIGINT)
         self.assertEqual(status, 130)
-        self.assertIn("Ended without a report.", shown)
+        self.assertIn("Ended without a result.", shown)
         self.assertFalse(self.output.exists())
 
 
