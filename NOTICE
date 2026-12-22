@@ -8,4 +8,5 @@ Embedded readability-lxml-derived code: original author/contributor and
 Apache-2.0 notices retained in readability_lxml.py.
 TEI P5 DTD 4.8.0: redistribution permission and provenance retained in
 data/tei_corpus.dtd. Dependency wheels are not distributed in this repository.
+Protego (BSD-3-Clause, copyright Protego developers) is a runtime dependency.
 See docs/IMPORTS.md and engines/trafilatura/wheel-evidence.json.
