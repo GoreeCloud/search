@@ -34,7 +34,8 @@ def _call(number, *arguments):
 
 
 def answer(**changes):
-    result = {"index": True, "links": [], "rejected": [], "failure": "", "text": "text"}
+    result = {"index": True, "links": [], "rejected": [], "failure": "", "text": "text",
+              "title": ""}
     print(json.dumps({**result, **changes}), flush=True)
     os._exit(0)
 

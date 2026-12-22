@@ -484,7 +484,7 @@ class LiveAssemblyTests(unittest.TestCase):
 class NetworkBoundaryTests(unittest.TestCase):
     def test_only_transports_may_reach_the_network(self):
         network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl", "urllib3"}
-        for folder in ("adapters", "cli", "crawling", "workers"):
+        for folder in ("adapters", "cli", "crawling", "library", "workers"):
             for path in (ROOT / folder).glob("*.py"):
                 for node in ast.walk(ast.parse(path.read_text())):
                     names = ([alias.name for alias in node.names]

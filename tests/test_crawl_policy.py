@@ -278,6 +278,16 @@ class ContentTests(unittest.TestCase):
                          ["https://example.com/dir/next", "https://example.com/top"])
         self.assertEqual(page.rejected, ["unsupported_scheme", "ip_literal_host"])
 
+    def test_title(self):
+        for html, title in {
+            "<title> A\n  garden\t&amp; river </title><p>x": "A garden & river",
+            "<title>a\x1b[31mb\u202ec\u200bd</title><p>x": "a [31mb c d", "<p>x": "",
+            "<title></title><p>x": "", "<title>" + "ab " * 200 + "</title><p>x": "ab " * 99 + "ab",
+            "<body><svg><title>icon</title></svg>": "",
+        }.items():
+            with self.subTest(html=html[:30]):
+                self.assertEqual(self.read(html).title, title)
+
     def test_link_limit_and_base(self):
         page = self.read("<a href=/1></a><a href=/2></a><a href=/3></a>", limit=2)
         self.assertEqual(len(page.links), 2)

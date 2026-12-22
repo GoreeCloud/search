@@ -21,6 +21,7 @@ class Document:
     rejected: tuple[str, ...] = ()
     extraction: Extraction | None = None
     failure: str = ""
+    title: str = ""
 
 
 class DocumentReader(Protocol):
@@ -43,4 +44,4 @@ def read_document(html: bytes, base: CrawlUrl, robots_header: str,
         else:
             failure = "" if extraction else "no_text"
     return Document(page.index, tuple(page.links), tuple(page.rejected),
-                    extraction, failure)
+                    extraction, failure, page.title)

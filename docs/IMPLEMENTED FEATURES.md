@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T17:49:10Z |
+| Last edited | 2026-12-22T18:07:58Z |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released or deployed.
@@ -23,5 +23,6 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Live crawler assembly | System name resolution with a time limit; denies attached networks and requires a private operator file. |
 | Isolated document worker | One process per page with CPU, memory, time and output limits and no access to files, network or processes; its answers are validated. |
 | Crawl command | Named hosts, explicit limits, a private JSON report and safe cancellation. Looks up a shared public address before each crawl and never crawls it. |
+| Document library | Separate private collections with evidence, offline full-text search, permanent deletion, verification, index rebuild and backup. Measured with 100,000 synthetic pages. |
 
-Platform: Linux x86_64 with CPython 3.12 only. Not implemented: storage, index, query, API, user interface, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.
+Platform: Linux x86_64 with CPython 3.12 only. Not implemented: crawl resume, API, user interface, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.
