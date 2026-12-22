@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:02:07Z |
+| Last edited | 2026-12-22T12:25:05Z |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released or deployed.
@@ -21,5 +21,6 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Bounded crawl job | Scope, redirects, delay, budgets, cancellation, failure isolation, duplicate detection and provenance, exercised over an in-memory site. |
 | Direct transport | One pinned address per request over HTTP/1.1 or verified TLS, with one deadline and one size limit for the whole exchange. |
 | Live crawler assembly | System name resolution with a time limit; denies attached networks and requires a private operator file. |
+| Isolated document worker | One process per page with CPU, memory, time and output limits and no access to files, network or processes; its answers are validated. |
 
-Platform: Linux x86_64 with CPython 3.12 only. Not implemented: a live crawl command, extraction isolation, storage, index, query, API, user interface, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.
+Platform: Linux x86_64 with CPython 3.12 only. Not implemented: a live crawl command, storage, index, query, API, user interface, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.
