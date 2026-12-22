@@ -4,8 +4,8 @@ Private infrastructure is excluded in three ways: non-public addresses are
 always denied, networks this host is attached to are denied automatically, and
 the operator must supply a private file naming every other network they own.
 Without that file no live crawler can be built. A host without a public IPv4
-address shares one with its local network, and that address can change, so it is
-looked up and must be in the file. Documents are always read in the
+address shares one with its local network, and that address can change at any
+time, so it is looked up for each crawler and denied as well. Documents are always read in the
 sandboxed worker, and assembly fails on a host that cannot run it.
 """
 from __future__ import annotations
@@ -131,11 +131,9 @@ def live_crawler(scope: CrawlScope, operator_networks: Path, *,
                for network in attached):
         if address_lookup is None:
             raise NotReady("This host shares a public address with its network. "
-                           "Name an address lookup to check that it is excluded.")
+                           "Name an address lookup so that it can be excluded.")
         address = shared_address(address_lookup, egress, resolver, transport)
-        if not any(address in ip_network(network) for network in owned):
-            raise NotReady(f"Your current public address, {address}, is missing from "
-                           "the operator file. Add it and try again.")
+        egress = EgressPolicy([*owned, *map(str, attached), str(address)])
     reader = IsolatedReader()
     reader.verify()
     return Crawler(scope, transport, resolver, reader, limits=limits, egress=egress,

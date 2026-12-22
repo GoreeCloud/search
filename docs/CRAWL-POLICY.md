@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:55:59Z |
+| Last edited | 2026-12-22T17:49:10Z |
 | Format | UTF-8 Markdown |
 
 The `crawling` package decides whether, where and how fast a job may fetch. It contains no network client: a caller supplies a resolver and a transport. The `transports` package provides both, and is the only first-party code that may use the network.
@@ -43,7 +43,7 @@ The operator file is private and stays outside this repository. It holds one add
 2001:db8:12::/48
 ```
 
-A host without a public IPv4 address shares one with its local network, and a home provider can change it. Such a host must name an address lookup: a page that returns the caller's address, alone or as an `ip=` line. The crawler asks it before every crawl and refuses to start when the address is not in the operator file.
+A host without a public IPv4 address shares one with its local network, and a home provider can change it. Such a host must name an address lookup: a page that returns the caller's address, alone or as an `ip=` line. The crawler asks it before every crawl and adds the answer to the denied addresses for that crawl. It does not start when the lookup fails.
 
 `python -m cli.crawl` is the command for live crawls. It shows the scope and limits before the first request, writes a new file that only its owner can read, and never overwrites one. The first Ctrl+C or termination signal stops after the current page and keeps the report; the second ends without one. Exit status: 0 when at least one page was read, 1 when none was, 2 when nothing was started, 130 when stopped.
 
@@ -66,7 +66,7 @@ A page that exceeds a limit is recorded as `reader_timeout`, `reader_crashed` or
 - One non-public DNS answer rejects the complete answer set.
 
 ## Operator responsibilities
-Keep the operator file complete when your public addresses change. Only a shared IPv4 address is checked automatically. Crawl only sites you are permitted to crawl.
+Keep the operator file complete when the public addresses of your servers change. The shared IPv4 address of a home connection is handled automatically and does not belong in it. Crawl only sites you are permitted to crawl.
 
 ## Known limits
 - Internationalized host names must be supplied in their ASCII (`xn--`) form; other spellings are rejected.
