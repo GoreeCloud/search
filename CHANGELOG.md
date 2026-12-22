@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T12:55:59Z |
+| Last edited | 2026-12-22T17:49:10Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — automatic shared address (unreleased)
+A crawl from a home connection no longer stops when the provider has changed its public address. The looked-up address is denied for that crawl, so it needs no entry in the operator file. The lookup stays required.
 
 ## 2026-12-22 — crawl command (unreleased)
 Added `python -m cli.crawl`: it crawls the hosts of the given start pages within shown limits and saves a private JSON report. One interrupt stops after the current page and keeps the report. A live crawler on a host without its own public IPv4 address now needs an address lookup, and does not start when the current address is missing from the operator file.

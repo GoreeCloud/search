@@ -41,8 +41,8 @@ def _parser() -> argparse.ArgumentParser:
                         help="private list of the public networks you own "
                              "(default: %(default)s)")
     parser.add_argument("--address-lookup", type=_url, metavar="URL",
-                        help="page that reports your public address; needed when this "
-                             "host has no public IPv4 address of its own")
+                        help="page that reports your public address, which is then "
+                             "never crawled; needed when this host has none of its own")
     parser.add_argument("--plan", action="store_true",
                         help="show the scope and limits, then stop without any request")
     scope = parser.add_argument_group("scope")

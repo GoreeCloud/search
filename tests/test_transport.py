@@ -404,7 +404,7 @@ class LiveAssemblyTests(unittest.TestCase):
                                  {"https://example.com": "address_not_public"})
 
     def look_up(self, *, body=b"ip=8.8.4.4", status=200, answers=("93.184.215.14",),
-                listed="8.8.4.0/24", local=("192.168.0.0/24", "2606:4700::/64"), url=True):
+                local=("192.168.0.0/24", "2606:4700::/64"), url=True, crawl=False):
         lookup = parse_url("https://address.example.com/trace") if url else None
         sent = []
 
@@ -415,21 +415,26 @@ class LiveAssemblyTests(unittest.TestCase):
               patch("transports.live.SystemResolver.__call__", new=lambda _, host: list(answers)),
               patch("transports.live.DirectTransport.get", new=reply)):
             try:
-                live_crawler(self.scope, self.write(listed), address_lookup=lookup,
-                             local_networks=lambda: local)
+                crawler = live_crawler(self.scope, self.write("93.184.216.0/24"),
+                                       address_lookup=lookup, local_networks=lambda: local)
+                if crawl:
+                    answers = ("8.8.4.4",)
+                    return crawler.run(["https://example.com/"]).robots_failures, sent
             except NotReady as error:
                 return str(error), sent
         return None, sent
 
-    def test_a_shared_address_must_be_listed(self):
+    def test_the_shared_address_is_never_crawled(self):
+        failures, sent = self.look_up(crawl=True)
+        self.assertEqual(failures, {"https://example.com": "address_not_public"})
+        self.assertEqual(len(sent), 1)
+
+    def test_a_shared_address_is_looked_up(self):
         self.assertEqual(self.look_up(), (None, [
             ("93.184.215.14", "https://address.example.com/trace", {})]))
         self.assertIsNone(self.look_up(body=b"fl=1\nip=8.8.4.4\nts=2\n")[0])
         self.assertIsNone(self.look_up(body=b"8.8.4.4\n")[0])
         self.assertIsNone(self.look_up(answers=("2606:4700::9", "93.184.215.14"))[0])
-        message, _ = self.look_up(listed="93.184.216.0/24")
-        self.assertIn("8.8.4.4", message)
-        self.assertIn("missing from the operator file", message)
 
     def test_a_shared_address_needs_a_lookup(self):
         message, sent = self.look_up(url=False)
