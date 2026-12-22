@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T17:49:10Z |
+| Last edited | 2026-12-22T18:07:58Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Document library: private collections with offline full-text search. Reports carry page titles. |
 | 2026-12-22 | The shared public address of a host is now denied automatically instead of being required in the operator file. |
 | 2026-12-22 | Crawl command with explicit limits, a private report and a check of the shared public address. |
 | 2026-12-22 | Isolated document worker: one limited, sandboxed process per page. |
