@@ -25,6 +25,7 @@ from serving.limits import Rate
 from serving.recent import Recent
 from webapp import pages
 from webapp.people import People, PeopleError, Person
+from webapp.seen import INTRODUCTION, RESULTS, WEBSITES, Seen
 from webapp.websites import Refusal, Websites
 
 ACCOUNT_HEADER = "x-authentik-uid"
@@ -39,6 +40,8 @@ _FILES = {"/icon.svg": "image/svg+xml", "/tokens.css": "text/css; charset=utf-8"
 _WEBSITE = re.compile(r"/websites/([1-9][0-9]{0,17})")
 _ACTION = re.compile(r"/websites/(add|read|stop|remove)")
 _RESULTS = re.compile(r"/results/([A-Za-z0-9_-]{22})")
+_INTRODUCTION = re.compile(r"/introduction(?:/([1-9]))?")
+_INTRODUCTION_ACTION = re.compile(r"/introduction/(done|again|tip)")
 _DOCUMENT = re.compile(r"/pages/([a-z0-9-]{1,63})/([1-9][0-9]{0,17})")
 
 
@@ -67,17 +70,23 @@ class WebPage:
                  web: Web | None = None, sign_in: str | None = None,
                  crawls: Queue | None = None,
                  crawls_are_on: Callable[[], bool] = lambda: True,
+                 seen: Seen | None = None,
                  clock: Callable[[], float] = time.monotonic) -> None:
-        """``address`` is where people open the page; ``sign_in`` where they sign in."""
+        """``address`` is where people open the page; ``sign_in`` where they sign in.
+
+        Without ``seen`` there is no introduction and there are no tips.
+        """
         self._origin = _origin(address)
         self._library = library
         self._people = people
         self._web = web
         self._crawls = crawls
         self._crawls_are_on = crawls_are_on
+        self._seen = seen
         self._requests = Rate(REQUESTS_PER_MINUTE, clock)
         self._searches = Rate(SEARCHES_PER_MINUTE, clock)
-        self._results: Recent[tuple[Person, bytes]] = Recent(RESULTS_SECONDS, RESULTS_KEPT, clock)
+        self._results: Recent[tuple[Person, Callable[[str | None], bytes]]] = Recent(
+            RESULTS_SECONDS, RESULTS_KEPT, clock)
         self._answers: Recent[WebAnswer] = Recent(ANSWER_SECONDS, ANSWERS_KEPT, clock)
         # A search sent after the sign-in has expired is answered by a detour there.
         targets = " ".join(filter(None, ("'self'", sign_in and _origin(sign_in))))
@@ -131,7 +140,8 @@ class WebPage:
 
     def _page(self, request: Request, person: Person, path: str, query: str) -> Reply:
         action = _ACTION.fullmatch(path) if person.websites and self._crawls else None
-        if request.method == "POST" and (path == "/" or action):
+        guide = _INTRODUCTION_ACTION.fullmatch(path) if self._seen else None
+        if request.method == "POST" and (path == "/" or action or guide):
             if not self._sent_from_here(request):
                 return self._problem(403, "This request came from another website",
                                      "Open Search and try again.", person)
@@ -139,26 +149,41 @@ class WebPage:
                     != "application/x-www-form-urlencoded":
                 return self._problem(415, "That cannot be used", "Use the form.", person)
             form = request.body().decode("utf-8", "replace")
-            return self._act(person, action[1], form) if action else self._search(person, form)
+            if guide:
+                return self._guide(person, guide[1], form)
+            if action:
+                return self._act(person, action[1], form)
+            reply = self._search(person, form)
+            if self._is_new(person, INTRODUCTION):  # Its last step is a search.
+                self._seen.add(person.account, INTRODUCTION)
+            return reply
         if request.method != "GET":
             reply = self._problem(405, "This is not possible here", "Use the links.", person)
             return Reply(reply.status, reply.content, {**reply.headers, "Allow": "GET"})
         if path == "/" and query:
             return self._search(person, query)
         if path == "/":
+            if self._is_new(person, INTRODUCTION):
+                return self._go_to("/introduction")
             return self._html(pages.start(person, self._service(person)))
+        if self._seen and (match := _INTRODUCTION.fullmatch(path)) and not query:
+            step = pages.introduction(person, self._service(person), int(match[1] or 1))
+            if step is not None:
+                return self._html(step)
         if (match := _RESULTS.fullmatch(path)) and not query:
             # Whoever may do something else now does not get to see it either.
             if (kept := self._results.get(match[1])) and kept[0] == person:
-                return self._html(kept[1])
+                return self._html(kept[1](path if self._is_new(person, RESULTS) else None))
             return self._problem(404, "These results are gone",
                                  "Search keeps them for an hour at most. Search again.", person)
         if path == "/help" and not query:
-            return self._html(pages.explain(person, self._service(person)))
+            return self._html(pages.explain(person, self._service(person),
+                                            guided=self._seen is not None))
         if person.websites and self._crawls and not query:
             websites = self._websites(person)
             if path == "/websites":
-                return self._html(pages.websites(person, websites.all(), websites.can_read))
+                return self._html(pages.websites(person, websites.all(), websites.can_read,
+                                                 tip=self._is_new(person, WEBSITES)))
             if match := _WEBSITE.fullmatch(path):
                 shown = websites.find(match[1])
                 return self._html(pages.website(person, shown, websites.saved(shown.website)))
@@ -174,6 +199,27 @@ class WebPage:
                 if record is not None:
                     return self._html(pages.document(person, name, record))
         return self._problem(404, "There is no such page", "It may have been deleted.", person)
+
+    def _is_new(self, person: Person, name: str) -> bool:
+        return self._seen is not None and not self._seen.has(person.account, name)
+
+    def _guide(self, person: Person, action: str, form: str) -> Reply:
+        """Note that the introduction or a tip was seen, or forget it."""
+        fields = self._fields(form) if form else {}
+        if action != "tip" and fields:
+            raise Refusal(400, "Use the form.")
+        if action == "again":
+            self._seen.forget(person.account)
+            return self._go_to("/introduction")
+        if action == "done":
+            self._seen.add(person.account, INTRODUCTION)
+            return self._go_to("/")
+        name, back = fields.get("name"), fields.get("back", "")
+        if len(fields) != 2 or not (name == RESULTS and _RESULTS.fullmatch(back)
+                                    or name == WEBSITES and back == "/websites"):
+            raise Refusal(400, "Use the form.")
+        self._seen.add(person.account, name)
+        return self._go_to(back)
 
     def _websites(self, person: Person) -> Websites:
         return Websites(self._library, self._crawls, self._crawls_are_on, person.websites)
@@ -236,8 +282,8 @@ class WebPage:
         # Going back to results must not search again, and the address of a page
         # stays in the history of the browser, so it does not hold the words.
         name = secrets.token_urlsafe(16)
-        self._results.put(name, (person, pages.results(
-            person, self._service(person), query, where, int(page), findings)))
+        self._results.put(name, (person, lambda tip_at: pages.results(
+            person, self._service(person), query, where, int(page), findings, tip_at=tip_at)))
         return self._go_to(f"/results/{name}")
 
     def _go_to(self, path: str) -> Reply:

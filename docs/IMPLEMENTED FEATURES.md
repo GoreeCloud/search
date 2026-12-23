@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.16 |
+| Internal document revision | rev.17 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T16:32:00Z |
+| Last edited | 2026-12-23T17:07:00Z |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released. The founder uses development versions.
@@ -29,6 +29,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Scheduled updates | Only chosen collections, with an interval and limits each; an optional restricted systemd user timer, off by default; failed and late updates are shown. |
 | Document library | Separate private collections with evidence, offline full-text search, permanent deletion, verification, index rebuild and backup. Measured with 100,000 synthetic pages. |
 | Web page | Search and saved pages in any browser, light and dark, without script. Needs a web server in front that checks the sign-in; own list of people and collections. |
+| Introduction and tips | Shown once to each person on the web page, can be skipped and shown again, without script. Viewed in Chromium at 320, 390 and 1000 pixels, light and dark. |
 | Web search | Results of one SearXNG service named by the owner and own pages in one list with sources. Off by default; ordinary searches send nothing. |
 | Search API | Version 1 lists collections, searches and returns pages. Loopback only, a key for every request, permission per collection, strict requests and limits. Every answer is tested against its OpenAPI contract. Off by default. |
 | Crawls through the API | Start, follow, list and cancel crawls, with a permission of their own. The listening service only writes to a private queue; a separate process crawls. Tested over an in-memory site: orderly restarts, crashes, cancelling, limits and other keys. Off by default |

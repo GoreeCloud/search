@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.13 |
+| Internal document revision | rev.14 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T16:32:00Z |
+| Last edited | 2026-12-23T17:07:00Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-23 | The web page starts with a short introduction and shows a tip on two pages, once for each person. |
 | 2026-12-23 | `gc-search setup` prepares the settings and the operator file with a few questions. |
 | 2026-12-23 | Results on the web page have an address of their own, so going back does not search again. |
 | 2026-12-23 | Questions find own pages without small words; a benchmark measures own coverage. |

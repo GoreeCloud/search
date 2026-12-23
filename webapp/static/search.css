@@ -61,6 +61,19 @@ fieldset input { flex: none; margin: 0; inline-size: 1.25rem; block-size: 1.25re
 .sources a { min-block-size: var(--gc-touch-min); border-color: transparent; background: var(--gc-brand-container); color: var(--gc-on-brand-container); font-weight: 620; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gc-space-2); margin-block-start: var(--gc-space-3); }
 a.button { display: inline-flex; align-items: center; min-block-size: var(--gc-touch-min); padding-inline: var(--gc-space-4); }
+a.primary { padding-inline: var(--gc-space-6); border-radius: var(--gc-radius-md); background: var(--gc-brand); color: var(--gc-on-brand); font-weight: 650; text-decoration: none; }
+a.primary:hover { filter: brightness(1.08); }
+.introduction { max-inline-size: 38rem; padding-block-start: clamp(1rem, 10vh, 6rem); }
+.introduction h1 { margin-block: 0 var(--gc-space-4); font-size: clamp(1.75rem, 6vw, 2.5rem); }
+.introduction > p:not(.soft) { font-size: 1.125rem; line-height: 1.6; }
+.introduction > .soft { margin-block: 0 var(--gc-space-2); }
+.introduction > .actions { margin-block-start: var(--gc-space-8); }
+.introduction > .actions form { margin-inline-start: auto; }
+.introduction > .actions > .button:first-child:not(.primary) { padding-inline-start: 0; }
+kbd { font: inherit; font-weight: 620; white-space: nowrap; }
+.note.tip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gc-space-2) var(--gc-space-4); padding-block: 0; border-color: var(--gc-brand); border-radius: 0; background: none; }
+.tip p { flex: 1 1 16rem; margin: 0; }
+.tip strong { color: var(--gc-brand); }
 .pages { padding: 0; list-style: none; }
 .pages li { padding-block: var(--gc-space-2); overflow-wrap: anywhere; }
 .pages a { display: inline-block; padding-block: var(--gc-space-1); }
@@ -80,6 +93,6 @@ footer { padding-block: var(--gc-space-5); border-block-start: 1px solid var(--g
   dd { margin-block-end: var(--gc-space-3); }
 }
 @media (forced-colors: active) {
-  .box, .note, .sources > *, button { border: 1px solid CanvasText; }
+  .box, .note, .sources > *, button, a.primary { border: 1px solid CanvasText; }
 }
 @media print { header nav, form, footer { display: none; } }

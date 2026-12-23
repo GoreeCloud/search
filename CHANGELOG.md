@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.19 |
+| Internal document revision | rev.20 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T16:32:00Z |
+| Last edited | 2026-12-23T17:07:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — introduction and tips on the web page (unreleased)
+The first visit to the web page now starts with a short introduction of two or three steps that says only what this person can do. It can be skipped, and its last step is a real search. Results and "My websites" show one tip each until it is closed. "Show them again" under Help brings everything back. Search remembers for each account only which of these were seen, in a private file, and forgets it when the person is removed. A search that another application opens is not interrupted.
 
 ## 2026-12-23 — guided first setup (unreleased)
 `gc-search setup` asks four or five short questions and writes the settings and the operator file, which had to be made by hand before. It explains each choice first, saves nothing before the last answer, and keeps the earlier settings in a copy. Then it can test whether crawls can start and lead to a first saved website and search. It starts by itself when `gc-search` is run without anything else for the first time in a terminal. Later runs keep every answer that is confirmed with Enter. `gc-search web`, `crawl` and `list` point to it, or to the next step, when something is missing.
