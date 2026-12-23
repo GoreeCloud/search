@@ -164,6 +164,8 @@ def main() -> int:
         here.use(name)
         print(f"{options.command} now runs {name}."
               + (f" To go back: --use {before}" if before and before != name else ""))
+        if not (Path.home() / ".config/goreecloud/search/settings.toml").exists():
+            print("Next, run 'gc-search setup'.")
         for old in here.keep_two():
             print(f"Removed old version {old}.")
     except (Refused, OSError, subprocess.CalledProcessError) as error:

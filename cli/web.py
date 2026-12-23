@@ -50,7 +50,7 @@ def main(arguments: list[str]) -> int:
         print(error, file=sys.stderr)
         return 2
     if service is None:
-        print("Web search is off. Name a service in the settings; see docs/WEB-SEARCH.md.\n"
+        print("Web search is off. Run 'gc-search setup' to name a service.\n"
               "'gc-search search COLLECTION WORDS' finds your own pages.", file=sys.stderr)
         return 2
     words = " ".join(options.words) or input("Search the web: ")

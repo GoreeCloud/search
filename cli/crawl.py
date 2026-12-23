@@ -195,7 +195,9 @@ def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl
         _say(str(error))
         return 2
     except (OSError, ValueError) as error:
-        _say(f"The operator file cannot be used: {error}")
+        _say(f"The operator file cannot be used: {error}"
+             + ("\nRun 'gc-search setup' to make it." if isinstance(error, FileNotFoundError)
+                else ""))
         return 2
     saved, output, previous = False, None, {}
     try:

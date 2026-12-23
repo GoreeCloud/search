@@ -78,6 +78,12 @@ def attached_networks() -> list[str]:
     return sorted(networks)
 
 
+def shares_address(networks: Iterable[str]) -> bool:
+    """Whether a host in these networks has no public IPv4 address of its own."""
+    return not any(network.version == 4 and is_public_address(network.network_address)
+                   for network in map(ip_network, networks))
+
+
 def read_operator_networks(path: Path) -> list[str]:
     """Read one network per line; ``#`` starts a comment. Empty is an error."""
     with path.open("rb") as file:
@@ -126,16 +132,15 @@ def live_crawler(scope: CrawlScope, operator_networks: Path, *,
                  ) -> Crawler:
     """Build a crawler with real name resolution and network access."""
     owned = read_operator_networks(operator_networks)
-    attached = [ip_network(network) for network in local_networks()]
-    egress = EgressPolicy([*owned, *map(str, attached)])
+    attached = list(local_networks())
+    egress = EgressPolicy([*owned, *attached])
     resolver, transport = SystemResolver(), DirectTransport()
-    if not any(network.version == 4 and is_public_address(network.network_address)
-               for network in attached):
+    if shares_address(attached):
         if address_lookup is None:
             raise NotReady("This host shares a public address with its network. "
                            "Name an address lookup so that it can be excluded.")
         address = shared_address(address_lookup, egress, resolver, transport)
-        egress = EgressPolicy([*owned, *map(str, attached), str(address)])
+        egress = EgressPolicy([*owned, *attached, str(address)])
     reader = IsolatedReader()
     reader.verify()
     return Crawler(scope, transport, resolver, reader, limits=limits, egress=egress,

@@ -4,15 +4,21 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.12 |
+| Internal document revision | rev.13 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T07:10:00Z |
+| Last edited | 2026-12-23T16:32:00Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-23 | `gc-search setup` prepares the settings and the operator file with a few questions. |
+| 2026-12-23 | Results on the web page have an address of their own, so going back does not search again. |
+| 2026-12-23 | Questions find own pages without small words; a benchmark measures own coverage. |
+| 2026-12-23 | People with permission keep websites from the web page. |
+| 2026-12-23 | Programs can start and follow crawls through the API. Off by default. |
+| 2026-12-23 | The settings can name the engines that web search uses. |
 | 2026-12-23 | Web page for people who have signed in, and support for Python 3.13. |
 | 2026-12-22 | Web search through a SearXNG service of the owner, combined with own collections. Off by default. |
 | 2026-12-22 | Version 1 of the search API: read-only, for this computer only, with a key for named collections. Off by default. |

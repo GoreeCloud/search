@@ -60,6 +60,9 @@ def _run(options: argparse.Namespace) -> int:
         for name in library.names():
             with library.open(name) as collection:
                 print(f"{name}  {len(collection)} pages")
+        if not any(library.names()):
+            print("There are no collections yet. 'gc-search crawl URL --into NAME' makes one.",
+                  file=sys.stderr)
         return 0
     name = options.collection
     if options.command == "add":

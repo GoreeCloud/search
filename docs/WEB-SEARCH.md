@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T13:00:00Z |
+| Last edited | 2026-12-23T16:32:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -17,7 +17,7 @@ gc-search web --page 2 solar eclipse 2027
 ```
 
 ## Turn it on
-It is off until you name a service in `~/.config/goreecloud/search/settings.toml`:
+It is off until you name a service, with `gc-search setup` or in `~/.config/goreecloud/search/settings.toml`:
 ```toml
 web_search = "https://searxng.example.org/"
 web_language = "en-US"
