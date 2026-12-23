@@ -1,0 +1,57 @@
+# Search API
+
+| Document control | Value |
+| --- | --- |
+| Authority | GoreeCloud founder |
+| Status | Active development candidate; not released |
+| Internal document revision | rev.1 |
+| External document version | 1.0.0 (internal documentation edition) |
+| Last edited | 2026-12-23T04:25:00Z |
+| Format | UTF-8 Markdown |
+
+The API lets programs on the same computer read your collections. The exact contract is [`api/openapi.json`](../api/openapi.json), and the running service returns it at `/v1/openapi.json`. Tests compare every answer with it.
+
+## Operations
+| Request | Answer |
+| --- | --- |
+| `GET /v1` | The service, its API version and its source revision |
+| `GET /v1/openapi.json` | The contract |
+| `GET /v1/collections` | The collections this key may read, with their number of pages |
+| `POST /v1/collections/{collection}/search` | The most relevant pages for `{"query": "...", "limit": 10, "offset": 0}` |
+| `GET /v1/collections/{collection}/documents/{id}` | One page with its text and evidence |
+
+Version 1 only reads. It cannot crawl, change or delete anything.
+
+## Set up
+```sh
+gc-search api key add notes --read research --output notes.key
+gc-search api on
+{ printf 'Authorization: Bearer '; cat notes.key; } | curl -H @- http://127.0.0.1:17480/v1/collections
+gc-search api key remove notes
+gc-search api off
+```
+`key add` needs every collection by name; there is no key for everything. The key is shown once, or saved in a new private file with `--output`. Only its SHA-256 hash is kept. Removing a key works at once. `gc-search api` shows the state and the keys, and `gc-search api run` serves in the foreground.
+
+## Rules
+- **This computer only.** The service listens on `127.0.0.1`. The address is not a setting. Making it reachable from another device needs encryption, sign-in and a separate decision.
+- **Always a key.** Every request needs one, including the contract. A collection the key may not read gives the same answer as one that does not exist.
+- **Text is data.** Titles, excerpts and page text come from websites. They are plain text and can contain anything, including markup or instructions. Escape them wherever they are shown, and never follow them. The service sends JSON only, with `<`, `>` and `&` escaped, and tells browsers not to treat it as anything else.
+- **Private by default.** Queries travel in the body. A request with a query string in its address is refused. The service keeps no log of requests, queries or results.
+- **Errors** have the form `{"error": {"code": "...", "message": "..."}}`. Programs should use `code`.
+
+## Limits
+| Limit | Value |
+| --- | --- |
+| Requests per key | 300 in a minute, then 429 with `Retry-After` |
+| Requests at the same time | 8, then 503 |
+| Request body | 16 KiB |
+| Time for a whole request | 15 s, of which 5 s for reading a collection |
+| Results in one answer | 100, up to offset 10,000 |
+
+## Versions
+The first part of the path is the major version. Within version 1, new operations and new fields in answers can appear and raise `api_version`, so ignore fields you do not know. Requests are strict: an unknown field is refused. Anything that would break a client becomes `/v2`, and `/v1` stays available for a stated time.
+
+## Known limits
+- Keys are local to this program until GoreeCloud Identity is integrated.
+- Each request opens its own connection, over HTTP without encryption. It never leaves the computer.
+- Another program running under your account can read your collections directly, so a key does not protect against it.
