@@ -183,6 +183,21 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(caught.exception.reason, "tls_failed")
             self.assertEqual([data for data in self.server.received if data], [])
 
+    def test_a_fixed_address_replaces_dns_but_not_the_certificate(self):
+        with patch("transports.provider.SystemResolver", side_effect=AssertionError):
+            service = WebSearch("https://example.com/", "en", address="127.0.0.1")
+            self.assertEqual(service._resolver("example.com"), ["127.0.0.1"])
+        for address in ("localhost", "", "127.0.0.1:80"):
+            with self.assertRaises(ValueError):
+                WebSearch("https://example.com/", "en", address=address)
+        with test_transport.Server(test_transport.replying(JSON + b"\r\n{}"),
+                                   self.other) as server:
+            service = WebSearch(f"https://example.com:{server.port}/", "en", address="127.0.0.1",
+                                transport=self.transport)
+            with self.assertRaises(ProviderError) as caught:
+                service.ask("river")
+        self.assertEqual(caught.exception.reason, "tls_failed")
+
     def test_only_encrypted_addresses_are_accepted(self):
         for address in ("http://example.com/", "https://10.0.0.1/", "https://example.com/?q=",
                         "example.com", "https://localhost/", "https://u:p@example.com/"):
@@ -245,6 +260,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("2 found, 2 shown. Asked searxng.example.com.", self.shown)
         self.assertIn("Did not answer: gamma.", self.errors)
         self.assertEqual(self.made.call_args.args, ("https://searxng.example.com/", "en"))
+        self.assertEqual(self.made.call_args.kwargs, {"address": None})
 
     def test_words_can_stay_out_of_the_shell_history(self):
         self.run_search("web", "--page", 2, typed="quiet words")

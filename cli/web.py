@@ -7,20 +7,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 import sys
 from dataclasses import asdict
 from pathlib import Path
 
 from cli.library import printable
 from cli.settings import Settings, SettingsError, read_settings
-from federation.answer import ProviderError, WebAnswer
-from federation.merge import combine
-from library.query import MAX_QUERY_CHARS, InvalidQuery
-from library.store import Hit, Library, LibraryError
-from transports.provider import MAX_PAGE, WebSearch
-
-OWN_RESULTS = 10
+from federation.search import MAX_PAGE, find
+from library.query import InvalidQuery
+from library.store import Library
+from transports.provider import WebSearch
 
 
 def web_search(settings: Settings) -> WebSearch | None:
@@ -28,23 +24,10 @@ def web_search(settings: Settings) -> WebSearch | None:
     if settings.web_search is None:
         return None
     try:
-        return WebSearch(settings.web_search, settings.web_language)
+        return WebSearch(settings.web_search, settings.web_language,
+                         address=settings.web_search_address)
     except ValueError as error:
         raise SettingsError(f"web_search cannot be used: {error}") from None
-
-
-def _own(library: Library, words: str, page: int) -> list[tuple[str, tuple[Hit, ...]]]:
-    found = []
-    for name in library.names():
-        try:
-            with library.open(name, read_seconds=5.0) as collection:
-                found.append((name, collection.search(
-                    words, limit=OWN_RESULTS, offset=(page - 1) * OWN_RESULTS).hits))
-        except InvalidQuery:
-            continue  # The web may understand what a collection does not.
-        except (LibraryError, sqlite3.Error):
-            print(f"{name} cannot be searched now.", file=sys.stderr)
-    return found
 
 
 def main(arguments: list[str]) -> int:
@@ -70,21 +53,21 @@ def main(arguments: list[str]) -> int:
               "'gc-search search COLLECTION WORDS' finds your own pages.", file=sys.stderr)
         return 2
     words = " ".join(options.words) or input("Search the web: ")
-    if not words.strip() or len(words) > MAX_QUERY_CHARS:
-        print(f"Enter 1 to {MAX_QUERY_CHARS} characters.", file=sys.stderr)
-        return 2
-    failure = None
+    library = Library(Path(settings.collections).expanduser())
     try:
-        answer = service.ask(words, options.page)
-    except ProviderError as error:
-        answer, failure = WebAnswer(), error.reason
+        findings = find(library, list(library.names()), words, options.page, web=service)
+    except InvalidQuery as error:
+        print(error, file=sys.stderr)
+        return 2
+    for name in findings.unread:
+        print(f"{name} cannot be searched now.", file=sys.stderr)
+    failure, results = findings.web_failure, findings.results
+    if failure:
         print(f"The web could not be searched: {failure}. These are your own pages.",
               file=sys.stderr)
-    own = _own(Library(Path(settings.collections).expanduser()), words, options.page)
-    results = combine(own, answer.hits)
     if options.json:
         print(json.dumps({"service": service.service, "failure": failure,
-                          "silent": answer.silent,
+                          "silent": findings.silent,
                           "results": [asdict(page) for page in results]}, ensure_ascii=True))
         return 0 if results else 1
     for page in results[:options.limit]:
@@ -95,6 +78,6 @@ def main(arguments: list[str]) -> int:
               f"    {printable(page.excerpt)}\n    [{sources}]\n")
     print(f"{len(results)} found, {min(len(results), options.limit)} shown."
           + ("" if failure else f" Asked {service.service}."))
-    if answer.silent:
-        print(f"Did not answer: {', '.join(answer.silent)}.", file=sys.stderr)
+    if findings.silent:
+        print(f"Did not answer: {', '.join(findings.silent)}.", file=sys.stderr)
     return 0 if results else 1

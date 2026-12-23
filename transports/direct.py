@@ -161,13 +161,13 @@ class DirectTransport:
             connection.putheader("Content-Length", str(len(content)))
         connection.putheader("Connection", "close")
         connection.endheaders(content)
-        reply = connection.getresponse()
-        received = _headers(reply.headers)
-        if reply.length is not None and reply.length > max_bytes:
-            raise TransportError("body_too_large")
-        body = reply.read(max_bytes + 1)
-        if len(body) > max_bytes:
-            raise TransportError("body_too_large")
-        if reply.length:
-            raise TransportError("protocol_error")
-        return Response(reply.status, received, body, peer)
+        with connection.getresponse() as reply:
+            received = _headers(reply.headers)
+            if reply.length is not None and reply.length > max_bytes:
+                raise TransportError("body_too_large")
+            body = reply.read(max_bytes + 1)
+            if len(body) > max_bytes:
+                raise TransportError("body_too_large")
+            if reply.length:
+                raise TransportError("protocol_error")
+            return Response(reply.status, received, body, peer)

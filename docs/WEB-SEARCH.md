@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T05:30:00Z |
+| Last edited | 2026-12-23T07:10:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -21,11 +21,13 @@ It is off until you name a service in `~/.config/goreecloud/search/settings.toml
 ```toml
 web_search = "https://searxng.example.org/"
 web_language = "en-US"
+web_search_address = "192.0.2.10"
 ```
+The last line is only for a service whose name DNS does not answer correctly on this computer. The certificate still has to prove the name.
 The service must be a [SearXNG](https://github.com/searxng/searxng) server with an HTTPS address and the `json` format enabled. Remove the line to turn web search off again.
 
 ## What leaves this computer
-- Only `gc-search web` and the API operation `/v1/web/search` send anything. `gc-search search` never does.
+- Only `gc-search web`, the API operation `/v1/web/search` and "The web and my pages" on the [web page](WEB-PAGE.md) send anything. `gc-search search` never does.
 - The service receives the words, the language and the page number. It passes the words to search engines such as Google, which see the address of the service instead of yours. Do not search the web for anything you would not want them to read.
 - Nothing about your collections is sent: not their names, not their pages, not what matched.
 - The words travel in the body of the request, so they do not appear in addresses. Search keeps no history, no log and no cache.

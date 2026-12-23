@@ -1,0 +1,234 @@
+/* Generated from tokens/gc.tokens.json by scripts/generate-web-tokens.mjs — DO NOT EDIT. */
+:root, .gc-app[data-gc-theme] {
+  --gc-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gc-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --gc-type-display: clamp(2.75rem, 4.5vw, 4.375rem);
+  --gc-type-title: clamp(1.75rem, 3vw, 2.25rem);
+  --gc-type-section: 1.5rem;
+  --gc-type-heading: 1.125rem;
+  --gc-type-body: 1rem;
+  --gc-type-support: 0.875rem;
+  --gc-type-label: 0.8125rem;
+  --gc-line-body: 1.55;
+  --gc-radius-sm: 12px;
+  --gc-radius-md: 18px;
+  --gc-radius-lg: 26px;
+  --gc-radius-xl: 36px;
+  --gc-radius-full: 9999px;
+  --gc-motion-fast: 120ms;
+  --gc-motion-base: 220ms;
+  --gc-motion-slow: 380ms;
+  --gc-ease: cubic-bezier(.2,.8,.2,1);
+  --gc-ease-expressive: cubic-bezier(.16,1,.3,1);
+  --gc-shadow-0: none;
+  --gc-shadow-1: 0 3px 12px rgba(0,0,0,.07);
+  --gc-shadow-2: 0 10px 32px rgba(0,0,0,.13);
+  --gc-shadow-3: 0 20px 56px rgba(0,0,0,.2);
+  --gc-shadow-4: 0 28px 72px rgba(0,0,0,.25);
+  --gc-icon-sm: 16px;
+  --gc-icon-md: 20px;
+  --gc-icon-lg: 24px;
+  --gc-icon-xl: 32px;
+  --gc-icon-stroke: 1.8;
+  --gc-control-min: 44px;
+  --gc-control-lg: 52px;
+  --gc-touch-min: 44px;
+  --gc-blur-lens: 20px;
+  --gc-opacity-disabled: 0.48;
+  --gc-content-readable: 74ch;
+  --gc-content-wide: 1320px;
+  --gc-z-sticky: 10;
+  --gc-z-dropdown: 30;
+  --gc-z-lens: 40;
+  --gc-z-dialog: 80;
+  --gc-z-toast: 100;
+  --gc-breakpoint-compact: 600px;
+  --gc-breakpoint-medium: 900px;
+  --gc-breakpoint-expanded: 1200px;
+  --gc-space-0: 0px;
+  --gc-space-1: 4px;
+  --gc-space-2: 8px;
+  --gc-space-3: 12px;
+  --gc-space-4: 16px;
+  --gc-space-5: 20px;
+  --gc-space-6: 24px;
+  --gc-space-8: 32px;
+  --gc-space-10: 40px;
+  --gc-space-12: 48px;
+  --gc-space-16: 64px;
+  --gc-canvas: #F7F7F7;
+  --gc-surface: #FFFFFF;
+  --gc-surface-tonal: #EEEEEE;
+  --gc-text: #202020;
+  --gc-text-soft: #525252;
+  --gc-outline: #707070;
+  --gc-outline-soft: #D2D2D2;
+  --gc-positive: #166B4B;
+  --gc-on-positive: #FFFFFF;
+  --gc-warning: #955000;
+  --gc-on-warning: #FFFFFF;
+  --gc-negative: #B3261E;
+  --gc-on-negative: #FFFFFF;
+  --gc-lens-fill: rgba(255,255,255,.84);
+  --gc-lens-solid: #FFFFFF;
+  --gc-scrim: rgba(0,0,0,.52);
+  --gc-focus-ring: #404040;
+  --gc-wcn-crimson: #B62F4B;
+  --gc-wcn-amber: #9C5F13;
+  --gc-wcn-teal: #087E78;
+  --gc-brand: #303030;
+  --gc-on-brand: #FFFFFF;
+  --gc-brand-container: #E1E1E1;
+  --gc-on-brand-container: #202020;
+  color-scheme: light;
+}
+:root[data-gc-accent="iris"], .gc-app[data-gc-theme][data-gc-accent="iris"] {
+  --gc-brand: #5146C8;
+  --gc-on-brand: #FFFFFF;
+  --gc-brand-container: #E8E5FF;
+  --gc-on-brand-container: #30266F;
+}
+:root[data-gc-accent="lagoon"], .gc-app[data-gc-theme][data-gc-accent="lagoon"] {
+  --gc-brand: #00697A;
+  --gc-on-brand: #FFFFFF;
+  --gc-brand-container: #C4F2F4;
+  --gc-on-brand-container: #064D58;
+}
+:root[data-gc-accent="ember"], .gc-app[data-gc-theme][data-gc-accent="ember"] {
+  --gc-brand: #A43F1D;
+  --gc-on-brand: #FFFFFF;
+  --gc-brand-container: #FFE1D4;
+  --gc-on-brand-container: #76270F;
+}
+:root[data-gc-accent="moss"], .gc-app[data-gc-theme][data-gc-accent="moss"] {
+  --gc-brand: #326B42;
+  --gc-on-brand: #FFFFFF;
+  --gc-brand-container: #D5F3D9;
+  --gc-on-brand-container: #1B502C;
+}
+:root[data-gc-accent="neutral"], .gc-app[data-gc-theme][data-gc-accent="neutral"] {
+  --gc-brand: #303030;
+  --gc-on-brand: #FFFFFF;
+  --gc-brand-container: #E1E1E1;
+  --gc-on-brand-container: #202020;
+}
+:root[data-gc-theme="dark"], .gc-app[data-gc-theme="dark"] {
+  --gc-canvas: #121212;
+  --gc-surface: #1C1C1C;
+  --gc-surface-tonal: #292929;
+  --gc-text: #F4F4F4;
+  --gc-text-soft: #D5D5D5;
+  --gc-outline: #A8A8A8;
+  --gc-outline-soft: #595959;
+  --gc-positive: #95E0BB;
+  --gc-on-positive: #0D271D;
+  --gc-warning: #FFCE83;
+  --gc-on-warning: #332000;
+  --gc-negative: #FFB4AB;
+  --gc-on-negative: #4F1410;
+  --gc-lens-fill: rgba(32,32,32,.86);
+  --gc-lens-solid: #252525;
+  --gc-scrim: rgba(0,0,0,.64);
+  --gc-focus-ring: #D0D0D0;
+  --gc-wcn-crimson: #F16C82;
+  --gc-wcn-amber: #F0B64C;
+  --gc-wcn-teal: #45CBC1;
+  --gc-brand: #E0E0E0;
+  --gc-on-brand: #202020;
+  --gc-brand-container: #404040;
+  --gc-on-brand-container: #F4F4F4;
+  color-scheme: dark;
+}
+:root[data-gc-theme="dark"][data-gc-accent="iris"], .gc-app[data-gc-theme="dark"][data-gc-accent="iris"] {
+  --gc-brand: #BFB8FF;
+  --gc-on-brand: #272057;
+  --gc-brand-container: #413974;
+  --gc-on-brand-container: #E8E5FF;
+}
+:root[data-gc-theme="dark"][data-gc-accent="lagoon"], .gc-app[data-gc-theme="dark"][data-gc-accent="lagoon"] {
+  --gc-brand: #8BE7F1;
+  --gc-on-brand: #003A42;
+  --gc-brand-container: #19525B;
+  --gc-on-brand-container: #D7FAFF;
+}
+:root[data-gc-theme="dark"][data-gc-accent="ember"], .gc-app[data-gc-theme="dark"][data-gc-accent="ember"] {
+  --gc-brand: #FFB79F;
+  --gc-on-brand: #4E1E0D;
+  --gc-brand-container: #713922;
+  --gc-on-brand-container: #FFE1D4;
+}
+:root[data-gc-theme="dark"][data-gc-accent="moss"], .gc-app[data-gc-theme="dark"][data-gc-accent="moss"] {
+  --gc-brand: #A9E0B3;
+  --gc-on-brand: #173B20;
+  --gc-brand-container: #33553B;
+  --gc-on-brand-container: #DBF7DF;
+}
+:root[data-gc-theme="dark"][data-gc-accent="neutral"], .gc-app[data-gc-theme="dark"][data-gc-accent="neutral"] {
+  --gc-brand: #E0E0E0;
+  --gc-on-brand: #202020;
+  --gc-brand-container: #404040;
+  --gc-on-brand-container: #F4F4F4;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-gc-theme="auto"], .gc-app[data-gc-theme="auto"] {
+  --gc-canvas: #121212;
+  --gc-surface: #1C1C1C;
+  --gc-surface-tonal: #292929;
+  --gc-text: #F4F4F4;
+  --gc-text-soft: #D5D5D5;
+  --gc-outline: #A8A8A8;
+  --gc-outline-soft: #595959;
+  --gc-positive: #95E0BB;
+  --gc-on-positive: #0D271D;
+  --gc-warning: #FFCE83;
+  --gc-on-warning: #332000;
+  --gc-negative: #FFB4AB;
+  --gc-on-negative: #4F1410;
+  --gc-lens-fill: rgba(32,32,32,.86);
+  --gc-lens-solid: #252525;
+  --gc-scrim: rgba(0,0,0,.64);
+  --gc-focus-ring: #D0D0D0;
+  --gc-wcn-crimson: #F16C82;
+  --gc-wcn-amber: #F0B64C;
+  --gc-wcn-teal: #45CBC1;
+  --gc-brand: #E0E0E0;
+  --gc-on-brand: #202020;
+  --gc-brand-container: #404040;
+  --gc-on-brand-container: #F4F4F4;
+  color-scheme: dark;
+}
+  :root[data-gc-theme="auto"][data-gc-accent="iris"], .gc-app[data-gc-theme="auto"][data-gc-accent="iris"] {
+  --gc-brand: #BFB8FF;
+  --gc-on-brand: #272057;
+  --gc-brand-container: #413974;
+  --gc-on-brand-container: #E8E5FF;
+}
+  :root[data-gc-theme="auto"][data-gc-accent="lagoon"], .gc-app[data-gc-theme="auto"][data-gc-accent="lagoon"] {
+  --gc-brand: #8BE7F1;
+  --gc-on-brand: #003A42;
+  --gc-brand-container: #19525B;
+  --gc-on-brand-container: #D7FAFF;
+}
+  :root[data-gc-theme="auto"][data-gc-accent="ember"], .gc-app[data-gc-theme="auto"][data-gc-accent="ember"] {
+  --gc-brand: #FFB79F;
+  --gc-on-brand: #4E1E0D;
+  --gc-brand-container: #713922;
+  --gc-on-brand-container: #FFE1D4;
+}
+  :root[data-gc-theme="auto"][data-gc-accent="moss"], .gc-app[data-gc-theme="auto"][data-gc-accent="moss"] {
+  --gc-brand: #A9E0B3;
+  --gc-on-brand: #173B20;
+  --gc-brand-container: #33553B;
+  --gc-on-brand-container: #DBF7DF;
+}
+  :root[data-gc-theme="auto"][data-gc-accent="neutral"], .gc-app[data-gc-theme="auto"][data-gc-accent="neutral"] {
+  --gc-brand: #E0E0E0;
+  --gc-on-brand: #202020;
+  --gc-brand-container: #404040;
+  --gc-on-brand-container: #F4F4F4;
+}
+}
+:root[data-gc-contrast="more"], .gc-app[data-gc-theme][data-gc-contrast="more"] { --gc-lens-fill: var(--gc-lens-solid); --gc-outline-soft: var(--gc-outline); --gc-shadow-1: none; --gc-shadow-2: none; --gc-shadow-3: none; --gc-shadow-4: none; }
+@media (prefers-contrast: more) { :root:not([data-gc-contrast="normal"]), .gc-app[data-gc-theme]:not([data-gc-contrast="normal"]) { --gc-lens-fill: var(--gc-lens-solid); --gc-outline-soft: var(--gc-outline); } }
+@media (prefers-reduced-transparency: reduce) { :root, :root:not([data-gc-theme]), :root[data-gc-theme], .gc-app[data-gc-theme] { --gc-lens-fill: var(--gc-lens-solid); --gc-blur-lens: 0px; } }
+@media (prefers-reduced-motion: reduce) { :root, .gc-app[data-gc-theme] { --gc-motion-fast: 0ms; --gc-motion-base: 0ms; --gc-motion-slow: 0ms; } }

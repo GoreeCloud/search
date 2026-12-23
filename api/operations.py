@@ -13,32 +13,20 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Lock
-from typing import Any, Protocol
+from typing import Any
 
 from api.keys import Access, KeyFile, KeysError
-from federation.answer import ProviderError, WebAnswer
-from federation.merge import combine
+from federation.search import MAX_PAGE, READ_SECONDS, Web, find
 from library.query import MAX_QUERY_CHARS, InvalidQuery
-from library.store import MAX_RESULTS, Collection, Hit, Library, LibraryError
+from library.store import MAX_RESULTS, Collection, Library, LibraryError
+from serving.http import Request
+from serving.limits import Rate
 
 API_VERSION = "1.1.0"
 CONTRACT = Path(__file__).with_name("openapi.json")
-MAX_BODY_BYTES = 16 * 1024
 MAX_OFFSET = 10_000
 REQUESTS_PER_MINUTE = 300
 WEB_REQUESTS_PER_MINUTE = 30
-MAX_WEB_PAGE = 10
-OWN_RESULTS = 10
-READ_SECONDS = 5.0
-
-
-class Web(Protocol):
-    """The web search service of the owner."""
-    service: str
-
-    def ask(self, query: str, page: int) -> WebAnswer:
-        """Return web results, or raise ``federation.answer.ProviderError``."""
 
 
 class Problem(Exception):
@@ -59,15 +47,6 @@ class Answer:
     headers: Mapping[str, str] = field(default_factory=dict)
 
 
-@dataclass(frozen=True, slots=True)
-class Request:
-    """A request as received. Header names are lowercase; ``body`` reads it."""
-    method: str
-    target: str
-    headers: Mapping[str, str]
-    body: Callable[[], bytes]
-
-
 def refusal(problem: Problem) -> Answer:
     return Answer(problem.status,
                   {"error": {"code": problem.code, "message": problem.message}},
@@ -80,27 +59,6 @@ def _not_found() -> Problem:
 
 def _invalid(message: str) -> Problem:
     return Problem(400, "invalid_request", message)
-
-
-class _Rate:
-    """Count the requests of each key within the current minute."""
-
-    def __init__(self, limit: int, clock: Callable[[], float]) -> None:
-        self._limit = limit
-        self._clock = clock
-        self._lock = Lock()
-        self._minute = 0
-        self._counts: dict[str, int] = {}
-
-    def check(self, name: str) -> None:
-        now = self._clock()
-        with self._lock:
-            if int(now // 60) != self._minute:
-                self._minute, self._counts = int(now // 60), {}
-            count = self._counts[name] = self._counts.get(name, 0) + 1
-        if count > self._limit:
-            raise Problem(429, "too_many_requests", "Wait before asking again.",
-                          Retry_After=str(60 - int(now % 60)))
 
 
 def _whole(values: dict[str, Any], name: str, default: int, low: int, high: int) -> int:
@@ -119,8 +77,8 @@ class Api:
         self._hosts = hosts
         self._revision = revision
         self._web = web
-        self._rate = _Rate(REQUESTS_PER_MINUTE, clock)
-        self._web_rate = _Rate(WEB_REQUESTS_PER_MINUTE, clock)
+        self._rate = Rate(REQUESTS_PER_MINUTE, clock)
+        self._web_rate = Rate(WEB_REQUESTS_PER_MINUTE, clock)
         self._routes = tuple((re.compile(pattern), method, action) for pattern, method, action in (
             (r"/v1", "GET", self._service),
             (r"/v1/openapi\.json", "GET", self._contract),
@@ -149,7 +107,7 @@ class Api:
         if access is None:
             raise Problem(401, "unauthorized", "A valid API key is needed.",
                           WWW_Authenticate='Bearer realm="GoreeCloud Search"')
-        self._rate.check(access.name)
+        self._count(self._rate, access)
         if "?" in request.target:
             raise _invalid("Addresses take no parameters. Send a query in the body.")
         for pattern, method, action in self._routes:
@@ -215,39 +173,31 @@ class Api:
         if self._web is None or not access.web:
             raise Problem(403, "web_not_permitted", "This key may not search the web.")
         asked = self._query(request, "page")
-        query, page = asked["query"], _whole(asked, "page", 1, 1, MAX_WEB_PAGE)
-        if not query.strip() or len(query) > MAX_QUERY_CHARS:
-            raise InvalidQuery(f"Use 1 to {MAX_QUERY_CHARS} characters.")
-        self._web_rate.check(access.name)
+        page = _whole(asked, "page", 1, 1, MAX_PAGE)
+        if not asked["query"].strip() or len(asked["query"]) > MAX_QUERY_CHARS:
+            raise InvalidQuery(f"Enter 1 to {MAX_QUERY_CHARS} characters.")
+        self._count(self._web_rate, access)
         asked_at = datetime.now(UTC).isoformat(timespec="seconds")
-        try:
-            answer = self._web.ask(query, page)
-            state = "partial" if answer.silent else "complete"
-        except ProviderError:
-            answer, state = WebAnswer(), "unavailable"
-        results = combine(self._own(access, query, page), answer.hits)
+        findings = find(self._library, sorted(access.collections), asked["query"], page,
+                        web=self._web)
+        state = ("unavailable" if findings.web_failure
+                 else "partial" if findings.silent else "complete")
         return {"asked_at": asked_at,
                 "web": {"service": self._web.service, "state": state,
-                        "silent": list(answer.silent)},
-                "next_page": page + 1 if answer.hits and page < MAX_WEB_PAGE else None,
+                        "silent": list(findings.silent)},
+                "next_page": findings.next_page,
                 "results": [{"url": found.url, "title": found.title, "excerpt": found.excerpt,
                              "published_at": found.published_at,
                              "sources": [{"kind": source.kind, "name": source.name,
                                           "document": source.document}
                                          for source in found.sources][:100]}
-                            for found in results[:200]]}
+                            for found in findings.results[:200]]}
 
-    def _own(self, access: Access, query: str, page: int) -> list[tuple[str, tuple[Hit, ...]]]:
-        """Search what the key may read. What cannot be searched is left out."""
-        found = []
-        for name in sorted(access.collections):
-            try:
-                with self._open(access, name) as collection:
-                    found.append((name, collection.search(
-                        query, limit=OWN_RESULTS, offset=(page - 1) * OWN_RESULTS).hits))
-            except (Problem, InvalidQuery, LibraryError, sqlite3.Error):
-                continue
-        return found
+    @staticmethod
+    def _count(rate: Rate, access: Access) -> None:
+        if seconds := rate.wait(access.name):
+            raise Problem(429, "too_many_requests", "Wait before asking again.",
+                          Retry_After=str(seconds))
 
     def _query(self, request: Request, *others: str) -> dict[str, Any]:
         """Return a body that has a query and nothing beyond ``others``."""

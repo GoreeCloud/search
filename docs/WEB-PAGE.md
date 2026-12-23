@@ -1,0 +1,69 @@
+# Web page
+
+| Document control | Value |
+| --- | --- |
+| Authority | GoreeCloud founder |
+| Status | Active development candidate; not released |
+| Internal document revision | rev.1 |
+| External document version | 1.0.0 (internal documentation edition) |
+| Last edited | 2026-12-23T07:00:00Z |
+| Format | UTF-8 Markdown |
+
+`gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
+
+## How access works
+1. A web server in front receives every request over HTTPS and asks the sign-in service about it. Without a valid sign-in the request ends there and never reaches Search.
+2. The web server passes the request on through a private file socket, with the fixed identifier of the account in the header `X-Authentik-Uid`. Search has no network address of its own.
+3. Search serves only accounts on its own list, and each sees only the collections named there. Removing a person works at the next request.
+
+**The web server must remove `X-Authentik-*` headers that a visitor sends.** Otherwise anybody could claim to be somebody else.
+
+## Set up
+The folder of the socket must belong to you and be closed to everybody else.
+```sh
+install -d -m 700 ~/.local/share/goreecloud/search-site
+gc-search site person add alex --account IDENTIFIER --read research --web
+gc-search site on --socket ~/.local/share/goreecloud/search-site/search.sock \
+    --address https://search.example.org/ --sign-in https://auth.example.org/
+```
+`gc-search site` shows whether the page is on and who may use it. `gc-search site off` stops it and keeps the list.
+
+An example for Caddy with Authentik, using a proxy provider in the mode "Forward auth (single application)":
+```caddyfile
+search.example.org {
+    log_skip
+    header Strict-Transport-Security "max-age=31536000"
+    route {
+        request_header -X-Authentik-*
+        @signin {
+            method GET
+            path /outpost.goauthentik.io/start /outpost.goauthentik.io/callback /outpost.goauthentik.io/sign_out
+        }
+        handle @signin {
+            reverse_proxy authentik:9000
+        }
+        respond /outpost.goauthentik.io/* 404
+        forward_auth authentik:9000 {
+            uri /outpost.goauthentik.io/auth/caddy
+            copy_headers X-Authentik-Uid
+        }
+        reverse_proxy unix//run/search/search.sock
+    }
+}
+```
+
+If the sign-in service itself is behind a gateway that lets only known requests through, allow two more for this application, both by GET: `/application/o/authorize/` with this application's own client and return address, and `/application/o/APPLICATION/end-session/`. Without the second one, signing out works but ends on a refusal.
+`IDENTIFIER` is the value Authentik sends as `X-Authentik-Uid`. It never changes for an account, unlike a user name.
+
+## Rules
+- Text from websites is shown as text. The page allows no script, no frames and no content from elsewhere.
+- Words travel in the body of a request. `https://search.example.org/?q=words` also works, so that another application can open a search. Such words become part of the address, which browsers keep in their history. If the sign-in has expired, the sign-in service sees that address too.
+- A search that another website sends in the background is refused.
+- "Only my pages" sends nothing to the web search service.
+- Each person has 300 requests and 30 searches in a minute.
+- Search keeps no history, no log of requests and nothing in the browser.
+
+## Known limits
+- Collections cannot be made or changed on the page. Use the commands.
+- When a sign-in expires, the next search leads to the sign-in and then to an empty search box.
+- Screen readers have not been tested by people who use them.

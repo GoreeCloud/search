@@ -283,7 +283,8 @@ class TlsTests(TransportCase):
             openssl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                     "-nodes", "-subj", f"/CN={host}", "-keyout", folder / f"{name}.key",
                     "-out", folder / f"{name}.csr")
-            (folder / "ext").write_text(f"subjectAltName=DNS:{host}\n")
+            (folder / "ext").write_text(f"subjectAltName=DNS:{host}\n"
+                                       "authorityKeyIdentifier=keyid\n")
             openssl("x509", "-req", "-in", folder / f"{name}.csr", "-CA", folder / "ca.pem",
                     "-CAkey", folder / "ca.key", "-CAcreateserial", "-days", days,
                     "-extfile", folder / "ext", "-out", folder / f"{name}.pem")
@@ -293,10 +294,14 @@ class TlsTests(TransportCase):
         openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                 "-nodes", "-subj", "/CN=Synthetic test CA", "-days", 2,
                 "-addext", "basicConstraints=critical,CA:TRUE",
+                "-addext", "keyUsage=critical,keyCertSign",
                 "-keyout", folder / "ca.key", "-out", folder / "ca.pem")
+        # Newer versions of OpenSSL refuse an end in the past, so let this one run out.
+        cls.expired = issue("expired", "example.com", 0)
+        ended = time.time()
         cls.valid = issue("valid", "example.com", 2)
         cls.other = issue("other", "other.com", 2)
-        cls.expired = issue("expired", "example.com", -1)
+        time.sleep(max(0.0, ended + 1.5 - time.time()))
         cls.transport = DirectTransport(
             ssl.create_default_context(cafile=str(folder / "ca.pem")))
 
@@ -500,22 +505,21 @@ class LiveAssemblyTests(unittest.TestCase):
 class NetworkBoundaryTests(unittest.TestCase):
     def test_only_transports_may_reach_the_network(self):
         network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl", "urllib3"}
-        for folder in ("adapters", "api", "cli", "crawling", "federation",
-                       "library", "workers"):
+        listening = {"http", "socket", "socketserver"}
+        permitted = {"cli/crawl.py": {"transports.live"}, "cli/web.py": {"transports.provider"},
+                     # These may listen. They can do that and nothing else.
+                     "serving/http.py": listening, "api/server.py": listening,
+                     "webapp/server.py": listening}
+        for folder in ("adapters", "api", "cli", "crawling", "federation", "library", "serving",
+                       "webapp", "workers"):
             for path in (ROOT / folder).glob("*.py"):
+                allowed = permitted.get(f"{folder}/{path.name}", set())
                 for node in ast.walk(ast.parse(path.read_text())):
                     names = ([alias.name for alias in node.names]
                              if isinstance(node, ast.Import) else
                              [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
-                    # The command may reach the network only through the assembly.
-                    if path.name == "crawl.py" and folder == "cli":
-                        names = [name for name in names if name != "transports.live"]
-                    if path.name == "web.py" and folder == "cli":
-                        names = [name for name in names if name != "transports.provider"]
-                    # Only this module may listen, and it can only do that.
-                    if path.name == "server.py" and folder == "api":
-                        names = [name for name in names if name.partition(".")[0]
-                                 not in ("http", "socket", "socketserver")]
+                    names = [name for name in names
+                             if name not in allowed and name.partition(".")[0] not in allowed]
                     for name in names:
                         with self.subTest(file=str(path.relative_to(ROOT)), module=name):
                             self.assertNotIn(name.partition(".")[0], network | {"transports"})

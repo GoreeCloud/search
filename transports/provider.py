@@ -6,6 +6,7 @@ redirects are refused, and one deadline and one size limit cover the exchange.
 """
 from __future__ import annotations
 
+from ipaddress import ip_address
 from urllib.parse import urlencode
 
 from crawling.content import ContentRejected, decode_body
@@ -18,7 +19,6 @@ from transports.direct import DirectTransport
 from transports.live import SystemResolver
 
 MAX_ANSWER_BYTES = 4 * 1024 * 1024
-MAX_PAGE = 10
 SECONDS = 10.0
 _HEADERS = {
     "user-agent": f"{PRODUCT_TOKEN}/0.1 (+https://github.com/GoreeCloud/search)",
@@ -30,17 +30,22 @@ _HEADERS = {
 class WebSearch:
     """A SearXNG server. Asking it sends the words to the engines it uses."""
 
-    def __init__(self, address: str, language: str, *,
+    def __init__(self, service: str, language: str, *, address: str | None = None,
                  transport: DirectTransport | None = None,
                  resolver: Resolver | None = None) -> None:
-        base = parse_url(address)
+        base = parse_url(service)
         if base.scheme != "https" or base.query:
             raise ValueError("the web search service needs a plain https:// address")
         self._url = CrawlUrl(base.scheme, base.host, base.port,
                              base.path.rstrip("/") + "/search", "")
         self._language = language
         self._transport = transport or DirectTransport()
-        self._resolver = resolver or SystemResolver(5.0)
+        if address is not None:
+            # The certificate still has to prove the name of the service.
+            known = str(ip_address(address))
+            self._resolver: Resolver = lambda host: [known]
+        else:
+            self._resolver = resolver or SystemResolver(5.0)
 
     @property
     def service(self) -> str:
