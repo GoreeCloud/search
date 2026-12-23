@@ -5,9 +5,12 @@ It is a private TOML file. Command line options always win over it::
     collections = "~/.local/share/goreecloud/search"
     operator_networks = "~/.config/goreecloud/search/operator-networks.txt"
     address_lookup = "https://address.example.org/"
+    web_search = "https://searxng.example.org/"
+    web_language = "en-US"
 """
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -24,6 +27,8 @@ class Settings:
     collections: str = "~/.local/share/goreecloud/search"
     operator_networks: str = "~/.config/goreecloud/search/operator-networks.txt"
     address_lookup: str | None = None
+    web_search: str | None = None  # Web search is off without it.
+    web_language: str = "en"
 
 
 def read_settings() -> Settings:
@@ -41,4 +46,6 @@ def read_settings() -> Settings:
             raise SettingsError(f"{path} has an unknown setting: {name}")
         if type(value) is not str or not value:
             raise SettingsError(f"{path}: {name} must be text in quotation marks")
+    if not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", values.get("web_language", "en")):
+        raise SettingsError(f"{path}: web_language must look like en or en-US")
     return Settings(**values)

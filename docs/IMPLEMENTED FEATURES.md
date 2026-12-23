@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.10 |
+| Internal document revision | rev.11 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:50:00Z |
+| Last edited | 2026-12-23T05:35:00Z |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released or deployed.
@@ -28,6 +28,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Changed pages only | Conditional requests for pages a collection already holds; their links are followed as before. |
 | Scheduled updates | Only chosen collections, with an interval and limits each; an optional restricted systemd user timer, off by default; failed and late updates are shown. |
 | Document library | Separate private collections with evidence, offline full-text search, permanent deletion, verification, index rebuild and backup. Measured with 100,000 synthetic pages. |
+| Web search | Results of one SearXNG service named by the owner and own pages in one list with sources. Off by default; ordinary searches send nothing. |
 | Search API | Version 1 lists collections, searches and returns pages. Loopback only, a key for every request, permission per collection, strict requests and limits. Every answer is tested against its OpenAPI contract. Off by default. |
 | Installed command | `gc-search` for one user, from an exact tested revision, with settings, rollback and removal that keeps data. |
 

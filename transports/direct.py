@@ -105,6 +105,17 @@ class DirectTransport:
     def get(self, destination: Destination, url: CrawlUrl,
             headers: Mapping[str, str], max_bytes: int,
             timeout: float) -> Response:
+        return self._send("GET", None, destination, url, headers, max_bytes, timeout)
+
+    def post(self, destination: Destination, url: CrawlUrl,
+             headers: Mapping[str, str], body: bytes, max_bytes: int,
+             timeout: float) -> Response:
+        """Send ``body``. Crawls never do; see ``transports.provider``."""
+        return self._send("POST", body, destination, url, headers, max_bytes, timeout)
+
+    def _send(self, method: str, content: bytes | None, destination: Destination,
+              url: CrawlUrl, headers: Mapping[str, str], max_bytes: int,
+              timeout: float) -> Response:
         if (destination.host, destination.port) != (url.host, url.port):
             raise ValueError("the destination does not belong to this URL")
         deadline = time.monotonic() + timeout
@@ -114,11 +125,13 @@ class DirectTransport:
                 plain.settimeout(_remaining(deadline))
                 plain.connect((destination.address, destination.port))
                 if url.scheme == "http":
-                    return self._exchange(plain, url, headers, max_bytes, deadline)
+                    return self._exchange(plain, method, content, url, headers, max_bytes,
+                                          deadline)
                 plain.settimeout(_remaining(deadline))
                 with self._context.wrap_socket(
                         plain, server_hostname=destination.host) as secure:
-                    return self._exchange(secure, url, headers, max_bytes, deadline)
+                    return self._exchange(secure, method, content, url, headers, max_bytes,
+                                          deadline)
         except _ReceivedTooMuch:
             raise TransportError("body_too_large") from None
         except TimeoutError:
@@ -131,19 +144,23 @@ class DirectTransport:
             raise TransportError("connection_failed") from None
 
     @staticmethod
-    def _exchange(channel: socket.socket, url: CrawlUrl,
+    def _exchange(channel: socket.socket, method: str, content: bytes | None, url: CrawlUrl,
                   headers: Mapping[str, str], max_bytes: int,
                   deadline: float) -> Response:
+        # Asked first: a peer that has hung up by the end has no address any more.
+        peer = channel.getpeername()[0]
         connection = http.client.HTTPConnection(url.host, url.port)
         connection.sock = _Channel(channel, deadline,
                                    2 * max_bytes + _FRAMING_ALLOWANCE)
-        connection.putrequest("GET", url.target, skip_host=True,
+        connection.putrequest(method, url.target, skip_host=True,
                               skip_accept_encoding=True)
         connection.putheader("Host", url.origin.partition("://")[2])
         for name, value in headers.items():
             connection.putheader(name, value)
+        if content is not None:
+            connection.putheader("Content-Length", str(len(content)))
         connection.putheader("Connection", "close")
-        connection.endheaders()
+        connection.endheaders(content)
         reply = connection.getresponse()
         received = _headers(reply.headers)
         if reply.length is not None and reply.length > max_bytes:
@@ -153,4 +170,4 @@ class DirectTransport:
             raise TransportError("body_too_large")
         if reply.length:
             raise TransportError("protocol_error")
-        return Response(reply.status, received, body, channel.getpeername()[0])
+        return Response(reply.status, received, body, peer)

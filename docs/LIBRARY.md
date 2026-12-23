@@ -4,12 +4,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T03:56:00Z |
+| Last edited | 2026-12-23T05:35:00Z |
 | Format | UTF-8 Markdown |
 
-The library keeps crawled pages in named collections and searches them offline. It never uses the network.
+The library keeps crawled pages in named collections and searches them offline. It never uses the network. To search the web as well, see [Web search](WEB-SEARCH.md).
 
 ## Commands
 ```sh
