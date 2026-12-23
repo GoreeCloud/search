@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T17:07:00Z |
+| Last edited | 2026-12-23T17:09:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -26,7 +26,7 @@ gc-search site person add alex --account IDENTIFIER --read research --web
 gc-search site on --socket ~/.local/share/goreecloud/search-site/search.sock \
     --address https://search.example.org/ --sign-in https://auth.example.org/
 ```
-`gc-search site` shows whether the page is on and who may use it. `gc-search site off` stops it and keeps the list.
+`gc-search site` shows whether the page is on and who may use it. `gc-search site off` stops it and keeps the list. The page can also run [in a container](CONTAINER.md).
 
 An example for Caddy with Authentik, using a proxy provider in the mode "Forward auth (single application)":
 ```caddyfile

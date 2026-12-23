@@ -1,0 +1,19 @@
+# The web page of GoreeCloud Search, and nothing else. See docs/CONTAINER.md.
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+ARG REVISION
+LABEL org.opencontainers.image.source="https://github.com/GoreeCloud/search" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.revision="$REVISION"
+WORKDIR /opt/search
+COPY engines/trafilatura/requirements-linux-x86_64.lock locks/extraction.lock
+COPY crawling/requirements-linux-x86_64.lock locks/crawling.lock
+RUN python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: \
+        --require-hashes -r locks/extraction.lock -r locks/crawling.lock
+COPY . .
+# A clone can be readable for its owner only, and the image keeps that.
+RUN printf '%s\n' "$REVISION" > REVISION && mkdir -p /home/search /run/search \
+    && chmod -R a+rX /opt/search /home/search
+ENV HOME=/home/search PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/search/engines/trafilatura:/opt/search
+USER 65534:65534
+ENTRYPOINT ["python", "-P", "-m", "cli.main", "site", "run"]

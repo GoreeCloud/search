@@ -1,0 +1,51 @@
+# The web page of GoreeCloud Search in a container. See docs/CONTAINER.md.
+name: goreecloud-search
+services:
+  page:
+    image: goreecloud-search:${SEARCH_REVISION:?name the revision}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile
+      args:
+        REVISION: ${SEARCH_REVISION}
+    command:
+      - --socket=/run/search/search.sock
+      - --address=${SEARCH_ADDRESS:?where people open the page}
+      - --sign-in=${SEARCH_SIGN_IN:?where people sign in}
+    user: ${SEARCH_USER:?user and group as numbers, such as 1000:1000}
+    # It opens no port. "host" is for a web search service that accepts this computer only.
+    network_mode: ${SEARCH_NETWORK:-bridge}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 64
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    volumes:
+      - {type: bind, source: "${SEARCH_SOCKET_FOLDER:?}", target: /run/search, bind: {create_host_path: false}}
+      - {type: bind, source: "${SEARCH_SETTINGS:?}", target: /home/search/.config/goreecloud/search, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${SEARCH_COLLECTIONS:?}", target: /home/search/.local/share/goreecloud/search, bind: {create_host_path: false}}
+      - {type: bind, source: "${SEARCH_STATE:?}", target: /home/search/.local/state/goreecloud/search, bind: {create_host_path: false}}
+    healthcheck:
+      # A request for another address is refused, which shows that the page answers.
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import socket
+          page = socket.socket(socket.AF_UNIX)
+          page.settimeout(5)
+          page.connect("/run/search/search.sock")
+          page.sendall(b"GET / HTTP/1.0\r\nHost: health.invalid\r\n\r\n")
+          assert b" 421 " in page.recv(64)
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options: {max-size: 1m, max-file: "2"}

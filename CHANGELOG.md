@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.20 |
+| Internal document revision | rev.21 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T17:07:00Z |
+| Last edited | 2026-12-23T17:09:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — web page in a container (unreleased)
+`deploy/` has the files to run the web page with Docker Compose, without privileges, ports or changeable files of its own; docs/CONTAINER.md explains it. Crawls and updates stay outside. A page now refuses to start when another one already serves its socket; before, it took the socket over. `gc-search jobs on` leaves a mark so that a page in a container knows that crawls are carried out.
 
 ## 2026-12-23 — introduction and tips on the web page (unreleased)
 The first visit to the web page now starts with a short introduction of two or three steps that says only what this person can do. It can be skipped, and its last step is a real search. Results and "My websites" show one tip each until it is closed. "Show them again" under Help brings everything back. Search remembers for each account only which of these were seen, in a private file, and forgets it when the person is removed. A search that another application opens is not interrupted.

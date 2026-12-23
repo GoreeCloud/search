@@ -13,7 +13,7 @@ from pathlib import Path
 
 from cli.background import (STATE_FOLDER, STOPPED, BusyError, only_one, run_crawl,
                             save_progress)
-from cli.units import RESTRICTIONS, UnitError, Units
+from cli.units import RESTRICTIONS, UNIT_FOLDER, UnitError, Units
 from crawling.job import Outcome
 from crawls.queue import READ, Crawl, Queue, QueueError
 
@@ -40,6 +40,17 @@ PathExists=%h/.local/state/goreecloud/search/crawls.waiting
 [Install]
 WantedBy=default.target
 """
+
+
+def _mark() -> Path:
+    return Path(STATE_FOLDER).expanduser() / "crawls.on"
+
+
+def are_on() -> bool:
+    """Whether somebody carries them out. A container sees no units, only the mark."""
+    if Path(UNIT_FOLDER).expanduser().is_dir():
+        return UNITS.are_on()
+    return _mark().exists()
 
 
 def queue() -> Queue:
@@ -153,8 +164,11 @@ def main(arguments: list[str]) -> int:
             return _run(crawls)
         if options.command == "on":
             UNITS.turn_on(SERVICE, PATH)
+            _mark().parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _mark().touch(0o600)
             print("Programs whose key allows it may now ask for crawls.")
         elif options.command == "off":
+            _mark().unlink(missing_ok=True)
             UNITS.turn_off(stop=True)
             print("Crawls for programs are off.")
         elif options.command == "cancel":

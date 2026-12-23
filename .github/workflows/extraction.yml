@@ -38,3 +38,30 @@ jobs:
         env:
           PYTHONPATH: engines/trafilatura:.
           PYTHONDONTWRITEBYTECODE: '1'
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the web page and see whether it answers
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP"/page/{socket,settings,collections,state}
+          cat > deploy/.env <<END
+          SEARCH_REVISION=$GITHUB_SHA
+          SEARCH_ADDRESS=https://search.example.org/
+          SEARCH_SIGN_IN=https://auth.example.org/
+          SEARCH_USER=$(id -u):$(id -g)
+          SEARCH_SOCKET_FOLDER=$RUNNER_TEMP/page/socket
+          SEARCH_SETTINGS=$RUNNER_TEMP/page/settings
+          SEARCH_COLLECTIONS=$RUNNER_TEMP/page/collections
+          SEARCH_STATE=$RUNNER_TEMP/page/state
+          END
+          docker compose -f deploy/compose.yaml build
+          docker compose -f deploy/compose.yaml up -d --wait
+          test 401 = "$(curl -s -o /dev/null -w '%{http_code}' --unix-socket \
+            "$RUNNER_TEMP/page/socket/search.sock" -H 'Host: search.example.org' http://x/)"
+          docker compose -f deploy/compose.yaml down
+          test ! -e "$RUNNER_TEMP/page/socket/search.sock"
