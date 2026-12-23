@@ -294,9 +294,12 @@ class TlsTests(TransportCase):
                 "-nodes", "-subj", "/CN=Synthetic test CA", "-days", 2,
                 "-addext", "basicConstraints=critical,CA:TRUE",
                 "-keyout", folder / "ca.key", "-out", folder / "ca.pem")
+        # Newer versions of OpenSSL refuse an end in the past, so let this one run out.
+        cls.expired = issue("expired", "example.com", 0)
+        ended = time.time()
         cls.valid = issue("valid", "example.com", 2)
         cls.other = issue("other", "other.com", 2)
-        cls.expired = issue("expired", "example.com", -1)
+        time.sleep(max(0.0, ended + 1.5 - time.time()))
         cls.transport = DirectTransport(
             ssl.create_default_context(cafile=str(folder / "ca.pem")))
 
