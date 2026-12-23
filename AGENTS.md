@@ -16,6 +16,7 @@ Use CPython 3.12 or 3.13 on Linux x86_64 with both hash-locked requirement files
 - Send a query to another computer only through `transports/provider.py`, and only for `gc-search web`, `/v1/web/search`, the web page and `benchmarks/coverage.py ask`. Nothing else may.
 - Get the web search service from `cli.web.web_search`, so that refusing engines are spared, and never ask an engine only to see whether it answers.
 - Write HTML only in `webapp/pages.py` and pass everything that varies through `_text` or `escape`. Never add script. Never give the web page a network address.
+- `webapp/habits.py` keeps names of websites and days, only for people who turned it on. Never add addresses, times or words. Pass every name through `webapp/unsuitable.py` first, and change that list together with `names.js` of the Firefox add-on.
 - `webapp/seen.py` holds only names from its fixed list, and a problem with it must never stop anybody from searching.
 - `deploy/` is for the web page only. Keep the base image fixed by digest and never add a port, a privilege or another folder.
 - What listens never crawls: it only writes to `crawls/queue.py`. Every change on the web page needs a form that this page has sent. Every crawl in the background holds the lock of `cli/background.py`.

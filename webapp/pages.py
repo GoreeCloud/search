@@ -5,7 +5,8 @@ as text, never as markup, and the pages allow no script at all.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Mapping
+from datetime import date, datetime
 from html import escape
 from string import Template
 
@@ -14,6 +15,7 @@ from federation.merge import Found
 from federation.search import Findings
 from library.records import Record
 from library.websites import Saved
+from webapp.habits import DAYS_NEEDED, WITHIN, Habit
 from webapp.people import Person
 from webapp.seen import RESULTS, WEBSITES
 from webapp.websites import MAX_PAGES, Shown
@@ -159,7 +161,7 @@ def _collection(person: Person, name: str) -> str:
     return "my websites" if name == person.websites else _text(name)
 
 
-def _result(person: Person, found: Found) -> str:
+def _result(person: Person, found: Found, address: str) -> str:
     title = _text(found.title) or "(no title)"
     shown = _text(found.url.partition("://")[2])
     sources = "".join(
@@ -168,15 +170,17 @@ def _result(person: Person, found: Found) -> str:
         else f"<span>Web: {_text(source.name)}</span>" for source in found.sources)
     published = (f' <span class="soft">\u00b7 {_text(found.published_at[:10])}</span>'
                  if found.published_at else "")
-    return f"""<li><h2><a href="{escape(found.url)}" rel="noopener noreferrer">{title}</a></h2>
+    return f"""<li><h2><a href="{escape(address)}" rel="noopener noreferrer">{title}</a></h2>
 <p class="address"><bdi dir="ltr">{shown}</bdi>{published}</p>
 <p>{_text(found.excerpt)}</p>
 <p class="sources">{sources}</p></li>"""
 
 
 def results(person: Person, service: str | None, query: str, where: str, page: int,
-            findings: Findings, *, tip_at: str | None = None) -> bytes:
-    """The list. ``tip_at`` is its own address, to show the tip there."""
+            findings: Findings, *, tip_at: str | None = None,
+            opened_at: str | None = None) -> bytes:
+    """The list. ``tip_at`` is its own address, to show the tip there. With
+    ``opened_at``, links lead through Search so that it can count them."""
     notes, quiet = [], ""
     if findings.web_failure:
         notes.append("<strong>The web could not be searched.</strong> "
@@ -202,8 +206,10 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
 <input type="hidden" name="where" value="{escape(where)}">
 <input type="hidden" name="page" value="{findings.next_page}">
 <button class="quiet" type="submit">More results</button></form>"""
-    listed = (f'<ol class="results">{"".join(_result(person, found) for found in findings.results)}'
-              "</ol>" if count
+    found_here = "".join(
+        _result(person, found, f"{opened_at}/{number}" if opened_at else found.url)
+        for number, found in enumerate(findings.results, 1))
+    listed = (f'<ol class="results">{found_here}</ol>' if count
               else "<p>Check the spelling, or use fewer or more general words.</p>")
     return _page("Results", f"""{_form(query, where, person, service)}
 <section aria-labelledby="found"><h1 id="found" class="soft">{heading}</h1>
@@ -274,21 +280,23 @@ def _button(action: str, label: str, shown: Shown) -> str:
             f' aria-label="{label}: {name}">{label}</button></form>')
 
 
-def _website(shown: Shown, can_read: bool) -> str:
+def _website(shown: Shown, can_read: bool, added: Mapping[str, str]) -> str:
     choice = shown.website.choice
     if shown.is_busy:
         buttons = "" if shown.crawl.cancel_requested else _button("stop", "Stop", shown)
     else:
         buttons = ((_button("read", "Read again", shown) if can_read else "")
                    + _button("remove", "Remove", shown))
+    by_itself = (' \u00b7 <span class="soft">added by itself</span>'
+                 if choice.name.rstrip("/") in added else "")
     return f"""<li><h3><a href="{escape(choice.start)}" rel="noopener noreferrer">\
 <bdi dir="ltr">{_text(choice.name.rstrip('/'))}</bdi></a></h3>
-<p>{_state(shown)}</p>
+<p>{_state(shown)}{by_itself}</p>
 <div class="actions">{buttons}</div></li>"""
 
 
 def websites(person: Person, chosen: list[Shown], can_read: bool, typed: str = "",
-             wrong: str = "", *, tip: bool = False) -> bytes:
+             wrong: str = "", *, tip: bool = False, habit: Habit | None = None) -> bytes:
     """The websites a person keeps, and a form to add one."""
     hint = _tip(WEBSITES, "Reading a website takes a few minutes, one page after another. You can"
                 " leave this page meanwhile. \u201cRead again\u201d later brings a copy up to date.",
@@ -308,13 +316,19 @@ yourself.</p></form>""" if can_read else (
         '<p class="note" role="status">Reading websites is turned off on this server.</p>')
     again = ('<p><a href="/websites">Check again</a> to see how far it is.</p>'
              if any(shown.is_busy for shown in chosen) else "")
-    listed = (f'<ul class="results">{"".join(_website(shown, can_read) for shown in chosen)}</ul>'
-              if chosen else "<p>There are none yet.</p>")
+    added = habit.added if habit else {}
+    listed = "<p>There are none yet.</p>" if not chosen else (
+        f'<ul class="results">{"".join(_website(each, can_read, added) for each in chosen)}</ul>')
+    automatic = "" if habit is None else (
+        '<p>Search adds websites that you open often. <a href="/automatic">See or change this</a>.'
+        "</p>" if habit.on else
+        '<p>Search can also add websites that you open often, by itself. <a href="/automatic">'
+        "See how it works</a>.</p>")
     return _page("My websites", f"""<h1>My websites</h1>
 <p>Choose websites that Search keeps a copy of, such as a manual or a blog you like. You can then
 search their text with \u201cOnly my pages\u201d, without Google and even when they are
 offline.</p>
-{error}{form}{hint}
+{error}{form}{automatic}{hint}
 <section aria-labelledby="kept"><h2 id="kept">Kept for you</h2>
 {again}{listed}</section>""", person)
 
@@ -333,19 +347,75 @@ def website(person: Person, shown: Shown, saved: list[Saved]) -> bytes:
 <p><a href="/websites">Back to my websites</a></p>""", person)
 
 
-def removal(person: Person, shown: Shown) -> bytes:
+def removal(person: Person, shown: Shown, *, stays_out: bool = False) -> bytes:
     """Ask before anything is deleted."""
     site = shown.website
     name = _text(site.choice.name.rstrip("/"))
     many = f"its {site.pages} saved pages" if site.pages != 1 else "its saved page"
+    later = " Search will not add it by itself again." if stays_out else ""
     return _page("Remove a website", f"""<h1>Remove this website?</h1>
 <p><strong>{name}</strong></p>
 <p>Search deletes {many} for good. This cannot be undone, but you can add the website again. The
-website itself stays as it is.</p>
+website itself stays as it is.{later}</p>
 <form method="post" action="/websites/remove"><input type="hidden" name="id" value="{site.id}">
 <input type="hidden" name="sure" value="yes">
 <div class="actions"><button type="submit">Remove</button>
 <a class="button" href="/websites">Keep it</a></div></form>""", person)
+
+
+def _day(day: str) -> str:
+    moment = date.fromisoformat(day)
+    return f'<time datetime="{day}">{moment:%b} {moment.day}</time>'
+
+
+_AUTOMATIC = f"""<h1>Websites you open often</h1>
+<p>Search can keep a copy of websites you use a lot, without being asked each time. A website that
+you open on {DAYS_NEEDED} different days within {WITHIN.days} days is added to
+<a href="/websites">My websites</a>.</p>
+"""
+_LIMITS = """<section><h2>What is remembered</h2>
+<p>Only the names of websites and the days on which you opened them. No addresses of pages, no
+times, and never the words you search for. Only you see it here.</p></section>
+<section><h2>What is left out</h2>
+<p>Banks, health, mail, shopping, dating and adult websites, and websites that need a sign-in or are
+far too large, such as YouTube. Search goes by their names, so it can miss one. Remove it, and it
+does not come back.</p></section>
+"""
+
+
+def automatic(person: Person, habit: Habit) -> bytes:
+    """What Search has learned, and every way to change it."""
+    def button(action: str, label: str, kind: str = ' class="quiet"', extra: str = "") -> str:
+        return (f'<form method="post" action="/automatic/{action}">{extra}'
+                f'<button{kind} type="submit">{label}</button></form>')
+
+    if not habit.on:
+        return _page("Websites you open often", f"""{_AUTOMATIC}
+<p>This is <strong>off</strong>, and nothing is remembered.</p>
+<div class="actions">{button('on', 'Turn on', '')}</div>
+{_LIMITS}""", person)
+    source = (f"The Firefox add-on counts what you visit. It last reported on {_day(habit.add_on)}."
+              if habit.add_on else
+              "Without the Firefox add-on, only websites that you open from results here count.")
+    added = "".join(f"<li>{_text(name)}, added {_day(day)}</li>"
+                    for name, day in sorted(habit.added.items()))
+    counted = "".join(f"<li>{_text(name)}, {len(days)} of {DAYS_NEEDED} days</li>"
+                      for name, days in sorted(habit.visits.items()) if name not in habit.added)
+    unwanted = "".join(
+        f"<li>{_text(name)} " + button("allow", "Allow again", extra=(
+            f'<input type="hidden" name="name" value="{_text(name)}">')) + "</li>"
+        for name in sorted(habit.never))
+    return _page("Websites you open often", f"""{_AUTOMATIC}
+<p>This is <strong>on</strong>. {source}</p>
+<section><h2>Added by itself</h2>
+{f'<ul class="pages">{added}</ul>' if added else '<p>Nothing yet.</p>'}</section>
+<section><h2>Being counted</h2>
+{f'<ul class="pages">{counted}</ul>' if counted else '<p>Nothing yet.</p>'}</section>
+{f'<section><h2>Never added again</h2><ul class="pages">{unwanted}</ul></section>' if unwanted
+ else ''}
+<div class="actions">{button('clear', 'Forget what was counted')}{button('off', 'Turn off')}</div>
+<p class="soft">Turning it off also forgets what was counted. Websites that were added stay.</p>
+{_LIMITS}""", person)
 
 
 def explain(person: Person, service: str | None, *, guided: bool = False) -> bytes:
@@ -367,7 +437,8 @@ saved.</p></section>
 them to search engines. They see that server, not you. Nothing about your own pages is sent.
 \u201cOnly my pages\u201d sends nothing. Search keeps no history and no log of your words. So that
 you can go back, it remembers your results for an hour at most, in memory only and only for
-you.</p></section>
+you. Names of websites that you open are remembered only if you turn that on in
+\u201cMy websites\u201d.</p></section>
 <section><h2>What you may search</h2><dl><dt>My pages</dt><dd>{collections}</dd>
 <dt>The web</dt><dd>{web}</dd></dl></section>
 {again}<section><h2>Something is wrong</h2><p>Report a problem at

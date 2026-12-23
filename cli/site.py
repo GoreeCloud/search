@@ -21,6 +21,7 @@ from cli.web import web_search
 from crawls.queue import QueueError
 from library.store import Library, LibraryError
 from webapp.application import WebPage
+from webapp.habits import Habits
 from webapp.people import People, PeopleError, Person
 from webapp.seen import Seen
 from webapp.server import Server
@@ -80,12 +81,17 @@ def _seen() -> Seen:
     return Seen(Path(STATE_FOLDER).expanduser() / "seen.json")
 
 
+def _habits() -> Habits:
+    return Habits(Path(STATE_FOLDER).expanduser() / "habits.json")
+
+
 def _run(people: People, options: argparse.Namespace) -> int:
     settings = read_settings()
     asked: list[int] = []
     page = WebPage(Library(Path(settings.collections).expanduser()), people, options.address,
                    web=web_search(settings), sign_in=options.sign_in,
-                   crawls=jobs.queue(), crawls_are_on=jobs.are_on, seen=_seen())
+                   crawls=jobs.queue(), crawls_are_on=jobs.are_on, seen=_seen(),
+                   habits=_habits())
     with Server(page, options.socket.expanduser()) as server:
         # Only take a note: an exception raised in a handler can get lost.
         previous = {number: signal.signal(number, lambda number, frame: asked.append(number))
@@ -164,6 +170,7 @@ def main(arguments: list[str]) -> int:
             for person in before:
                 if person.name == options.name:
                     _seen().forget(person.account)
+                    _habits().forget(person.account)
             print(f"{options.name} may no longer use the web page.")
         else:
             _show(people)

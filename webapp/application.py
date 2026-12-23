@@ -11,8 +11,10 @@ import secrets
 import sqlite3
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlsplit
 
 from crawling.urls import parse_url
 from crawls.queue import Queue, QueueError
@@ -24,9 +26,11 @@ from serving.http import Refused, Reply, Request
 from serving.limits import Rate
 from serving.recent import Recent
 from webapp import pages
+from webapp.habits import Habits
 from webapp.people import People, PeopleError, Person
 from webapp.seen import INTRODUCTION, RESULTS, WEBSITES, Seen
-from webapp.websites import Refusal, Websites
+from webapp.unsuitable import site_name
+from webapp.websites import Refusal, Shown, Websites
 
 ACCOUNT_HEADER = "x-authentik-uid"
 REQUESTS_PER_MINUTE = 300
@@ -34,12 +38,17 @@ SEARCHES_PER_MINUTE = 30
 # How long going back to results works, and how long the web is not asked again.
 RESULTS_SECONDS, RESULTS_KEPT = 3600, 200
 ANSWER_SECONDS, ANSWERS_KEPT = 600, 200
+# The add-on says so in a header that no other website can send.
+ADD_ON_HEADER, ADD_ON_NAMES = "x-goreecloud-search", 50
+REFRESH_AFTER = timedelta(days=7)
 _STATIC = Path(__file__).with_name("static")
 _FILES = {"/icon.svg": "image/svg+xml", "/tokens.css": "text/css; charset=utf-8",
           "/search.css": "text/css; charset=utf-8"}
 _WEBSITE = re.compile(r"/websites/([1-9][0-9]{0,17})")
 _ACTION = re.compile(r"/websites/(add|read|stop|remove)")
 _RESULTS = re.compile(r"/results/([A-Za-z0-9_-]{22})")
+_OPEN = re.compile(r"/open/([A-Za-z0-9_-]{22})/([1-9][0-9]{0,2})")
+_AUTOMATIC = re.compile(r"/automatic/(on|off|clear|allow|visited)")
 _INTRODUCTION = re.compile(r"/introduction(?:/([1-9]))?")
 _INTRODUCTION_ACTION = re.compile(r"/introduction/(done|again|tip)")
 _DOCUMENT = re.compile(r"/pages/([a-z0-9-]{1,63})/([1-9][0-9]{0,17})")
@@ -70,11 +79,12 @@ class WebPage:
                  web: Web | None = None, sign_in: str | None = None,
                  crawls: Queue | None = None,
                  crawls_are_on: Callable[[], bool] = lambda: True,
-                 seen: Seen | None = None,
+                 seen: Seen | None = None, habits: Habits | None = None,
                  clock: Callable[[], float] = time.monotonic) -> None:
         """``address`` is where people open the page; ``sign_in`` where they sign in.
 
-        Without ``seen`` there is no introduction and there are no tips.
+        Without ``seen`` there is no introduction and there are no tips. Without
+        ``habits`` no website is ever added by itself.
         """
         self._origin = _origin(address)
         self._library = library
@@ -83,9 +93,10 @@ class WebPage:
         self._crawls = crawls
         self._crawls_are_on = crawls_are_on
         self._seen = seen
+        self._habits = habits if crawls is not None else None
         self._requests = Rate(REQUESTS_PER_MINUTE, clock)
         self._searches = Rate(SEARCHES_PER_MINUTE, clock)
-        self._results: Recent[tuple[Person, Callable[[str | None], bytes]]] = Recent(
+        self._results: Recent[tuple[Person, Callable[..., bytes], tuple[str, ...]]] = Recent(
             RESULTS_SECONDS, RESULTS_KEPT, clock)
         self._answers: Recent[WebAnswer] = Recent(ANSWER_SECONDS, ANSWERS_KEPT, clock)
         # A search sent after the sign-in has expired is answered by a detour there.
@@ -141,8 +152,11 @@ class WebPage:
     def _page(self, request: Request, person: Person, path: str, query: str) -> Reply:
         action = _ACTION.fullmatch(path) if person.websites and self._crawls else None
         guide = _INTRODUCTION_ACTION.fullmatch(path) if self._seen else None
-        if request.method == "POST" and (path == "/" or action or guide):
-            if not self._sent_from_here(request):
+        automatic = _AUTOMATIC.fullmatch(path) if self._may_learn(person) else None
+        if request.method == "POST" and (path == "/" or action or guide or automatic):
+            by_add_on = automatic and automatic[1] == "visited"
+            if not (request.headers.get(ADD_ON_HEADER) == "add-on" if by_add_on
+                    else self._sent_from_here(request)):
                 return self._problem(403, "This request came from another website",
                                      "Open Search and try again.", person)
             if request.headers.get("content-type", "").partition(";")[0].strip().lower() \
@@ -151,6 +165,8 @@ class WebPage:
             form = request.body().decode("utf-8", "replace")
             if guide:
                 return self._guide(person, guide[1], form)
+            if automatic:
+                return self._set_automatic(person, automatic[1], form)
             if action:
                 return self._act(person, action[1], form)
             reply = self._search(person, form)
@@ -173,9 +189,17 @@ class WebPage:
         if (match := _RESULTS.fullmatch(path)) and not query:
             # Whoever may do something else now does not get to see it either.
             if (kept := self._results.get(match[1])) and kept[0] == person:
-                return self._html(kept[1](path if self._is_new(person, RESULTS) else None))
+                counts = self._may_learn(person) and self._habits.counts_results(person.account)
+                return self._html(kept[1](
+                    tip_at=path if self._is_new(person, RESULTS) else None,
+                    opened_at=f"/open/{match[1]}" if counts else None))
             return self._problem(404, "These results are gone",
                                  "Search keeps them for an hour at most. Search again.", person)
+        if self._may_learn(person) and not query:
+            if match := _OPEN.fullmatch(path):
+                return self._open(person, match[1], int(match[2]))
+            if path == "/automatic":
+                return self._html(pages.automatic(person, self._habits.of(person.account)))
         if path == "/help" and not query:
             return self._html(pages.explain(person, self._service(person),
                                             guided=self._seen is not None))
@@ -183,7 +207,9 @@ class WebPage:
             websites = self._websites(person)
             if path == "/websites":
                 return self._html(pages.websites(person, websites.all(), websites.can_read,
-                                                 tip=self._is_new(person, WEBSITES)))
+                                                 tip=self._is_new(person, WEBSITES),
+                                                 habit=self._habits.of(person.account)
+                                                 if self._may_learn(person) else None))
             if match := _WEBSITE.fullmatch(path):
                 shown = websites.find(match[1])
                 return self._html(pages.website(person, shown, websites.saved(shown.website)))
@@ -199,6 +225,109 @@ class WebPage:
                 if record is not None:
                     return self._html(pages.document(person, name, record))
         return self._problem(404, "There is no such page", "It may have been deleted.", person)
+
+    def _may_learn(self, person: Person) -> bool:
+        return self._habits is not None and person.websites is not None
+
+    @staticmethod
+    def _name_of(shown: Shown) -> str | None:
+        """Return the name of a website that is kept as a whole."""
+        name, _, folder = shown.website.choice.name.partition("/")
+        return name if not folder else None
+
+    def _open(self, person: Person, results: str, number: int) -> Reply:
+        """Lead to a result, and note that its website was opened."""
+        kept = self._results.get(results)
+        if kept is None or kept[0] != person or number > len(kept[2]):
+            return self._problem(404, "These results are gone",
+                                 "Search keeps them for an hour at most. Search again.", person)
+        address = kept[2][number - 1]
+        self._learn(person, [urlsplit(address).hostname or ""])
+        return self._go_to(address)
+
+    def _set_automatic(self, person: Person, action: str, form: str) -> Reply:
+        fields = self._fields(form) if form else {}
+        expected = {"visited": {"names"}, "allow": {"name"}}.get(action, set())
+        if fields.keys() != expected:
+            raise Refusal(400, "Use the form.")
+        if action == "visited":
+            names = fields["names"].split()
+            if len(names) > ADD_ON_NAMES:
+                raise Refusal(400, "These are too many at once.")
+            if not self._habits.of(person.account).on:
+                return self._problem(409, "This is turned off", "Turn it on in Search.", person)
+            self._habits.add_on_reported(person.account)
+            self._learn(person, names, often=True)
+            return Reply(204, b"", {**self._headers, "Content-Type": "text/plain"})
+        if action == "allow":
+            self._habits.allow_again(person.account, fields["name"])
+        elif action == "clear":
+            self._habits.clear(person.account)
+        else:
+            self._habits.turn(person.account, action == "on")
+        return self._go_to("/automatic")
+
+    def _learn(self, person: Person, hosts: list[str], *, often: bool = False) -> None:
+        """Count websites that were opened, and add those that are opened often.
+
+        Nothing that goes wrong here may keep a person from where they are going.
+        """
+        if not self._habits.of(person.account).on:
+            return
+        own = self._origin.partition("://")[2]
+        names = list(dict.fromkeys(filter(None, (site_name(host, own) for host in hosts))))
+        try:
+            websites, shown = self._websites(person), None
+            for name in names:
+                if not often:
+                    self._habits.note(person.account, name)
+                known = name in self._habits.of(person.account).added
+                if not (known or self._habits.is_wanted(person.account, name, often=often)):
+                    continue
+                if not websites.can_read:
+                    return
+                if shown is None:
+                    shown = {self._name_of(each): each for each in websites.all()}
+                    self._tidy_up(person, websites, shown)
+                if known and name not in shown:
+                    self._habits.unmark_added(person.account, name)
+                elif name in shown:
+                    if known:
+                        self._refresh(websites, shown[name])
+                    else:  # The person added it before.
+                        self._habits.mark_refused(person.account, name)
+                elif self._habits.mark_added(person.account, name):
+                    self._add(person, websites, name)
+        except (Refusal, LibraryError, QueueError, sqlite3.Error, OSError):
+            pass  # There is another chance when the website is opened again.
+
+    def _add(self, person: Person, websites: Websites, name: str) -> None:
+        try:
+            websites.add(name)
+        except (Refusal, LibraryError, QueueError, sqlite3.Error, OSError):
+            # Too many crawls may be waiting, for example. Leave no empty entry behind.
+            self._habits.unmark_added(person.account, name)
+            for each in websites.all():
+                if self._name_of(each) == name and each.crawl is None:
+                    websites.remove(str(each.website.id))
+            raise
+
+    def _tidy_up(self, person: Person, websites: Websites,
+                 shown: dict[str | None, Shown]) -> None:
+        """Take away what was added by itself but gave no page."""
+        for name in self._habits.of(person.account).added:
+            each = shown.get(name)
+            if each is None or each.crawl is None or each.is_busy or each.website.pages:
+                continue
+            websites.remove(str(each.website.id))
+            self._habits.mark_refused(person.account, name)
+            del shown[name]
+
+    @staticmethod
+    def _refresh(websites: Websites, shown: Shown) -> None:
+        read_at = shown.website.read_at
+        if read_at and datetime.now(UTC) - datetime.fromisoformat(read_at) > REFRESH_AFTER:
+            websites.read(str(shown.website.id))
 
     def _is_new(self, person: Person, name: str) -> bool:
         return self._seen is not None and not self._seen.has(person.account, name)
@@ -238,10 +367,16 @@ class WebPage:
                 return self._html(pages.websites(person, websites.all(), websites.can_read,
                                                  fields[name], refusal.message), refusal.status)
         elif action == "remove" and fields.get("sure") != "yes":
-            return self._html(pages.removal(person, websites.find(fields[name])))
+            shown = websites.find(fields[name])
+            stays_out = (self._may_learn(person) and self._habits.of(person.account).on
+                         and self._name_of(shown) is not None)
+            return self._html(pages.removal(person, shown, stays_out=stays_out))
         else:
+            name = self._name_of(websites.find(fields[name])) if action == "remove" else None
             {"read": websites.read, "stop": websites.stop,
-             "remove": websites.remove}[action](fields[name])
+             "remove": websites.remove}[action](fields["id"])
+            if name is not None and self._may_learn(person):
+                self._habits.mark_unwanted(person.account, name)
             self._results.clear()  # They may show what has just been removed.
         return self._go_to("/websites")
 
@@ -282,8 +417,9 @@ class WebPage:
         # Going back to results must not search again, and the address of a page
         # stays in the history of the browser, so it does not hold the words.
         name = secrets.token_urlsafe(16)
-        self._results.put(name, (person, lambda tip_at: pages.results(
-            person, self._service(person), query, where, int(page), findings, tip_at=tip_at)))
+        self._results.put(name, (person, partial(
+            pages.results, person, self._service(person), query, where, int(page), findings),
+            tuple(found.url for found in findings.results)))
         return self._go_to(f"/results/{name}")
 
     def _go_to(self, path: str) -> Reply:

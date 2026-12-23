@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.19 |
+| Internal document revision | rev.20 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T18:32:00Z |
+| Last edited | 2026-12-23T19:21:00Z |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released. The founder uses development versions.
@@ -30,6 +30,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Document library | Separate private collections with evidence, offline full-text search, permanent deletion, verification, index rebuild and backup. Measured with 100,000 synthetic pages. |
 | Web page | Search and saved pages in any browser, light and dark, without script. Needs a web server in front that checks the sign-in; own list of people and collections. |
 | Web page in a container | Docker Compose, without privileges or ports. CI builds the image and checks that the page answers. |
+| Websites opened often | Added by themselves for people who turn it on; names and days only. Tested with invented websites. Whether a name is sensitive is a judgment by lists and can miss some. |
 | Introduction and tips | Shown once to each person on the web page, can be skipped and shown again, without script. Viewed in Chromium at 320, 390 and 1000 pixels, light and dark. |
 | Web search | Results of one SearXNG service named by the owner and own pages in one list with sources. Off by default; ordinary searches send nothing. |
 | Sparing engines | An engine that refuses is left out for 2 to 24 hours; the list says so, and one engine is always asked. |

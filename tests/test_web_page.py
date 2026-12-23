@@ -26,6 +26,7 @@ from serving.recent import Recent
 from test_library import LATE, record
 from test_web_search import FakeService, web
 from webapp.application import WebPage
+from webapp.habits import Habits
 from webapp.people import People, PeopleError
 from webapp.seen import INTRODUCTION, Seen
 from webapp.server import Server
@@ -614,12 +615,15 @@ class CommandTests(PageCase):
 
     def test_removing_a_person_forgets_what_they_have_seen(self):
         seen = Seen(self.folder / ".local/state/goreecloud/search/seen.json")
+        habits = Habits(self.folder / ".local/state/goreecloud/search/habits.json")
         for name, account in (("ann", ANN), ("ben", BEN)):
             self.assertEqual(self.run_site("person", "add", name, "--account", account), 0)
             seen.add(account, INTRODUCTION)
+            habits.turn(account, True)
         self.assertEqual(self.run_site("person", "remove", "ann"), 0)
         self.assertFalse(seen.has(ANN, INTRODUCTION))
         self.assertTrue(seen.has(BEN, INTRODUCTION))
+        self.assertEqual((habits.of(ANN).on, habits.of(BEN).on), (False, True))
 
     def test_the_background_service(self):
         self.assertEqual(self.run_site("on", *self.where), 2)
@@ -675,6 +679,7 @@ class CommandTests(PageCase):
                 self.assertTrue(self.path.is_socket())
                 self.assertIn(b"Location: /introduction\r\n", self.visit("/"))
                 self.assertIn(b"turned off", self.visit("/websites"))
+                self.assertIn(b"nothing is remembered", self.visit("/automatic"))
                 (state / "crawls.on").touch()  # As a page in a container learns it.
                 self.assertNotIn(b"turned off", self.visit("/websites"))
                 process.send_signal(signal.SIGTERM)

@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.23 |
+| Internal document revision | rev.24 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T18:32:00Z |
+| Last edited | 2026-12-23T19:21:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — websites you open often (unreleased)
+People who keep websites can let Search add those they open often: a website opened on three different days within 30 is added to "My websites". It is off until a person turns it on. Only names of websites and days are remembered. Banks, health, mail, shopping, dating and adult websites, sign-in pages and very large platforms are left out by their names. A website that is removed does not come back, one that gives no page disappears again, and copies older than a week are read again when the website is opened. An add-on for Firefox can report names for websites opened outside of Search.
 
 ## 2026-12-23 — sparing engines that refuse (unreleased)
 When a search engine refuses, Search now leaves it out for two hours and says so. Each further refusal doubles that, up to a day, and an answer ends it. At least one engine is always asked, and none is asked just to find out. This needs `web_engines` in the settings. The command, the API and the web page share one private file with names of engines and times.

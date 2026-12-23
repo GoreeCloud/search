@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T17:09:00Z |
+| Last edited | 2026-12-23T19:21:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -63,11 +63,22 @@ gc-search jobs on
 ```
 - **The page never visits a website.** It only writes to the same private queue as the [API](API.md#crawls). `gc-search jobs` reads the website in a separate process, under every rule of the [crawl policy](CRAWL-POLICY.md): public addresses only, `robots.txt`, one request each second. Without `jobs on`, the page says that reading is turned off.
 - **What is kept:** the page entered and the pages below its folder, 100 at most, three links deep, for 15 minutes at most. `example.org` and `www.example.org` count as one website.
-- **Nothing is updated by itself.** "Read again" asks for what has changed.
+- **Nothing that you add is updated by itself.** "Read again" asks for what has changed.
 - **Removing** asks first, then deletes the pages, their words in the index and the record of the crawls. Pages that another chosen website also covers stay.
 - The websites and their pages are in the named collection, which may be new. Everybody with the same collection shares its websites; `--read` with it lets somebody search them without changing them. Each collection can have 50 websites, and 10 may wait at a time.
 - `gc-search jobs` shows these crawls as `websites:COLLECTION`. When nobody may choose websites for a collection any more, its crawls are cancelled and the pages stay.
 - Only add websites that you may copy for yourself.
+
+## Websites that people open often
+A person with `--websites` can turn on "Websites you open often", linked from "My websites". Search then adds a website by itself when it was opened on three different days within 30 days: three a day and 30 in all at most, each like a website entered by hand.
+
+- **Off by default.** Without it, links in results lead straight to their website and nothing is counted. With it, they lead through Search, which counts and passes on at once. These links work as long as the results are kept.
+- **What is remembered** in `~/.local/state/goreecloud/search/habits.json`: names of websites and days. Never addresses of pages, times or words. Turning it off forgets the counts, and removing the person forgets everything.
+- **What is left out:** `webapp/unsuitable.py` recognizes banks, health, mail, shopping, dating and adult websites, sign-in pages, very large platforms and the owner's other services by their names. It cannot know every such website.
+- **Removing** a website while this is on also keeps it from coming back, even if the person added it. "Allow again" undoes that. A website that gives no page is taken away and not tried for 90 days.
+- **Keeping up to date:** when such a website is opened again and its copy is older than a week, it is read again.
+
+The add-on for Firefox in [GoreeCloud/firefox-add-ons](https://github.com/GoreeCloud/firefox-add-ons) counts on the device instead, also for websites opened without Search. It sends `POST /automatic/visited` with `names`, separated by spaces, 50 at most, and the header `X-GoreeCloud-Search: add-on`. Other websites cannot send this header, because Search allows no requests from other origins. The answer is 204, or 409 while the person has it turned off. For 14 days after a report, links in results are direct again.
 
 ## Introduction and tips
 The first visit leads to an introduction of two or three steps. "Skip", "Close the introduction" and the first search all end it. Results and "My websites" each show one tip until "Got it" is pressed. "Show them again" under Help starts over.
@@ -80,7 +91,7 @@ A search opened with `?q=` comes first; the introduction then waits for the next
 - A search or a change that another website sends is refused.
 - "Only my pages" sends nothing to the web search service.
 - Each person has 300 requests and 30 searches in a minute.
-- Search keeps no history, no log of requests and nothing in the browser.
+- Search keeps no history of searches, no log of requests and nothing in the browser. Names of opened websites are counted only for people who turned that on.
 - Results have an address of their own that only this person can open, for an hour at most. Going back to them therefore works and does not search again. They are kept in memory only, 200 at most, and are gone when the page restarts, when the person gets other permissions, or when somebody changes the list of websites.
 - The same search by the same person within ten minutes does not ask the web again, if every engine answered the first time.
 
