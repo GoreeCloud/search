@@ -300,6 +300,10 @@ class Library:
             raise LibraryError("A collection cannot be a link.")
         return path
 
+    def exists(self, name: str) -> bool:
+        """Say whether there is such a collection, or raise for an unusable name."""
+        return self._path(name).exists()
+
     def names(self) -> Iterator[str]:
         for path in sorted(self._folder.glob(f"*{SUFFIX}")):
             if _NAME.fullmatch(path.name.removesuffix(SUFFIX)) and not path.is_symlink():

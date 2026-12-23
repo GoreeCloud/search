@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T03:56:00Z |
+| Last edited | 2026-12-23T04:05:00Z |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released or deployed.
@@ -26,7 +26,8 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Continued crawls | A new job goes on from a report without repeating finished pages, and tries temporary failures again. |
 | Sitemaps | XML, gzip and text files named in robots.txt, read in the sandboxed worker within scope, limits and address rules. |
 | Changed pages only | Conditional requests for pages a collection already holds; their links are followed as before. |
+| Scheduled updates | Only chosen collections, with an interval and limits each; an optional restricted systemd user timer, off by default; failed and late updates are shown. |
 | Document library | Separate private collections with evidence, offline full-text search, permanent deletion, verification, index rebuild and backup. Measured with 100,000 synthetic pages. |
 | Installed command | `gc-search` for one user, from an exact tested revision, with settings, rollback and removal that keeps data. |
 
-Platform: Linux x86_64 with CPython 3.12 only. Not implemented: scheduled updates, API, user interface, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.
+Platform: Linux x86_64 with CPython 3.12 only. Not implemented: API, user interface, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.

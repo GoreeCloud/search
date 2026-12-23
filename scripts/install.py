@@ -20,6 +20,8 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1]
 LOCKS = ("engines/trafilatura/requirements-cp312-linux-x86_64.lock",
          "crawling/requirements-cp312-linux-x86_64.lock")
+TIMER = Path.home() / ".config/systemd/user/goreecloud-search-update.timer"
+DEFAULT_COMMAND = Path.home() / ".local/bin/gc-search"
 MARK = "# Installed by GoreeCloud Search scripts/install.py"
 LAUNCHER = f"""#!/bin/sh
 {MARK}
@@ -113,6 +115,8 @@ class Installation:
 
     def remove(self) -> None:
         self.check_command()
+        if self.command == DEFAULT_COMMAND and self.command.exists() and TIMER.exists():
+            run(self.command, "schedule", "off")  # It would only fail every hour.
         self.command.unlink(missing_ok=True)
         self.current.unlink(missing_ok=True)
         shutil.rmtree(self.versions, ignore_errors=True)
@@ -133,7 +137,7 @@ def main() -> int:
     parser.add_argument("--skip-tests", action="store_true")
     parser.add_argument("--folder", type=Path,
                         default=Path.home() / ".local/opt/goreecloud/search")
-    parser.add_argument("--command", type=Path, default=Path.home() / ".local/bin/gc-search")
+    parser.add_argument("--command", type=Path, default=DEFAULT_COMMAND)
     options = parser.parse_args()
     if any('"' in str(path) or "'" in str(path) or not path.is_absolute()
            for path in (options.folder, options.command)):
