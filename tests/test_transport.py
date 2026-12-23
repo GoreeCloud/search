@@ -127,6 +127,18 @@ class ExchangeTests(TransportCase):
             with self.subTest(framing=framing), Server(replying(OK + framing)) as server:
                 self.assertEqual(fetch(server).body, b"hello")
 
+    def test_the_peer_is_known_before_anything_is_sent(self):
+        with Server(replying(OK + b"Content-Length: 2\r\n\r\nhi")) as server:
+            asked = []
+
+            class Leaving(socket.socket):
+                def getpeername(self):
+                    asked.append(bool(server.received))
+                    return super().getpeername()
+            with patch("transports.direct.socket.socket", Leaving):
+                reply = fetch(server)
+        self.assertEqual((reply.peer_address, asked), (LOOPBACK, [False]))
+
     def test_redirects_are_returned_not_followed(self):
         reply = b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1/\r\nContent-Length: 0\r\n\r\n"
         with Server(replying(reply)) as server:
@@ -488,7 +500,8 @@ class LiveAssemblyTests(unittest.TestCase):
 class NetworkBoundaryTests(unittest.TestCase):
     def test_only_transports_may_reach_the_network(self):
         network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl", "urllib3"}
-        for folder in ("adapters", "api", "cli", "crawling", "library", "workers"):
+        for folder in ("adapters", "api", "cli", "crawling", "federation",
+                       "library", "workers"):
             for path in (ROOT / folder).glob("*.py"):
                 for node in ast.walk(ast.parse(path.read_text())):
                     names = ([alias.name for alias in node.names]
@@ -497,6 +510,8 @@ class NetworkBoundaryTests(unittest.TestCase):
                     # The command may reach the network only through the assembly.
                     if path.name == "crawl.py" and folder == "cli":
                         names = [name for name in names if name != "transports.live"]
+                    if path.name == "web.py" and folder == "cli":
+                        names = [name for name in names if name != "transports.provider"]
                     # Only this module may listen, and it can only do that.
                     if path.name == "server.py" and folder == "api":
                         names = [name for name in names if name.partition(".")[0]

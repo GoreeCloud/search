@@ -13,6 +13,7 @@ from api.operations import Api
 from api.server import ADDRESS, DEFAULT_PORT, Server, hosts, is_serving
 from cli.settings import SettingsError, read_settings
 from cli.units import RESTRICTIONS, UnitError, Units
+from cli.web import web_search
 from library.store import Library, LibraryError
 
 START_CHECKS = 60
@@ -57,6 +58,8 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("name")
     add.add_argument("--read", action="append", required=True, metavar="COLLECTION",
                      help="a collection the key may read; repeat it for more")
+    add.add_argument("--web", action="store_true",
+                     help="also let it search the web through the service in the settings")
     add.add_argument("--output", type=Path, metavar="FILE",
                      help="save the key in this new private file instead of showing it")
     keys.add_parser("remove", help="Make a key useless at once.").add_argument("name")
@@ -67,19 +70,20 @@ def _library() -> Library:
     return Library(Path(read_settings().collections).expanduser())
 
 
-def _add(keys: KeyFile, name: str, collections: list[str], output: Path | None) -> None:
+def _add(keys: KeyFile, name: str, collections: list[str], web: bool,
+         output: Path | None) -> None:
     library = _library()
     for collection in collections:
         if not library.exists(collection):
             raise LibraryError(f"There is no collection named {collection}.")
     if output is None:
-        print(keys.add(name, collections))
+        print(keys.add(name, collections, web=web))
         print("Keep this key safe. It cannot be shown again.", file=sys.stderr)
         return
     descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as file:
         try:
-            file.write(keys.add(name, collections))
+            file.write(keys.add(name, collections, web=web))
         except BaseException:
             output.unlink()
             raise
@@ -88,7 +92,8 @@ def _add(keys: KeyFile, name: str, collections: list[str], output: Path | None) 
 
 def _run(keys: KeyFile, port: int, revision: str | None) -> int:
     asked: list[int] = []
-    with Server(Api(_library(), keys, hosts(port), revision=revision), port) as server:
+    api = Api(_library(), keys, hosts(port), revision=revision, web=web_search(read_settings()))
+    with Server(api, port) as server:
         # The handler only takes a note. An exception raised in it can get lost,
         # and the service would then ignore that it was asked to stop.
         previous = {number: signal.signal(number, lambda number, frame: asked.append(number))
@@ -112,8 +117,9 @@ def _wait(port: int) -> None:
 
 def _show(keys: KeyFile) -> None:
     print(f"The API is {'on' if UNITS.are_on() else 'off'} in the background.")
-    for name, collections, added_at in keys.entries():
-        print(f"{name}  may read {', '.join(collections)}  added {added_at[:10]}")
+    for name, collections, web, added_at in keys.entries():
+        print(f"{name}  may read {', '.join(collections)}{' and search the web' if web else ''}"
+              f"  added {added_at[:10]}")
     if not keys.entries():
         print("There are no keys, so nothing can be read.")
 
@@ -132,7 +138,7 @@ def main(arguments: list[str], *, revision: str | None = None) -> int:
             UNITS.turn_off()
             print("The API is off. Keys are kept.")
         elif options.command == "key" and options.action == "add":
-            _add(keys, options.name, options.read, options.output)
+            _add(keys, options.name, options.read, options.web, options.output)
         elif options.command == "key":
             keys.remove(options.name)
             print(f"The key {options.name} no longer works.")

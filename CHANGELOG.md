@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.11 |
+| Internal document revision | rev.12 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:50:00Z |
+| Last edited | 2026-12-23T05:35:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — web search (unreleased)
+Added `gc-search web` and the API operation `/v1/web/search` (API version 1.1): results of a SearXNG service that the owner names in the settings, combined with pages from the own collections in one list. Every result names its sources. It is off until a service is named, only these two send a query, and API keys need a separate permission. If the web cannot be searched, own pages are still found. Fixed: a page could be lost as "connection failed" when its server hung up right after answering, because the address of the server was read too late.
 
 ## 2026-12-22 — search API (unreleased)
 Added version 1 of the API, defined in `api/openapi.json` before it was written: list collections, search, and return one page. It only reads, listens on `127.0.0.1` alone, and answers nothing without a key. Each key names the collections it may read; other collections look like missing ones. `gc-search api` makes and removes keys and runs the service, which is off by default. Collections can be opened for reading only, with a time limit. Removing the program turns the service off first.

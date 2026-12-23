@@ -14,7 +14,7 @@ from library.records import read_report
 from library.store import MAX_RESULTS, Library, LibraryError
 
 
-def _printable(text: str) -> str:
+def printable(text: str) -> str:
     """Page text may hold terminal control sequences; show none of them."""
     return "".join(char if char.isprintable() else " " for char in text)
 
@@ -84,8 +84,8 @@ def _run(options: argparse.Namespace) -> int:
                 print(json.dumps(asdict(results), ensure_ascii=True))
                 return 0 if results.hits else 1
             for hit in results.hits:
-                print(f"{hit.id}  {_printable(hit.title) or '(no title)'}\n"
-                      f"    {hit.url}\n    {_printable(hit.excerpt)}\n"
+                print(f"{hit.id}  {printable(hit.title) or '(no title)'}\n"
+                      f"    {hit.url}\n    {printable(hit.excerpt)}\n"
                       f"    Retrieved {hit.fetched_at}\n")
             print(f"{results.total} found, {len(results.hits)} shown.")
             return 0 if results.hits else 1
@@ -93,9 +93,9 @@ def _run(options: argparse.Namespace) -> int:
             record = collection.get(options.number)
             if record is None:
                 raise LibraryError(f"There is no page {options.number} in {name}.")
-            print(f"{_printable(record.title)}\n{record.url}\nRetrieved "
+            print(f"{printable(record.title)}\n{record.url}\nRetrieved "
                   f"{record.fetched_at}\n")
-            print("\n".join(map(_printable, record.text.splitlines())))
+            print("\n".join(map(printable, record.text.splitlines())))
         elif options.command == "delete":
             if not collection.delete(options.number):
                 raise LibraryError(f"There is no page {options.number} in {name}.")

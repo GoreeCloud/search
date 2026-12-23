@@ -33,6 +33,7 @@ class Access:
     """Who is asking, and which collections they may read."""
     name: str
     collections: frozenset[str]
+    web: bool = False
 
 
 def _hash(key: str) -> str:
@@ -53,6 +54,7 @@ class KeyFile:
             for name, entry in content["keys"].items():
                 if not (_NAME.fullmatch(name) and _HASH.fullmatch(entry["sha256"])
                         and type(entry["collections"]) is list
+                        and type(entry.get("web", False)) is bool
                         and all(type(item) is str for item in entry["collections"])):
                     raise ValueError("it is damaged")
         except FileNotFoundError:
@@ -69,12 +71,13 @@ class KeyFile:
             json.dump({"schema": SCHEMA, "keys": keys}, file, indent=1)
         os.replace(file.name, self._path)
 
-    def entries(self) -> list[tuple[str, tuple[str, ...], str]]:
-        """Return the name, collections and creation time of every key."""
-        return [(name, tuple(entry["collections"]), entry.get("added_at", ""))
+    def entries(self) -> list[tuple[str, tuple[str, ...], bool, str]]:
+        """Return the name, collections, web permission and creation time of every key."""
+        return [(name, tuple(entry["collections"]), entry.get("web", False),
+                 entry.get("added_at", ""))
                 for name, entry in sorted(self._read().items())]
 
-    def add(self, name: str, collections: Iterable[str]) -> str:
+    def add(self, name: str, collections: Iterable[str], *, web: bool = False) -> str:
         """Make a key and return it. It cannot be shown again."""
         keys = self._read()
         if not _NAME.fullmatch(name):
@@ -82,7 +85,7 @@ class KeyFile:
         if name in keys:
             raise KeysError(f"There is a key named {name}. Remove it first.")
         key = PREFIX + secrets.token_urlsafe(32)
-        keys[name] = {"sha256": _hash(key), "collections": sorted(set(collections)),
+        keys[name] = {"sha256": _hash(key), "collections": sorted(set(collections)), "web": web,
                       "added_at": datetime.now(UTC).isoformat(timespec="seconds")}
         self._write(keys)
         return key
@@ -99,5 +102,6 @@ class KeyFile:
         given, found = _hash(key), None
         for name, entry in self._read().items():
             if hmac.compare_digest(given, entry["sha256"]):
-                found = Access(name, frozenset(entry["collections"]))
+                found = Access(name, frozenset(entry["collections"]),
+                               entry.get("web", False))
         return found

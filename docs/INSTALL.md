@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:50:00Z |
+| Last edited | 2026-12-23T05:35:00Z |
 | Format | UTF-8 Markdown |
 
 Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network by default, and nothing runs in the background unless you turn on [scheduled updates](CRAWL-POLICY.md) or the [API](API.md), which other devices cannot reach.
@@ -19,11 +19,13 @@ python3 scripts/install.py
 The installer takes the committed files of that exact revision, installs the hash-locked packages, runs the whole test suite there, and only then switches the command over. If anything fails, the version in use stays in use. `--wheels FOLDER` installs from packages you already have, without network access. Make sure `~/.local/bin` is in your `PATH`.
 
 ## Set up
-Create the private operator file described in the [crawl policy](CRAWL-POLICY.md). Then, if you like, save your usual choices in `~/.config/goreecloud/search/settings.toml`; every line is optional:
+To search the web, name a service as described in [Web search](WEB-SEARCH.md). Create the private operator file described in the [crawl policy](CRAWL-POLICY.md). Then, if you like, save your usual choices in `~/.config/goreecloud/search/settings.toml`; every line is optional:
 ```toml
 collections = "~/.local/share/goreecloud/search"
 operator_networks = "~/.config/goreecloud/search/operator-networks.txt"
 address_lookup = "https://address.example.org/"
+web_search = "https://searxng.example.org/"
+web_language = "en-US"
 ```
 
 ## Use
@@ -32,6 +34,7 @@ gc-search crawl https://www.example.org/ --into research
 gc-search crawl https://www.example.org/ --into research --output report.json
 gc-search crawl --resume report.json --into research
 gc-search search research "river bank"
+gc-search web solar eclipse
 gc-search list
 gc-search --help
 gc-search version

@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:25:00Z |
+| Last edited | 2026-12-23T05:30:00Z |
 | Format | UTF-8 Markdown |
 
 The API lets programs on the same computer read your collections. The exact contract is [`api/openapi.json`](../api/openapi.json), and the running service returns it at `/v1/openapi.json`. Tests compare every answer with it.
@@ -19,8 +19,9 @@ The API lets programs on the same computer read your collections. The exact cont
 | `GET /v1/collections` | The collections this key may read, with their number of pages |
 | `POST /v1/collections/{collection}/search` | The most relevant pages for `{"query": "...", "limit": 10, "offset": 0}` |
 | `GET /v1/collections/{collection}/documents/{id}` | One page with its text and evidence |
+| `POST /v1/web/search` | Web results and pages from the readable collections in one list, for `{"query": "...", "page": 1}`. Since 1.1 |
 
-Version 1 only reads. It cannot crawl, change or delete anything.
+Version 1 only reads. It cannot crawl, change or delete anything. Only `/v1/web/search` sends a query to another computer: to the [web search service](WEB-SEARCH.md) the owner has set. It needs a key made with `--web`, and answers `web_not_permitted` otherwise.
 
 ## Set up
 ```sh
@@ -42,7 +43,7 @@ gc-search api off
 ## Limits
 | Limit | Value |
 | --- | --- |
-| Requests per key | 300 in a minute, then 429 with `Retry-After` |
+| Requests per key | 300 in a minute, of which 30 to the web, then 429 with `Retry-After` |
 | Requests at the same time | 8, then 503 |
 | Request body | 16 KiB |
 | Time for a whole request | 15 s, of which 5 s for reading a collection |

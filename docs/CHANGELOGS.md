@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.10 |
+| Internal document revision | rev.11 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:50:00Z |
+| Last edited | 2026-12-23T05:35:00Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Web search through a SearXNG service of the owner, combined with own collections. Off by default. |
 | 2026-12-22 | Version 1 of the search API: read-only, for this computer only, with a key for named collections. Off by default. |
 | 2026-12-22 | Chosen collections can be updated on a schedule, off by default, with visible failures. |
 | 2026-12-22 | Stopped crawls can go on from their report, sitemaps are read, and known pages are requested only if they changed. |
