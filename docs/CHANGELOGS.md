@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.15 |
+| Internal document revision | rev.16 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T17:09:00Z |
+| Last edited | 2026-12-23T18:05:00Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-23 | Search says why an engine did not answer. |
 | 2026-12-23 | The web page can run in a container with Docker Compose. |
 | 2026-12-23 | The web page starts with a short introduction and shows a tip on two pages, once for each person. |
 | 2026-12-23 | `gc-search setup` prepares the settings and the operator file with a few questions. |

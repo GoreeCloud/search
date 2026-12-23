@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.21 |
+| Internal document revision | rev.22 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T17:09:00Z |
+| Last edited | 2026-12-23T18:05:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — why an engine did not answer (unreleased)
+`gc-search web` and the web page now say why an engine did not answer, such as "asked too often, paused for now", when the web search service names a reason that Search knows. Other texts of the service are not repeated. The API is unchanged.
 
 ## 2026-12-23 — web page in a container (unreleased)
 `deploy/` has the files to run the web page with Docker Compose, without privileges, ports or changeable files of its own; docs/CONTAINER.md explains it. Crawls and updates stay outside. A page now refuses to start when another one already serves its socket; before, it took the socket over. `gc-search jobs on` leaves a mark so that a page in a container knows that crawls are carried out.

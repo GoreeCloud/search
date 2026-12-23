@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.6 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T16:32:00Z |
+| Last edited | 2026-12-23T18:05:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -38,7 +38,7 @@ The service must be a [SearXNG](https://github.com/searxng/searxng) server with 
 ## The list
 Both lists are combined by position, with a fixed rule (reciprocal rank fusion): a page that both know about comes higher, and your own page comes first when two are equal. Addresses that differ only in `http` or `https`, `www.` or a final slash count as the same page.
 
-Every result names its sources: `web: google` or `collection: research 12`. When a source of the service does not answer, the list says so. When the service itself does not answer, you still get your own pages.
+Every result names its sources: `web: google` or `collection: research 12`. When a source of the service does not answer, the list says so, with the reason if it is a known one: asked too often, too slow, refuses this server, or wants proof of a person. "Paused for now" means that the service does not ask that engine for a while. When the service itself does not answer, you still get your own pages.
 
 Titles and excerpts are untrusted plain text. Addresses that the [crawl policy](CRAWL-POLICY.md) would not accept, such as private ones, are left out.
 

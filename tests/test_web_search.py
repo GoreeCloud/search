@@ -16,7 +16,8 @@ from cli.main import main
 from cli.settings import Settings
 from cli.web import web_search
 from crawling.job import TransportError
-from federation.answer import MAX_RESULTS, ProviderError, WebAnswer, WebHit, read_answer
+from federation.answer import (MAX_RESULTS, ProviderError, WebAnswer, WebHit, explain_silent,
+                               read_answer)
 from federation.merge import Source, combine
 from library.records import Harvest
 from library.store import Hit, Library
@@ -53,6 +54,25 @@ class AnswerTests(unittest.TestCase):
                                                 "Some words", "2026-12-01", ("alpha", "beta")))
         self.assertEqual((answer.hits[1].url, answer.silent),
                          ("https://example.com/2", ("gamma",)))
+
+    def test_why_an_engine_did_not_answer(self):
+        for said, shown in (("too many requests", "asked too often"),
+                            ("Suspended: too many requests", "asked too often, paused for now"),
+                            ("CAPTCHA", "wants proof of a person"),
+                            ("access denied", "refuses this server"), ("timeout", "too slow"),
+                            ("HTTP error", ""), ("<b>\x1b[31m", ""), ("", ""), (None, ""),
+                            (["timeout"], ""), (7, ""), ("Suspended: other", "")):
+            with self.subTest(said=said):
+                answer = read_answer(body(entry(), silent=[["alpha", said]]))
+                self.assertEqual((answer.silent, answer.reasons), (("alpha",), (shown,)))
+        answer = read_answer(body(entry(), silent=[
+            "bare", ["alpha", "timeout"], ["", "timeout"], ["beta"], ["alpha", "CAPTCHA"], [], 3]))
+        self.assertEqual(answer.silent, ("bare", "alpha", "beta"))
+        self.assertEqual(answer.reasons, ("", "too slow", ""))
+        self.assertEqual(explain_silent(answer.silent, answer.reasons),
+                         ["bare", "alpha (too slow)", "beta"])
+        self.assertEqual(explain_silent(("alpha",), ()), ["alpha"])
+        self.assertEqual(explain_silent(("alpha",), ("too slow", "extra")), ["alpha (too slow)"])
 
     def test_unusable_addresses_are_left_out(self):
         answer = read_answer(body(*(entry(url) for url in (
@@ -248,7 +268,8 @@ class CommandTests(unittest.TestCase):
         with self.library.open("notes", create=True) as collection:
             collection.add(Harvest((record(1, "The river notes.", "Own page"),), (), LATE))
         self.service = FakeService(WebAnswer(tuple(web("https://example.com/web",
-                                                       "https://example.com/1")), ("gamma",)))
+                                                       "https://example.com/1")), ("gamma",),
+                                             ("too slow",)))
 
     def settings(self, text):
         path = self.folder / ".config/goreecloud/search/settings.toml"
@@ -274,7 +295,7 @@ class CommandTests(unittest.TestCase):
         self.assertLess(self.shown.index("Own page"), self.shown.index("Web title"))
         self.assertIn("[collection: notes 1, web: alpha]", self.shown)
         self.assertIn("2 found, 2 shown. Asked searxng.example.com.", self.shown)
-        self.assertIn("Did not answer: gamma.", self.errors)
+        self.assertIn("Did not answer: gamma (too slow).", self.errors)
         self.assertEqual(self.made.call_args.args, ("https://searxng.example.com/", "en"))
         self.assertEqual(self.made.call_args.kwargs, {"engines": None, "address": None})
 
