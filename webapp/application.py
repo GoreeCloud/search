@@ -179,7 +179,7 @@ class WebPage:
                 claims = _STATE.search(query)[1].split(".")[1]
                 target = json.loads(urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["redirect"]
                 origin, target = target[:len(self._origin)], target[len(self._origin):]
-            except (TypeError, IndexError, KeyError, ValueError, RecursionError):
+            except (TypeError, KeyError, ValueError, RecursionError):
                 return "/"
             if origin != self._origin:
                 return "/"

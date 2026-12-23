@@ -57,6 +57,10 @@ class SignInTests(SignInCase):
             self.assertEqual(self.button(answer), ORIGIN + target)
             self.assertEqual("results of your search" in self.text, "?q=" in target, target)
 
+    def test_only_a_search_is_called_one(self):
+        self.assertEqual(self.button("/websites?x=1"), ORIGIN + "/websites?x=1")
+        self.assertNotIn("results of your search", self.text)
+
     def test_nobody_is_led_elsewhere(self):
         for redirect in ("https://evil.example/", "https://search.example.com.evil.example/",
                          "https://search.example.com@evil.example/", "//evil.example/", "/",
@@ -83,6 +87,7 @@ class SignInTests(SignInCase):
             self.assertTrue(reply.headers["Content-Type"].startswith(kind))
         for name in ("sign-in.svg", "../people.py", "GC-UI-LICENSE", "icon.svg?x=1"):
             self.assertEqual(self.visit("/" + name).status, 401)
+        self.assertEqual(self.visit("/icon.svg", method="POST").status, 401)
         for method in ("POST", "HEAD", "PUT"):
             reply = self.visit("/search?q=x", method=method)
             self.assertEqual(reply.status, 401)
