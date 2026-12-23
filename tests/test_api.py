@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+import weakref
 from pathlib import Path
 from unittest.mock import patch
 
@@ -323,10 +324,12 @@ class ServerCase(ApiCase):
         noise.__enter__()
         self.addCleanup(noise.__exit__, None, None, None)
         self.server = server.Server(self.api, self.port)
-        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02},
-                         daemon=True).start()
+        stopped = threading.Event()
+        serving = threading.Thread(target=self.server.serve_until, args=(stopped.is_set,))
+        serving.start()
         self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
+        self.addCleanup(serving.join)
+        self.addCleanup(stopped.set)
 
     def fetch(self, method, target, body=None, **headers):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
@@ -526,6 +529,23 @@ class CommandTests(ApiCase):
         self.assertIn("did not start", self.errors)
         self.assertEqual(self.run_api("off"), 0)
         self.assertFalse(unit.exists())
+
+    def test_a_request_to_stop_is_never_lost(self):
+        looks = []
+
+        def look(service):
+            # Python discards whatever is raised while an object is forgotten.
+            looks.append(service)
+            self.assertLess(len(looks), 3, "it went on serving")
+            forgotten = {0}
+            reference = weakref.ref(forgotten, lambda _: signal.raise_signal(signal.SIGTERM))
+            del forgotten
+            self.assertIsNone(reference())
+        with socket.create_server(("127.0.0.1", 0)) as probe:
+            port = probe.getsockname()[1]
+        with patch.object(server.Server, "handle_request", look):
+            self.assertEqual(self.run_api("run", "--port", port), 0)
+        self.assertEqual(len(looks), 1)
 
     def test_serving_until_stopped(self):
         with socket.create_server(("127.0.0.1", 0)) as probe:

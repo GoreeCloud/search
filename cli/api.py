@@ -87,18 +87,18 @@ def _add(keys: KeyFile, name: str, collections: list[str], output: Path | None) 
 
 
 def _run(keys: KeyFile, port: int, revision: str | None) -> int:
-    def stop(number: int, frame: object) -> None:
-        raise KeyboardInterrupt
-
+    asked: list[int] = []
     with Server(Api(_library(), keys, hosts(port), revision=revision), port) as server:
-        previous = signal.signal(signal.SIGTERM, stop)
+        # The handler only takes a note. An exception raised in it can get lost,
+        # and the service would then ignore that it was asked to stop.
+        previous = {number: signal.signal(number, lambda number, frame: asked.append(number))
+                    for number in (signal.SIGINT, signal.SIGTERM)}
         print(f"Serving on http://{ADDRESS}:{port}/v1", file=sys.stderr, flush=True)
         try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            return 0
+            server.serve_until(lambda: bool(asked))
         finally:
-            signal.signal(signal.SIGTERM, previous)
+            for number, handler in previous.items():
+                signal.signal(number, handler)
     return 0
 
 

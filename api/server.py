@@ -9,6 +9,7 @@ import json
 import socket
 import socketserver
 import sys
+from collections.abc import Callable
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler
 from threading import BoundedSemaphore, Timer
@@ -120,6 +121,12 @@ class Server(socketserver.ThreadingTCPServer):
         self.api = api
         self._places = BoundedSemaphore(PLACES)
         super().__init__((ADDRESS, port), _Handler)
+
+    timeout = 0.25  # How long one look for a new connection takes.
+
+    def serve_until(self, stopped: Callable[[], bool]) -> None:
+        while not stopped():
+            self.handle_request()
 
     def process_request(self, request: socket.socket, client_address: object) -> None:
         if self._places.acquire(blocking=False):
