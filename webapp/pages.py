@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date, datetime
 from html import escape
+from pathlib import Path
 from string import Template
 
 from federation.answer import explain_silent
@@ -21,6 +22,7 @@ from webapp.seen import RESULTS, WEBSITES
 from webapp.websites import MAX_PAGES, Shown
 
 HELP_ADDRESS = "https://github.com/GoreeCloud/search/issues"
+SIGN_IN = "/outpost.goauthentik.io/start"
 SIGN_OUT = "/outpost.goauthentik.io/sign_out"
 EVERYTHING, OWN = "everything", "own"
 
@@ -34,6 +36,7 @@ _FRAME = Template("""<!doctype html>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/search.css">
+<link rel="search" href="/opensearch.xml" type="application/opensearchdescription+xml" title="GoreeCloud Search">
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -66,6 +69,30 @@ def _page(title: str, content: str, person: Person | None) -> bytes:
     return _FRAME.substitute(title=f"{_text(title)} \u2013 GoreeCloud Search",
                              navigation=navigation, content=content,
                              footer=footer).encode("utf-8")
+
+
+_WELCOME = Template(_FRAME.template[:_FRAME.template.index("<a class=\"skip\"")] + """\
+<main class="welcome" id="content">
+$artwork<div>
+<div class="name"><img src="/icon.svg" alt="" width="56" height="56"><h1>GoreeCloud Search</h1></div>
+<p class="lead">$lead</p>
+<p><a class="button primary" href="$address">Sign in</a></p>
+<p class="soft">You sign in with your GoreeCloud account on the next page. Search keeps no history of
+what you look for.</p>
+</div>
+</main>
+</body>
+</html>
+""")
+_ARTWORK = Path(__file__).with_name("static").joinpath("sign-in.svg").read_text("utf-8")
+
+
+def sign_in(address: str, *, searching: bool) -> bytes:
+    """What people see before they sign in. ``address`` is where the button leads."""
+    lead = ("Sign in, and the results of your search open right away." if searching
+            else "Search the web and the pages you keep.")
+    return _WELCOME.substitute(title="Sign in \u2013 GoreeCloud Search", artwork=_ARTWORK,
+                               lead=lead, address=_text(address)).encode("utf-8")
 
 
 def _form(query: str, where: str, person: Person, service: str | None, *,

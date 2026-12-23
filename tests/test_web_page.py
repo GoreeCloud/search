@@ -15,7 +15,7 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from cli.main import main
 from federation.answer import ProviderError, WebAnswer, WebHit
@@ -53,7 +53,8 @@ class Outline(HTMLParser):
         names = [name for name, _ in attrs]
         if len(set(names)) != len(names):
             self.wrong.append(f"repeated attribute in {tag}")
-        if tag in ("script", "iframe", "object", "embed", "style", "base", "svg"):
+        if tag in ("script", "iframe", "object", "embed", "style", "base") or (
+                tag == "svg" and dict(attrs).get("viewbox") != "0 0 800 760"):  # Our artwork.
             self.wrong.append(tag)
         for name, value in attrs:
             if name.startswith("on") or name == "style":
@@ -130,7 +131,9 @@ class AccessTests(PageCase):
                 with self.subTest(account=account[:8], target=target):
                     reply = self.ask(method, target, {"q": "river"}, account=account)
                     self.assertEqual(reply.status, status)
-                    self.assertNotIn(b"notes", reply.content)
+                    # The way back may name what was asked for, but nothing else.
+                    asked_for = quote("https://search.example.com" + target, safe="").encode()
+                    self.assertNotIn(b"notes", reply.content.replace(asked_for, b""))
         self.assertEqual(self.ask("GET", "/", drop=("x-authentik-uid",)).status, 401)
         self.assertEqual(self.service.asked, [])
 

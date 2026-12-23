@@ -96,3 +96,41 @@ footer { padding-block: var(--gc-space-5); border-block-start: 1px solid var(--g
   .box, .note, .sources > *, button, a.primary { border: 1px solid CanvasText; }
 }
 @media print { header nav, form, footer { display: none; } }
+
+/* The page before signing in. Its artwork belongs to Search alone. */
+.welcome {
+  --sky-top: #b9cdfb; --sky-low: #eaf0ff; --star: #5b78bd; --cloud-far: #d3dffb;
+  --glass-lit: #fff; --glass-deep: #d9e5ff; --rim: #14306f; --found: #24489e;
+  flex: 1; display: grid; grid-template: minmax(12rem, 1fr) auto / minmax(0, 1fr); padding: 0;
+}
+@media (prefers-color-scheme: dark) {
+  .welcome {
+    --sky-top: #0a1022; --sky-low: #1d3063; --star: #8fa9e6; --cloud-far: #18264c;
+    --glass-lit: #35529c; --glass-deep: #15244c; --rim: #f3f8ff; --found: #fff;
+  }
+}
+.welcome > svg { display: block; inline-size: 100%; block-size: 100%; contain: size; }
+.sky-top { stop-color: var(--sky-top); } .sky-low { stop-color: var(--sky-low); }
+.glass-lit { stop-color: var(--glass-lit); } .glass-deep { stop-color: var(--glass-deep); }
+.stars { fill: var(--star); opacity: .75; } .faint { fill: var(--found); opacity: .3; }
+.cloud-far { fill: var(--cloud-far); } .cloud-near { fill: var(--gc-canvas); }
+.rim { stroke: var(--rim); stroke-width: 24; }
+.handle { stroke: var(--rim); stroke-width: 40; stroke-linecap: round; }
+.found { fill: var(--found); }
+.link { fill: none; stroke: var(--found); stroke-width: 3; stroke-linejoin: round; opacity: .8; }
+.link.thin { stroke-width: 1.6; opacity: .45; }
+.shine { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; opacity: .7; }
+.welcome > div { inline-size: 100%; max-inline-size: 30rem; margin-inline: auto; padding: var(--gc-space-2) var(--gc-space-6) clamp(1rem, 5dvh, 3rem); }
+.welcome .name { display: flex; align-items: center; gap: var(--gc-space-4); margin: 0; }
+.welcome .name img { flex: none; inline-size: 3.5rem; block-size: 3.5rem; }
+.welcome h1 { margin: 0; font-size: clamp(1.625rem, 7vw, 2.5rem); }
+.welcome p { margin-block: var(--gc-space-4); }
+.welcome .lead { font-size: 1.125rem; line-height: 1.5; }
+.welcome a.primary { justify-content: center; min-block-size: var(--gc-control-lg); inline-size: 100%; font-size: 1.125rem; }
+@media (min-width: 52rem), (max-height: 34rem) and (min-width: 36rem) {
+  .welcome { grid-template: 1fr / minmax(20rem, 5fr) 7fr; align-items: center; min-block-size: 100dvh; }
+  .welcome > svg { order: 2; min-block-size: 100%; mask-image: linear-gradient(to right, transparent, #000 16%); }
+  .cloud-near { opacity: 0; }
+  .welcome a.primary { inline-size: auto; min-inline-size: 12rem; }
+}
+@media (forced-colors: active) { .welcome > svg { display: none; } }

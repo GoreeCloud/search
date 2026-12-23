@@ -6,15 +6,17 @@ Search then still serves only accounts on its own list.
 """
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import sqlite3
 import time
+from base64 import urlsafe_b64decode
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from crawling.urls import parse_url
 from crawls.queue import Queue, QueueError
@@ -42,7 +44,14 @@ ANSWER_SECONDS, ANSWERS_KEPT = 600, 200
 ADD_ON_HEADER, ADD_ON_NAMES = "x-goreecloud-search", 50
 REFRESH_AFTER = timedelta(days=7)
 _STATIC = Path(__file__).with_name("static")
-_FILES = {"/icon.svg": "image/svg+xml", "/tokens.css": "text/css; charset=utf-8",
+# Launcher and browsers open "/search?q=WORDS". This has to keep working.
+_SEARCHES = ("/", "/search")
+SIGN_IN_RETURN = "/outpost.goauthentik.io/callback"
+_STATE = re.compile(r"(?:^|[?&])state=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)(?:&|$)")
+_OWN_TARGET = re.compile(r"/(?!/|outpost\.goauthentik\.io/)[!-\[\]-~]{0,2000}")
+_FILES = {"/icon.svg": "image/svg+xml",
+          "/opensearch.xml": "application/opensearchdescription+xml; charset=utf-8",
+          "/tokens.css": "text/css; charset=utf-8",
           "/search.css": "text/css; charset=utf-8"}
 _WEBSITE = re.compile(r"/websites/([1-9][0-9]{0,17})")
 _ACTION = re.compile(r"/websites/(add|read|stop|remove)")
@@ -115,6 +124,8 @@ class WebPage:
     def reply(self, request: Request) -> Reply:
         if request.headers.get("host", "").lower() != self._origin.partition("://")[2]:
             raise Refused(421, "wrong_host", "This page has another address.")
+        if request.method == "GET" and request.target in _FILES:
+            return self._file(request.target)  # Also for the page before signing in.
         person = self._recognize(request)
         if isinstance(person, Reply):
             return person
@@ -140,6 +151,12 @@ class WebPage:
 
     def _recognize(self, request: Request) -> Person | Reply:
         account = request.headers.get(ACCOUNT_HEADER, "")
+        if not account and request.method == "GET":
+            back = self._where_to(request.target)
+            path, _, query = back.partition("?")
+            return self._html(pages.sign_in(
+                f"{pages.SIGN_IN}?{urlencode({'rd': self._origin + back})}",
+                searching=bool(query) and path in _SEARCHES), 401)
         if not account:
             return self._problem(401, "Please sign in", "Nobody is signed in.")
         try:
@@ -148,6 +165,32 @@ class WebPage:
             return self._problem(503, "Search is not ready", "Its list of people cannot be read.")
         return person or self._problem(
             403, "This account may not use Search", "Ask the owner of this server for access.")
+
+    def _where_to(self, target: str) -> str:
+        """Return what somebody asked for before signing in, always on this page.
+
+        The sign-in service first looks whether they are signed in already. When they are
+        not, it leads back with a ``state``, and that names what they asked for. Nothing
+        here depends on who made it: it only ever leads to an address of this page.
+        """
+        path, _, query = target.partition("?")
+        if path == SIGN_IN_RETURN:
+            try:
+                claims = _STATE.search(query)[1].split(".")[1]
+                target = json.loads(urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["redirect"]
+                origin, target = target[:len(self._origin)], target[len(self._origin):]
+            except (TypeError, IndexError, KeyError, ValueError, RecursionError):
+                return "/"
+            if origin != self._origin:
+                return "/"
+        return target if _OWN_TARGET.fullmatch(target) else "/"
+
+    def _file(self, path: str) -> Reply:
+        content = (_STATIC / path[1:]).read_bytes()
+        if path == "/opensearch.xml":
+            content = content.replace(b"$address", self._origin.encode())
+        return Reply(200, content, {**self._headers, "Content-Type": _FILES[path],
+                                    "Cache-Control": "private, max-age=3600"})
 
     def _page(self, request: Request, person: Person, path: str, query: str) -> Reply:
         action = _ACTION.fullmatch(path) if person.websites and self._crawls else None
@@ -176,8 +219,10 @@ class WebPage:
         if request.method != "GET":
             reply = self._problem(405, "This is not possible here", "Use the links.", person)
             return Reply(reply.status, reply.content, {**reply.headers, "Allow": "GET"})
-        if path == "/" and query:
+        if path in _SEARCHES and query:
             return self._search(person, query)
+        if path == "/search":
+            return self._go_to("/")
         if path == "/":
             if self._is_new(person, INTRODUCTION):
                 return self._go_to("/introduction")
@@ -213,10 +258,6 @@ class WebPage:
             if match := _WEBSITE.fullmatch(path):
                 shown = websites.find(match[1])
                 return self._html(pages.website(person, shown, websites.saved(shown.website)))
-        if path in _FILES and not query:
-            content = (_STATIC / path[1:]).read_bytes()
-            return Reply(200, content, {**self._headers, "Content-Type": _FILES[path],
-                                        "Cache-Control": "private, max-age=3600"})
         if (match := _DOCUMENT.fullmatch(path)) and not query:
             name, number = match[1], int(match[2])
             if name in person.readable and self._library.exists(name):
