@@ -101,6 +101,22 @@ class InstallTests(unittest.TestCase):
         self.here.remove()
         self.assertFalse(self.folder.exists())
 
+    def test_removal_turns_automatic_updates_off_first(self):
+        self.version("one")
+        self.here.use("one")
+        timer = self.home / "update.timer"
+        with (patch.object(install, "DEFAULT_COMMAND", self.command),
+              patch.object(install, "TIMER", timer), patch.object(install, "run") as run):
+            self.here.remove()
+            run.assert_not_called()
+            self.version("one")
+            self.here.use("one")
+            timer.touch()
+            run.side_effect = lambda *words: self.assertTrue(self.command.exists())
+            self.here.remove()
+        run.assert_called_once_with(self.command, "schedule", "off")
+        self.assertFalse(self.command.exists())
+
     def test_a_failed_build_is_never_marked_complete(self):
         real = install.run
 

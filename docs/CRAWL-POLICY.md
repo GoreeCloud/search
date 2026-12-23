@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T03:56:00Z |
+| Last edited | 2026-12-23T04:05:00Z |
 | Format | UTF-8 Markdown |
 
 The `crawling` package decides whether, where and how fast a job may fetch. It contains no network client: a caller supplies a resolver and a transport. The `transports` package provides both, and is the only first-party code that may use the network.
@@ -34,6 +34,22 @@ A transport must connect only to `Destination.address`, use `Destination.host` f
 **Sitemaps.** When no linked page is left to visit, the crawler reads the sitemaps that robots.txt names, in XML, gzip or plain text, and the sitemaps they name in turn. The files pass the same scope, robots, address and pace checks as pages, except the path prefix. Their pages count as linked from a start page and stay subject to every rule. A file may hold 4 MiB, and at most 20,000 of its entries are used. `--max-sitemaps` sets how many are read; 0 or a depth of 0 turns them off. `lastmod` and priorities are ignored.
 
 **Changed pages only.** A collection remembers the `ETag` and `Last-Modified` values of its pages. The next crawl into it sends one of them, and a site that supports this answers "not modified" without sending the page. The crawler then follows the links it kept. `noindex` and `nofollow` in the header of that answer still count. Only the standard forms of both values are kept or sent. A site could use an `ETag` to recognize a returning crawler; the crawler already names itself in every request. `--refetch` sends nothing back and reads every page in full.
+
+## Scheduled updates
+```sh
+gc-search schedule add research https://www.example.org/ --every 1d --max-pages 100
+gc-search schedule
+gc-search update
+gc-search schedule on
+```
+A schedule entry is a crawl into one collection with an interval from 1 hour to 90 days. Nothing else is ever updated. Adding an entry shows its scope and limits and makes no request; adding the same collection again replaces it.
+
+- **One run per interval.** A run that reaches its limits goes on where it stopped at the next interval. A finished one starts again and asks only for changes. Give large sites more pages or a shorter interval.
+- **Off by default.** `schedule on` writes a systemd user timer that looks for due updates every hour. `schedule off` removes it. `gc-search update` runs what is due now, and `gc-search update COLLECTION` one collection at once.
+- **Failures are visible.** `gc-search schedule` names each failure with its reason and ends with status 1. `list` and `search` point to it. So does an update that is late, for example because the timer is off. A failed update is tried again after 6 hours, or sooner if its interval is shorter.
+- **Private.** The schedule is kept in `~/.config/goreecloud/search/schedule.json`. Results and unfinished progress are in `~/.local/state/goreecloud/search`. They hold addresses and content hashes, never page text. Addresses of deleted pages can stay there until the crawl is finished.
+
+The timer runs while you are signed in, or always when lingering is on for your account. Only one update runs at a time.
 
 ## Live crawls
 `transports.live.live_crawler` is the only supported way to build a crawler with network access. It denies three sets of addresses:

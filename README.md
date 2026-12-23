@@ -6,9 +6,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T03:56:00Z |
+| Last edited | 2026-12-23T04:05:00Z |
 | Format | UTF-8 Markdown |
 
 I direct development of an independent self-hosted search, crawling, scraping, indexing and research platform. The `gc-search` command crawls sites you name within strict safety rules, keeps the pages in private collections and searches them offline. Each page is read in a disposable sandboxed process. No API, server, UI or production deployment exists yet.
@@ -19,7 +19,7 @@ I direct development of an independent self-hosted search, crawling, scraping, i
 gc-search crawl https://www.example.org/ --into research
 gc-search search research "river bank"
 ```
-Only crawl sites you own or are permitted to crawl. A crawl needs the private operator file described in the [crawl policy](docs/CRAWL-POLICY.md). Add `--plan` to see its scope and limits without any request, and press Ctrl+C once to stop and keep what was read. With `--output REPORT`, a stopped crawl can go on later with `--resume REPORT`. Crawling a site into the same collection again asks only for pages that changed. The [document library](docs/LIBRARY.md) page describes collections, search and measured performance.
+Only crawl sites you own or are permitted to crawl. A crawl needs the private operator file described in the [crawl policy](docs/CRAWL-POLICY.md). Add `--plan` to see its scope and limits without any request, and press Ctrl+C once to stop and keep what was read. With `--output REPORT`, a stopped crawl can go on later with `--resume REPORT`. Crawling a site into the same collection again asks only for pages that changed, and `gc-search schedule` does that for the collections you choose. The [document library](docs/LIBRARY.md) page describes collections, search and measured performance.
 
 ## Local development
 Linux x86_64, CPython 3.12 qualification only. In a disposable virtual environment, install the hash-locked binary dependencies, then run tests:

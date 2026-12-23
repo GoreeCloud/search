@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.9 |
+| Internal document revision | rev.10 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T03:56:00Z |
+| Last edited | 2026-12-23T04:05:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — scheduled updates (unreleased)
+Added `gc-search schedule` and `gc-search update`. Only collections added to the schedule are ever updated, each with its own interval, scope and limits. A run that reaches its limits goes on the next time. `schedule on` writes a restricted systemd user timer that looks for due updates every hour; it is off by default. Failed and missing updates are shown by `schedule`, `list` and `search`. Options of `crawl` must now be written in full. Removing the program turns the timer off first.
 
 ## 2026-12-22 — continued crawls, sitemaps and changed pages (unreleased)
 `crawl --resume REPORT` goes on where an earlier crawl stopped, without asking for finished pages again. Sitemaps named in robots.txt are read in the sandboxed worker once no linked page is left. A crawl into a collection asks only for pages that changed since they were kept, using their `ETag` or `Last-Modified` value; `--refetch` reads everything. Collections keep these values and page links in an additional table, and earlier versions can still use such collections. Reports have additional fields and the same schema name.

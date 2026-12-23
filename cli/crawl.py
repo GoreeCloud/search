@@ -11,6 +11,7 @@ import signal
 import sqlite3
 import sys
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,7 +38,7 @@ def _url(value: str) -> CrawlUrl:
 
 def _parser(prog: str, settings: Settings) -> argparse.ArgumentParser:
     defaults = CrawlLimits()
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__, allow_abbrev=False)
     parser.add_argument("start", nargs="*", type=_url, metavar="URL",
                         help="page to start from; only the hosts named here are crawled")
     parser.add_argument("--resume", type=Path, metavar="REPORT",
@@ -120,7 +121,8 @@ def _summary(report: CrawlReport) -> str:
             + (f"\nSkipped: {skipped}." if skipped else ""))
 
 
-def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl") -> int:
+def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl",
+         on_report: Callable[[dict[str, object]], None] = lambda report: None) -> int:
     try:
         settings = read_settings()
     except SettingsError as error:
@@ -209,7 +211,9 @@ def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl
                     for number in (signal.SIGINT, signal.SIGTERM)}
         began = datetime.now(UTC)
         report = crawler.run([url.url for url in options.start], earlier)
-        document = _document(report, options.start, scope, limits, began, earlier)
+        document = json.loads(json.dumps(
+            _document(report, options.start, scope, limits, began, earlier)))
+        on_report(document)
         if output is not None:
             with os.fdopen(output, "w", encoding="utf-8") as file:
                 output = None
@@ -217,7 +221,7 @@ def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl
             saved = True
             _say(f"Report: {options.output}")
         if collection is not None:
-            changes = asdict(collection.add(to_harvest(json.loads(json.dumps(document)))))
+            changes = asdict(collection.add(to_harvest(document)))
             _say(f"Collection {options.into}: "
                  + ", ".join(f"{count} {kind}" for kind, count in changes.items()))
     except KeyboardInterrupt:
