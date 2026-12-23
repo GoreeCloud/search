@@ -22,7 +22,7 @@ LOCKS = ("engines/trafilatura/requirements-linux-x86_64.lock",
          "crawling/requirements-linux-x86_64.lock")
 UNITS = Path.home() / ".config/systemd/user"
 PARTS = {"goreecloud-search-update.timer": "schedule", "goreecloud-search-api.service": "api",
-         "goreecloud-search-site.service": "site"}
+         "goreecloud-search-site.service": "site", "goreecloud-search-jobs.path": "jobs"}
 DEFAULT_COMMAND = Path.home() / ".local/bin/gc-search"
 MARK = "# Installed by GoreeCloud Search scripts/install.py"
 LAUNCHER = f"""#!/bin/sh

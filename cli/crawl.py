@@ -122,7 +122,9 @@ def _summary(report: CrawlReport) -> str:
 
 
 def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl",
-         on_report: Callable[[dict[str, object]], None] = lambda report: None) -> int:
+         on_report: Callable[[dict[str, object]], None] = lambda report: None,
+         on_outcome: Callable[[Outcome], None] = lambda outcome: None,
+         cancelled: Callable[[], bool] = lambda: False) -> int:
     try:
         settings = read_settings()
     except SettingsError as error:
@@ -177,6 +179,7 @@ def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl
 
     def progress(outcome: Outcome) -> None:
         _say(f"{outcome.status or '---'} {outcome.reason} {outcome.url}")
+        on_outcome(outcome)
 
     collection: Collection | None = None
 
@@ -186,7 +189,7 @@ def main(arguments: list[str] | None = None, *, prog: str = "python -m cli.crawl
     try:
         crawler = live_crawler(scope, options.operator_networks.expanduser(),
                                address_lookup=options.address_lookup, limits=limits,
-                               known=known, cancelled=lambda: bool(stopping),
+                               known=known, cancelled=lambda: bool(stopping) or cancelled(),
                                progress=progress)
     except (NotReady, RuntimeError) as error:
         _say(str(error))

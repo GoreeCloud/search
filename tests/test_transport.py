@@ -510,8 +510,8 @@ class NetworkBoundaryTests(unittest.TestCase):
                      # These may listen. They can do that and nothing else.
                      "serving/http.py": listening, "api/server.py": listening,
                      "webapp/server.py": listening}
-        for folder in ("adapters", "api", "cli", "crawling", "federation", "library", "serving",
-                       "webapp", "workers"):
+        for folder in ("adapters", "api", "cli", "crawling", "crawls", "federation", "library",
+                       "serving", "webapp", "workers"):
             for path in (ROOT / folder).glob("*.py"):
                 allowed = permitted.get(f"{folder}/{path.name}", set())
                 for node in ast.walk(ast.parse(path.read_text())):

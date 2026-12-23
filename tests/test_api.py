@@ -31,7 +31,8 @@ from test_library import LATE, record
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = json.loads(CONTRACT.read_text())
 MARKUP = "<script>alert(1)</script> & river \u2028 \u202e caf\u00e9 \U0001f33f"
-TYPES = {"object": dict, "array": list, "string": str, "integer": int, "null": type(None)}
+TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool,
+         "null": type(None)}
 
 
 def mismatch(value, schema, at="$"):
@@ -134,7 +135,8 @@ class ContractTests(ApiCase):
                      for path, item in SPEC["paths"].items() for method in item
                      if method != "parameters"}
         served = {(method, pattern.pattern.replace("\\", "")
-                   .replace("([a-z0-9-]{1,63})", "x").replace("([1-9][0-9]{0,17})", "x"))
+                   .replace("([a-z0-9-]{1,63})", "x").replace("([1-9][0-9]{0,17})", "x")
+                   .replace("([0-9a-f]{32})", "x"))
                   for pattern, method, _ in self.api._routes}
         self.assertEqual(described, served)
         self.assertEqual(SPEC["security"], [{"key": []}])

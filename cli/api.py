@@ -11,9 +11,11 @@ from pathlib import Path
 from api.keys import KeyFile, KeysError
 from api.operations import Api
 from api.server import ADDRESS, DEFAULT_PORT, Server, hosts, is_serving
+from cli import jobs
 from cli.settings import SettingsError, read_settings
 from cli.units import RESTRICTIONS, UnitError, Units
 from cli.web import web_search
+from crawls.queue import QueueError
 from library.store import Library, LibraryError
 
 START_CHECKS = 60
@@ -56,8 +58,11 @@ def _parser() -> argparse.ArgumentParser:
         dest="action", required=True)
     add = keys.add_parser("add", help="Make a key and show it once.")
     add.add_argument("name")
-    add.add_argument("--read", action="append", required=True, metavar="COLLECTION",
+    add.add_argument("--read", action="append", default=[], metavar="COLLECTION",
                      help="a collection the key may read; repeat it for more")
+    add.add_argument("--crawl", action="append", default=[], metavar="COLLECTION",
+                     help="a collection it may crawl public sites into, which may be new; "
+                          "this does not include reading")
     add.add_argument("--web", action="store_true",
                      help="also let it search the web through the service in the settings")
     add.add_argument("--output", type=Path, metavar="FILE",
@@ -70,20 +75,22 @@ def _library() -> Library:
     return Library(Path(read_settings().collections).expanduser())
 
 
-def _add(keys: KeyFile, name: str, collections: list[str], web: bool,
+def _add(keys: KeyFile, name: str, collections: list[str], crawl: list[str], web: bool,
          output: Path | None) -> None:
     library = _library()
-    for collection in collections:
-        if not library.exists(collection):
+    if not (collections or crawl):
+        raise KeysError("Name a collection with --read or --crawl.")
+    for collection in (*crawl, *collections):  # This also refuses unusable names.
+        if not library.exists(collection) and collection not in crawl:
             raise LibraryError(f"There is no collection named {collection}.")
     if output is None:
-        print(keys.add(name, collections, web=web))
+        print(keys.add(name, collections, web=web, crawl=crawl))
         print("Keep this key safe. It cannot be shown again.", file=sys.stderr)
         return
     descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as file:
         try:
-            file.write(keys.add(name, collections, web=web))
+            file.write(keys.add(name, collections, web=web, crawl=crawl))
         except BaseException:
             output.unlink()
             raise
@@ -92,7 +99,8 @@ def _add(keys: KeyFile, name: str, collections: list[str], web: bool,
 
 def _run(keys: KeyFile, port: int, revision: str | None) -> int:
     asked: list[int] = []
-    api = Api(_library(), keys, hosts(port), revision=revision, web=web_search(read_settings()))
+    api = Api(_library(), keys, hosts(port), revision=revision, web=web_search(read_settings()),
+              crawls=jobs.queue(), crawls_are_on=jobs.UNITS.are_on)
     with Server(api, port) as server:
         # The handler only takes a note. An exception raised in it can get lost,
         # and the service would then ignore that it was asked to stop.
@@ -117,9 +125,11 @@ def _wait(port: int) -> None:
 
 def _show(keys: KeyFile) -> None:
     print(f"The API is {'on' if UNITS.are_on() else 'off'} in the background.")
-    for name, collections, web, added_at in keys.entries():
-        print(f"{name}  may read {', '.join(collections)}{' and search the web' if web else ''}"
-              f"  added {added_at[:10]}")
+    for access, added_at in keys.entries():
+        rights = [f"{verb} {', '.join(sorted(names))}" for verb, names in
+                  (("read", access.collections), ("crawl into", access.crawl)) if names]
+        rights += ["search the web"] if access.web else []
+        print(f"{access.name}  may {' and '.join(rights)}  added {added_at[:10]}")
     if not keys.entries():
         print("There are no keys, so nothing can be read.")
 
@@ -138,13 +148,14 @@ def main(arguments: list[str], *, revision: str | None = None) -> int:
             UNITS.turn_off()
             print("The API is off. Keys are kept.")
         elif options.command == "key" and options.action == "add":
-            _add(keys, options.name, options.read, options.web, options.output)
+            _add(keys, options.name, options.read, options.crawl, options.web, options.output)
         elif options.command == "key":
             keys.remove(options.name)
+            jobs.queue().cancel_all(options.name)
             print(f"The key {options.name} no longer works.")
         else:
             _show(keys)
-    except (KeysError, LibraryError, SettingsError, UnitError) as error:
+    except (KeysError, LibraryError, QueueError, SettingsError, UnitError) as error:
         print(error, file=sys.stderr)
         return 2
     except OSError as error:
