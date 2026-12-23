@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T13:00:00Z |
+| Last edited | 2026-12-23T17:07:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -68,6 +68,11 @@ gc-search jobs on
 - The websites and their pages are in the named collection, which may be new. Everybody with the same collection shares its websites; `--read` with it lets somebody search them without changing them. Each collection can have 50 websites, and 10 may wait at a time.
 - `gc-search jobs` shows these crawls as `websites:COLLECTION`. When nobody may choose websites for a collection any more, its crawls are cancelled and the pages stay.
 - Only add websites that you may copy for yourself.
+
+## Introduction and tips
+The first visit leads to an introduction of two or three steps. "Skip", "Close the introduction" and the first search all end it. Results and "My websites" each show one tip until "Got it" is pressed. "Show them again" under Help starts over.
+
+A search opened with `?q=` comes first; the introduction then waits for the next visit without words. What an account has seen is in `~/.local/state/goreecloud/search/seen.json`: its identifier and up to three fixed names. If that file cannot be used, nothing is shown and searching goes on.
 
 ## Rules
 - Text from websites is shown as text. The page allows no script, no frames and no content from elsewhere.

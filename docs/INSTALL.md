@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T16:32:00Z |
+| Last edited | 2026-12-23T17:07:00Z |
 | Format | UTF-8 Markdown |
 
 Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 or 3.13 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network by default, and nothing runs in the background unless you turn on [scheduled updates](CRAWL-POLICY.md) the [API](API.md), which other devices cannot reach, or the [web page](WEB-PAGE.md).
@@ -64,6 +64,6 @@ Collections are ordinary files, one per collection, and are not encrypted by Sea
 | `~/.local/opt/goreecloud/search` | Program versions |
 | `~/.local/bin/gc-search` | The command |
 | `~/.config/goreecloud/search` | Settings, the operator file, the schedule, hashes of API keys and the people who may use the page |
-| `~/.local/state/goreecloud/search` | Results and progress of scheduled updates, and the crawls that programs asked for |
+| `~/.local/state/goreecloud/search` | Results and progress of scheduled updates, the crawls that programs asked for, and which tips people have seen |
 | `~/.config/systemd/user/goreecloud-search-*` | The timer, the API service, the page service and the crawls for programs, only while they are on |
 | `~/.local/share/goreecloud/search` | Collections |

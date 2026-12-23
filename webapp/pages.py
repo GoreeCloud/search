@@ -14,6 +14,7 @@ from federation.search import Findings
 from library.records import Record
 from library.websites import Saved
 from webapp.people import Person
+from webapp.seen import RESULTS, WEBSITES
 from webapp.websites import MAX_PAGES, Shown
 
 HELP_ADDRESS = "https://github.com/GoreeCloud/search/issues"
@@ -98,6 +99,61 @@ def start(person: Person, service: str | None) -> bytes:
 <p class="soft">{told}</p></div>""", person)
 
 
+def _steps(person: Person, service: str | None) -> list[tuple[str, str]]:
+    """The introduction for what this person may do: headings and what is below them."""
+    web = service if person.web else None
+    both = web and person.readable
+    if web:
+        about = (f"""<p>Search the web{' and the pages you keep, in one list' if both else ''}.</p>
+<p>Your words go to {_text(web)}, which passes them to search engines such as Google. They see that
+server, not you. Search itself keeps no history.</p>""")
+    else:
+        about = """<p>Find things in the pages that are saved for you.</p>
+<p>Your words are sent nowhere, and Search keeps no history.</p>"""
+    steps = [("Welcome to Search", about)]
+    alone = ("choose \u201cOnly my pages\u201d below the search box. That sends nothing anywhere"
+             if both else "use the search box")
+    if person.websites:
+        steps.append(("Keep what you need often", f"""<p>Is there a manual or a blog you look things
+up in? Enter its address under <a href="/websites">My websites</a>, and Search saves its text for
+you.</p>
+<p>To search only what is saved, {alone}. It works even when the website is offline.</p>"""))
+    elif both:
+        steps.append(("Search only your own pages", f"<p>To search only what is saved, {alone}.</p>"))
+    steps.append(("Try it", f"""<p>Put words in <kbd>"quotation marks"</kbd> to keep them together, and
+write <kbd>-word</kbd> to leave a word out.</p>
+{_form('', EVERYTHING, person, service, focus=True)}"""))
+    return steps
+
+
+def introduction(person: Person, service: str | None, number: int) -> bytes | None:
+    """One step of the introduction, or ``None`` when there are fewer."""
+    steps = _steps(person, service)
+    if number > len(steps):
+        return None
+    heading, content = steps[number - 1]
+    is_last = number == len(steps)
+    back = f'<a class="button" href="/introduction/{number - 1}">Back</a>' if number > 1 else ""
+    on = "" if is_last else (
+        f'<a class="button primary" href="/introduction/{number + 1}">Next</a>')
+    return _page(f"{heading}, step {number} of {len(steps)}", f"""<div class="introduction">
+<p class="soft">Step {number} of {len(steps)}</p>
+<h1>{heading}</h1>
+{content}
+<div class="actions">{on}{back}<form method="post" action="/introduction/done">
+<button class="quiet" type="submit">{'Close the introduction' if is_last else 'Skip'}</button>
+</form></div></div>""", person)
+
+
+def _tip(name: str, text: str, back: str) -> str:
+    """A hint next to what it is about, until the person closes it."""
+    return f"""<aside class="note tip" aria-label="Tip"><p><strong>Tip:</strong> {text}</p>
+<form method="post" action="/introduction/tip"><input type="hidden" name="name" value="{name}">
+<input type="hidden" name="back" value="{escape(back)}">
+<button class="quiet" type="submit" aria-label="Got it, close this tip">Got it</button></form></aside>
+"""
+
+
 def _collection(person: Person, name: str) -> str:
     return "my websites" if name == person.websites else _text(name)
 
@@ -118,7 +174,8 @@ def _result(person: Person, found: Found) -> str:
 
 
 def results(person: Person, service: str | None, query: str, where: str, page: int,
-            findings: Findings) -> bytes:
+            findings: Findings, *, tip_at: str | None = None) -> bytes:
+    """The list. ``tip_at`` is its own address, to show the tip there."""
     notes, quiet = [], ""
     if findings.web_failure:
         notes.append("<strong>The web could not be searched.</strong> "
@@ -132,6 +189,10 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
     count = len(findings.results)
     heading = (f"{count} result{'' if count == 1 else 's'}" + (f", page {page}" if page > 1 else "")
                if count else "Nothing found")
+    tip = _tip(RESULTS, "The labels below a result say where it was found."
+               + (" \u201cMy page\u201d opens the text that Search saved." if person.readable else "")
+               + " After you open a result, go back in your browser to return to this list.",
+               tip_at) if tip_at and count else ""
     more = ""
     if findings.next_page:
         more = f"""<form method="post" action="/">
@@ -145,7 +206,7 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
     return _page("Results", f"""{_form(query, where, person, service)}
 <section aria-labelledby="found"><h1 id="found" class="soft">{heading}</h1>
 {''.join(f'<p class="note" role="status">{note}</p>' for note in notes)}
-{quiet}{listed}
+{quiet}{tip}{listed}
 {more}</section>""", person)
 
 
@@ -225,8 +286,11 @@ def _website(shown: Shown, can_read: bool) -> str:
 
 
 def websites(person: Person, chosen: list[Shown], can_read: bool, typed: str = "",
-             wrong: str = "") -> bytes:
+             wrong: str = "", *, tip: bool = False) -> bytes:
     """The websites a person keeps, and a form to add one."""
+    hint = _tip(WEBSITES, "Reading a website takes a few minutes, one page after another. You can"
+                " leave this page meanwhile. \u201cRead again\u201d later brings a copy up to date.",
+                "/websites") if tip and can_read else ""
     error = (f'<p id="wrong" class="note bad" role="alert"><strong>This did not work.</strong> '
              f"{_text(wrong)}</p>" if wrong else "")
     form = f"""<form class="search" method="post" action="/websites/add">
@@ -248,7 +312,7 @@ yourself.</p></form>""" if can_read else (
 <p>Choose websites that Search keeps a copy of, such as a manual or a blog you like. You can then
 search their text with \u201cOnly my pages\u201d, without Google and even when they are
 offline.</p>
-{error}{form}
+{error}{form}{hint}
 <section aria-labelledby="kept"><h2 id="kept">Kept for you</h2>
 {again}{listed}</section>""", person)
 
@@ -282,10 +346,15 @@ website itself stays as it is.</p>
 <a class="button" href="/websites">Keep it</a></div></form>""", person)
 
 
-def explain(person: Person, service: str | None) -> bytes:
+def explain(person: Person, service: str | None, *, guided: bool = False) -> bytes:
     collections = ", ".join(_collection(person, name) for name in person.readable) or "none"
     about = _ABOUT_WEBSITES if person.websites else ""
     web = (f"yes, through {_text(service)}" if service and person.web else "no")
+    again = """<section><h2>Introduction and tips</h2>
+<p>Search remembers which of them you have seen.</p>
+<form method="post" action="/introduction/again"><button class="quiet" type="submit">Show them
+again</button></form></section>
+""" if guided else ""
     return _page("Help", f"""<h1>Help</h1>
 <section><h2>Finding things</h2><p>All words must appear in your own pages, except small ones like
 \u201chow\u201d and \u201cthe\u201d. Use
@@ -299,7 +368,7 @@ you can go back, it remembers your results for an hour at most, in memory only a
 you.</p></section>
 <section><h2>What you may search</h2><dl><dt>My pages</dt><dd>{collections}</dd>
 <dt>The web</dt><dd>{web}</dd></dl></section>
-<section><h2>Something is wrong</h2><p>Report a problem at
+{again}<section><h2>Something is wrong</h2><p>Report a problem at
 <a href="{HELP_ADDRESS}" rel="noopener noreferrer">the project page</a>. It is public, so leave out
 names, searches and anything else that is private.</p></section>""", person)
 

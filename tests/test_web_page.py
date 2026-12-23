@@ -27,6 +27,7 @@ from test_library import LATE, record
 from test_web_search import FakeService, web
 from webapp.application import WebPage
 from webapp.people import People, PeopleError
+from webapp.seen import INTRODUCTION, Seen
 from webapp.server import Server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -610,6 +611,15 @@ class CommandTests(PageCase):
                           ("person",), ("run",), ("on", "--socket", "x")):
             self.assertEqual(self.run_site(*arguments), 2)
         self.assertEqual(self.run_site("person", "remove", "ann"), 0)
+
+    def test_removing_a_person_forgets_what_they_have_seen(self):
+        seen = Seen(self.folder / ".local/state/goreecloud/search/seen.json")
+        for name, account in (("ann", ANN), ("ben", BEN)):
+            self.assertEqual(self.run_site("person", "add", name, "--account", account), 0)
+            seen.add(account, INTRODUCTION)
+        self.assertEqual(self.run_site("person", "remove", "ann"), 0)
+        self.assertFalse(seen.has(ANN, INTRODUCTION))
+        self.assertTrue(seen.has(BEN, INTRODUCTION))
 
     def test_the_background_service(self):
         self.assertEqual(self.run_site("on", *self.where), 2)
