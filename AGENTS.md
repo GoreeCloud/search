@@ -14,7 +14,7 @@ Use CPython 3.12 or 3.13 on Linux x86_64 with both hash-locked requirement files
 - `library/` never uses the network. Keep each collection in its own file, and change pages and index in one transaction.
 - Send a query to another computer only through `transports/provider.py`, and only for `gc-search web`, `/v1/web/search` and the web page. Nothing else may.
 - Write HTML only in `webapp/pages.py` and pass everything that varies through `_text` or `escape`. Never add script. Never give the web page a network address.
-- What listens never crawls: it only writes to `crawls/queue.py`. Every crawl in the background holds the lock of `cli/background.py`.
+- What listens never crawls: it only writes to `crawls/queue.py`. Every change on the web page needs a form that this page has sent. Every crawl in the background holds the lock of `cli/background.py`.
 - Change `api/openapi.json` before the API. Within version 1 only add. Never make the listening address a setting.
 - Never put user input into an FTS5 expression except through `library.query.to_expression`.
 - Read untrusted documents only through `workers.client.IsolatedReader`. `crawling.reading.read_document` and `crawling.sitemap.read_sitemap` are for the worker and for tests.

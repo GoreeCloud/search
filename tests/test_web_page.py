@@ -307,7 +307,7 @@ class AccessibilityTests(PageCase):
                 self.assertEqual(outline.all("a")[0]["href"], "#content")
                 labelled = {a.get("for") for a in outline.all("label")}
                 for field in outline.all("input"):
-                    if field["type"] == "search":
+                    if field["type"] in ("search", "text"):
                         self.assertIn(field["id"], labelled)
                 self.assertTrue(all("alt" in image for image in outline.all("img")))
                 self.assertNotIn("user-scalable", outline.all("meta")[1]["content"])
@@ -335,7 +335,7 @@ class AccessibilityTests(PageCase):
                 ("text", "canvas", 7), ("text", "surface", 7), ("text-soft", "canvas", 4.5),
                 ("brand", "canvas", 4.5), ("on-brand", "brand", 4.5), ("positive", "canvas", 4.5),
                 ("on-brand-container", "brand-container", 4.5), ("warning", "surface", 4.5),
-                ("negative", "surface", 4.5), ("outline", "canvas", 3), ("focus-ring", "canvas", 3),
+                ("negative", "surface", 4.5), ("outline", "canvas", 3), ("negative", "canvas", 4.5), ("focus-ring", "canvas", 3),
             ):
                 first, second = sorted((luminance(theme[f"--gc-{front}"]),
                                         luminance(theme[f"--gc-{back}"])))

@@ -1,4 +1,4 @@
-"""Who may use the web page, and what each person may read.
+"""Who may use the web page, and what each person may do.
 
 People sign in elsewhere. Search only learns the fixed identifier of the
 account, and serves nobody who is not listed here, even after a valid sign-in.
@@ -30,6 +30,12 @@ class Person:
     account: str
     collections: tuple[str, ...]
     web: bool
+    websites: str | None = None  # The collection for websites this person chooses.
+
+    @property
+    def readable(self) -> tuple[str, ...]:
+        """Every collection that this person may read."""
+        return tuple(dict.fromkeys((*self.collections, *filter(None, (self.websites,)))))
 
 
 class People:
@@ -56,12 +62,13 @@ class People:
 
     @staticmethod
     def _person(name: str, entry: Any) -> Person:
-        collections = entry["collections"]
+        collections, websites = entry["collections"], entry.get("websites")
         if not (_NAME.fullmatch(name) and _ACCOUNT.fullmatch(entry["account"])
                 and type(collections) is list and type(entry["web"]) is bool
-                and all(type(item) is str for item in collections)):
+                and all(type(item) is str for item in collections)
+                and (websites is None or _NAME.fullmatch(websites))):
             raise ValueError("it is damaged")
-        return Person(name, entry["account"], tuple(collections), entry["web"])
+        return Person(name, entry["account"], tuple(collections), entry["web"], websites)
 
     def recognize(self, account: str) -> Person | None:
         return next((person for person in self.everyone() if person.account == account), None)
@@ -71,22 +78,27 @@ class People:
         content = {"schema": SCHEMA, "saved_at": datetime.now(UTC).isoformat(timespec="seconds"),
                    "people": {person.name: {"account": person.account,
                                             "collections": list(person.collections),
-                                            "web": person.web} for person in people}}
+                                            "web": person.web, "websites": person.websites}
+                              for person in people}}
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self._path.parent,
                                          prefix=f".{self._path.name}.", delete=False) as file:
             json.dump(content, file, indent=1)
         os.replace(file.name, self._path)
 
-    def add(self, name: str, account: str, collections: Iterable[str], *, web: bool) -> None:
+    def add(self, name: str, account: str, collections: Iterable[str], *, web: bool,
+            websites: str | None = None) -> None:
         """Add a person, or replace what they may do."""
         if not _NAME.fullmatch(name):
             raise PeopleError("A name uses a-z, 0-9 and inner hyphens.")
         if not _ACCOUNT.fullmatch(account):
             raise PeopleError("This is not the identifier of an account.")
+        if websites is not None and not _NAME.fullmatch(websites):
+            raise PeopleError("A collection name uses a-z, 0-9 and inner hyphens.")
         others = [person for person in self.everyone() if person.name != name]
         if any(person.account == account for person in others):
             raise PeopleError("This account is already listed under another name.")
-        self._write([*others, Person(name, account, tuple(sorted(set(collections))), web)])
+        self._write([*others, Person(name, account, tuple(sorted(set(collections))), web,
+                                     websites)])
 
     def remove(self, name: str) -> None:
         everyone = self.everyone()

@@ -5,13 +5,16 @@ as text, never as markup, and the pages allow no script at all.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from html import escape
 from string import Template
 
 from federation.merge import Found
 from federation.search import Findings
 from library.records import Record
+from library.websites import Saved
 from webapp.people import Person
+from webapp.websites import MAX_PAGES, Shown
 
 HELP_ADDRESS = "https://github.com/GoreeCloud/search/issues"
 SIGN_OUT = "/outpost.goauthentik.io/sign_out"
@@ -40,7 +43,7 @@ $content
 </body>
 </html>
 """)
-_NAVIGATION = Template("""<nav aria-label="Pages"><a href="/help">Help</a>
+_NAVIGATION = Template("""<nav aria-label="Pages">$websites<a href="/help">Help</a>
 <a href="$sign_out">Sign out</a></nav>
 """)
 
@@ -51,7 +54,9 @@ def _text(value: str) -> str:
 
 
 def _page(title: str, content: str, person: Person | None) -> bytes:
-    navigation = _NAVIGATION.substitute(sign_out=SIGN_OUT) if person else ""
+    navigation = _NAVIGATION.substitute(
+        sign_out=SIGN_OUT, websites='<a href="/websites">My websites</a>\n' if person.websites
+        else "") if person else ""
     footer = (f"Signed in as {_text(person.name)}. " if person else "") + (
         "Search keeps no history of what you look for.")
     return _FRAME.substitute(title=f"{_text(title)} \u2013 GoreeCloud Search",
@@ -62,7 +67,7 @@ def _page(title: str, content: str, person: Person | None) -> bytes:
 def _form(query: str, where: str, person: Person, service: str | None, *,
           focus: bool = False) -> str:
     choice = ""
-    if service and person.web and person.collections:
+    if service and person.web and person.readable:
         def option(value: str, label: str) -> str:
             checked = " checked" if value == where else ""
             return (f'<label><input type="radio" name="where" value="{value}"{checked}>'
@@ -84,7 +89,7 @@ def start(person: Person, service: str | None) -> bytes:
     if service and person.web:
         told = (f"To search the web, your words go to {_text(service)}, which passes them to"
                 " search engines such as Google. They see that server, not you.")
-        if person.collections:
+        if person.readable:
             told += " \u201cOnly my pages\u201d sends nothing anywhere."
     else:
         told = "You search saved pages only. Your words are sent nowhere."
@@ -93,12 +98,16 @@ def start(person: Person, service: str | None) -> bytes:
 <p class="soft">{told}</p></div>""", person)
 
 
-def _result(found: Found) -> str:
+def _collection(person: Person, name: str) -> str:
+    return "my websites" if name == person.websites else _text(name)
+
+
+def _result(person: Person, found: Found) -> str:
     title = _text(found.title) or "(no title)"
     shown = _text(found.url.partition("://")[2])
     sources = "".join(
         f'<a href="/pages/{escape(source.name)}/{source.document}">My page in '
-        f"{_text(source.name)}</a>" if source.kind == "collection"
+        f"{_collection(person, source.name)}</a>" if source.kind == "collection"
         else f"<span>Web: {_text(source.name)}</span>" for source in found.sources)
     published = (f' <span class="soft">\u00b7 {_text(found.published_at[:10])}</span>'
                  if found.published_at else "")
@@ -118,8 +127,8 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
         quiet = (f'<p class="soft" role="status">Did not answer: '
                  f"{', '.join(map(_text, findings.silent))}. The list may be shorter.</p>")
     if findings.unread:
-        notes.append(f"<strong>Not searched:</strong> "
-                     f"{', '.join(map(_text, findings.unread))} cannot be read now.")
+        unread = ", ".join(_collection(person, name) for name in findings.unread)
+        notes.append(f"<strong>Not searched:</strong> {unread} cannot be read now.")
     count = len(findings.results)
     heading = (f"{count} result{'' if count == 1 else 's'}" + (f", page {page}" if page > 1 else "")
                if count else "Nothing found")
@@ -130,7 +139,8 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
 <input type="hidden" name="where" value="{escape(where)}">
 <input type="hidden" name="page" value="{findings.next_page}">
 <button class="quiet" type="submit">More results</button></form>"""
-    listed = (f'<ol class="results">{"".join(map(_result, findings.results))}</ol>' if count
+    listed = (f'<ol class="results">{"".join(_result(person, found) for found in findings.results)}'
+              "</ol>" if count
               else "<p>Check the spelling, or use fewer or more general words.</p>")
     return _page("Results", f"""{_form(query, where, person, service)}
 <section aria-labelledby="found"><h1 id="found" class="soft">{heading}</h1>
@@ -146,21 +156,142 @@ def document(person: Person, collection: str, record: Record) -> bytes:
 <h1>{_text(record.title) or '(no title)'}</h1>
 <dl><dt>Address</dt><dd><a href="{address}" rel="noopener noreferrer">{address}</a></dd>
 <dt>Saved</dt><dd>{_text(record.fetched_at.replace('T', ' ')[:16])} UTC</dd>
-<dt>Collection</dt><dd>{_text(collection)}</dd></dl>
+<dt>Kept in</dt><dd>{_collection(person, collection)}</dd></dl>
 <p class="soft">This is the saved text of the page, not its current state.</p>
 <div class="text">{text}</div></article>""", person)
 
 
+_ABOUT_WEBSITES = """<section><h2>My websites</h2><p>Search can keep a copy of websites you
+choose. Another program on this server reads them, slowly and only where the website allows it.
+The website sees the server, not you. A copy stays as it was until you choose \u201cRead
+again\u201d.</p></section>
+"""
+_FAILURES = (
+    ("robots_disallowed", "The website does not allow programs to read this."),
+    ("robots_unavailable", "The website could not be reached. Check the address."),
+    ("http_error", "The website has no such page, or does not let programs in."),
+    ("no_text", "Search found no text. Some websites only show it to a browser."))
+
+
+def _date(moment: str) -> str:
+    day = datetime.fromisoformat(moment)
+    return f'<time datetime="{escape(moment)}">{day:%b} {day.day}, {day.year}</time>'
+
+
+def _state(shown: Shown, *, link: bool = True) -> str:
+    """Say in one line how a website stands."""
+    site, crawl = shown.website, shown.crawl
+    saved = f"{site.pages} page{'' if site.pages == 1 else 's'} saved"
+    if site.pages:
+        saved = f'<a href="/websites/{site.id}">{saved}</a>' if link else saved
+        saved += f", read {_date(site.read_at)}"
+    if crawl is None:
+        return saved
+    if crawl.ended_at is None:
+        now = ("Stopping" if crawl.cancel_requested else "Waiting to be read"
+               if crawl.state == "waiting" else f"Being read, {crawl.pages} so far")
+        return f"<strong>{now}</strong>" + (f" \u00b7 {saved}" if site.pages else "")
+    if crawl.state == "failed":
+        why = next((text for reason, text in _FAILURES if reason in crawl.outcomes),
+                   "The website could not be read. Try again later.")
+        return f'<strong class="wrong">{why}</strong>' + (
+            f" \u00b7 {saved}" if site.pages else "")
+    if crawl.state == "cancelled":
+        return f"{saved} \u00b7 stopped before the end"
+    if crawl.reason == "page_budget":
+        return f"{saved} \u00b7 the limit of {MAX_PAGES} pages for one website was reached"
+    return saved
+
+
+def _button(action: str, label: str, shown: Shown) -> str:
+    name = _text(shown.website.choice.name)
+    return (f'<form method="post" action="/websites/{action}">'
+            f'<input type="hidden" name="id" value="{shown.website.id}">'
+            f'<button class="quiet" type="submit"'
+            f' aria-label="{label}: {name}">{label}</button></form>')
+
+
+def _website(shown: Shown, can_read: bool) -> str:
+    choice = shown.website.choice
+    if shown.is_busy:
+        buttons = "" if shown.crawl.cancel_requested else _button("stop", "Stop", shown)
+    else:
+        buttons = ((_button("read", "Read again", shown) if can_read else "")
+                   + _button("remove", "Remove", shown))
+    return f"""<li><h3><a href="{escape(choice.start)}" rel="noopener noreferrer">\
+<bdi dir="ltr">{_text(choice.name.rstrip('/'))}</bdi></a></h3>
+<p>{_state(shown)}</p>
+<div class="actions">{buttons}</div></li>"""
+
+
+def websites(person: Person, chosen: list[Shown], can_read: bool, typed: str = "",
+             wrong: str = "") -> bytes:
+    """The websites a person keeps, and a form to add one."""
+    error = (f'<p id="wrong" class="note bad" role="alert"><strong>This did not work.</strong> '
+             f"{_text(wrong)}</p>" if wrong else "")
+    form = f"""<form class="search" method="post" action="/websites/add">
+<label for="address">Address of a website</label>
+<div class="box"><input id="address" name="address" type="text" inputmode="url"
+ value="{_text(typed)}" maxlength="2000" required autocomplete="off" autocapitalize="none"
+ spellcheck="false" aria-describedby="{'wrong ' if wrong else ''}about"\
+{' aria-invalid="true"' if wrong else ''}>
+<button type="submit">Add</button></div>
+<p id="about" class="soft">Search saves the page you enter and the pages below it, {MAX_PAGES} at
+most. For a whole website, enter its front page. Add only websites that you may copy for
+yourself.</p></form>""" if can_read else (
+        '<p class="note" role="status">Reading websites is turned off on this server.</p>')
+    again = ('<p><a href="/websites">Check again</a> to see how far it is.</p>'
+             if any(shown.is_busy for shown in chosen) else "")
+    listed = (f'<ul class="results">{"".join(_website(shown, can_read) for shown in chosen)}</ul>'
+              if chosen else "<p>There are none yet.</p>")
+    return _page("My websites", f"""<h1>My websites</h1>
+<p>Choose websites that Search keeps a copy of, such as a manual or a blog you like. You can then
+search their text with \u201cOnly my pages\u201d, without Google and even when they are
+offline.</p>
+{error}{form}
+<section aria-labelledby="kept"><h2 id="kept">Kept for you</h2>
+{again}{listed}</section>""", person)
+
+
+def website(person: Person, shown: Shown, saved: list[Saved]) -> bytes:
+    """The saved pages of one website."""
+    name = _text(shown.website.choice.name.rstrip("/"))
+    listed = "".join(
+        f'<li><a href="/pages/{escape(person.websites)}/{page.id}">'
+        f"{_text(page.title) or '(no title)'}</a>"
+        f'<br><span class="address"><bdi dir="ltr">{_text(page.url.partition("://")[2])}</bdi>'
+        "</span></li>" for page in saved)
+    return _page(name, f"""<h1>{name}</h1>
+<p>{_state(shown, link=False)}</p>
+<ul class="pages">{listed}</ul>
+<p><a href="/websites">Back to my websites</a></p>""", person)
+
+
+def removal(person: Person, shown: Shown) -> bytes:
+    """Ask before anything is deleted."""
+    site = shown.website
+    name = _text(site.choice.name.rstrip("/"))
+    many = f"its {site.pages} saved pages" if site.pages != 1 else "its saved page"
+    return _page("Remove a website", f"""<h1>Remove {name}?</h1>
+<p>Search deletes {many} for good. This cannot be undone, but you can add the website again. The
+website itself does not change.</p>
+<form method="post" action="/websites/remove"><input type="hidden" name="id" value="{site.id}">
+<input type="hidden" name="sure" value="yes">
+<div class="actions"><button type="submit">Remove</button>
+<a class="button" href="/websites">Keep it</a></div></form>""", person)
+
+
 def explain(person: Person, service: str | None) -> bytes:
-    collections = ", ".join(map(_text, person.collections)) or "none"
+    collections = ", ".join(_collection(person, name) for name in person.readable) or "none"
+    about = _ABOUT_WEBSITES if person.websites else ""
     web = (f"yes, through {_text(service)}" if service and person.web else "no")
     return _page("Help", f"""<h1>Help</h1>
 <section><h2>Finding things</h2><p>All words must appear in your own pages. Use
 <kbd>"quotation marks"</kbd> to keep words together and <kbd>-word</kbd> to leave a word out.</p>
 <p>Every result shows where it was found. \u201cMy page\u201d opens the text that Search
 saved.</p></section>
-<section><h2>Your privacy</h2><p>Searching the web sends your words to a server that passes them
-to search engines. They see that server, not you. Nothing about your own pages is sent.
+{about}<section><h2>Your privacy</h2><p>Searching the web sends your words to a server that passes
+them to search engines. They see that server, not you. Nothing about your own pages is sent.
 \u201cOnly my pages\u201d sends nothing. Search keeps no history and no log of your words, but
 your browser may remember them.</p></section>
 <section><h2>What you may search</h2><dl><dt>My pages</dt><dd>{collections}</dd>

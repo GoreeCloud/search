@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T07:00:00Z |
+| Last edited | 2026-12-23T11:30:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -55,15 +55,31 @@ search.example.org {
 If the sign-in service itself is behind a gateway that lets only known requests through, allow two more for this application, both by GET: `/application/o/authorize/` with this application's own client and return address, and `/application/o/APPLICATION/end-session/`. Without the second one, signing out works but ends on a refusal.
 `IDENTIFIER` is the value Authentik sends as `X-Authentik-Uid`. It never changes for an account, unlike a user name.
 
+## Websites that people choose
+With `--websites`, a person gets the page "My websites". They enter an address, and Search keeps a copy of the text that they can search with "Only my pages", without a search engine and even when the website is offline.
+```sh
+gc-search site person add alex --account IDENTIFIER --read research --web --websites alex-websites
+gc-search jobs on
+```
+- **The page never visits a website.** It only writes to the same private queue as the [API](API.md#crawls). `gc-search jobs` reads the website in a separate process, under every rule of the [crawl policy](CRAWL-POLICY.md): public addresses only, `robots.txt`, one request each second. Without `jobs on`, the page says that reading is turned off.
+- **What is kept:** the page entered and the pages below its folder, 100 at most, three links deep, for 15 minutes at most. `example.org` and `www.example.org` count as one website.
+- **Nothing is updated by itself.** "Read again" asks for what has changed.
+- **Removing** asks first, then deletes the pages, their words in the index and the record of the crawls. Pages that another chosen website also covers stay.
+- The websites and their pages are in the named collection, which may be new. Everybody with the same collection shares its websites; `--read` with it lets somebody search them without changing them. Each collection can have 50 websites, and 10 may wait at a time.
+- `gc-search jobs` shows these crawls as `websites:COLLECTION`. When nobody may choose websites for a collection any more, its crawls are cancelled and the pages stay.
+- Only add websites that you may copy for yourself.
+
 ## Rules
 - Text from websites is shown as text. The page allows no script, no frames and no content from elsewhere.
 - Words travel in the body of a request. `https://search.example.org/?q=words` also works, so that another application can open a search. Such words become part of the address, which browsers keep in their history. If the sign-in has expired, the sign-in service sees that address too.
-- A search that another website sends in the background is refused.
+- A search or a change that another website sends is refused.
 - "Only my pages" sends nothing to the web search service.
 - Each person has 300 requests and 30 searches in a minute.
 - Search keeps no history, no log of requests and nothing in the browser.
 
 ## Known limits
-- Collections cannot be made or changed on the page. Use the commands.
+- Other collections cannot be made or changed on the page. Use the commands.
+- The list does not refresh by itself while a website is being read. Use "Check again".
+- Websites that build their text with scripts give no text.
 - When a sign-in expires, the next search leads to the sign-in and then to an empty search box.
 - Screen readers have not been tested by people who use them.

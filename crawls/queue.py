@@ -191,6 +191,12 @@ class Queue:
         database.execute("UPDATE crawls SET cancel = 1, state = 'cancelled', reason = 'cancelled',"
                          f" ended_at = ? WHERE state = 'waiting' AND {which}", (_stamp(), *values))
 
+    def forget(self, crawls: list[Crawl]) -> None:
+        """Delete what is known about crawls that have ended."""
+        with self._changes() as database:
+            database.executemany("DELETE FROM crawls WHERE id = ? AND ended_at IS NOT NULL",
+                                 [(crawl.id,) for crawl in crawls])
+
     # What follows is for the crawler, which holds the lock of background crawls.
 
     def claim(self) -> Crawl | None:
