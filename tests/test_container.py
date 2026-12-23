@@ -34,7 +34,7 @@ class FileTests(unittest.TestCase):
         self.assertTrue(all((ROOT / name).exists() for name in listed))
 
     def test_restrictions_stay(self):
-        for line in ("read_only: true", "cap_drop: [ALL]", "no-new-privileges:true",
+        for line in ("\n    read_only: true\n", "cap_drop: [ALL]", "no-new-privileges:true",
                      "pids_limit: 64", "mem_limit: 1g", "/goreecloud/search, read_only: true"):
             self.assertIn(line, self.compose)
         self.assertEqual(self.compose.count("create_host_path: false"), 4)

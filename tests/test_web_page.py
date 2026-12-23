@@ -651,20 +651,32 @@ class CommandTests(PageCase):
                                            "https://search.example.com/"), 2)
         self.assertEqual(self.calls, [])
 
+    def visit(self, target):
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(5)
+            client.connect(str(self.path))
+            client.sendall(f"GET {target} HTTP/1.0\r\nHost: search.example.com\r\n"
+                           f"X-Authentik-Uid: {ANN}\r\n\r\n".encode())
+            received = b""
+            while part := client.recv(65_536):
+                received += part
+        return received
+
     def test_serving_until_stopped(self):
-        self.assertEqual(self.run_site("person", "add", "ann", "--account", ANN), 0)
+        self.assertEqual(self.run_site("person", "add", "ann", "--account", ANN,
+                                       "--websites", "chosen"), 0)
+        state = self.folder / ".local/state/goreecloud/search"
+        state.mkdir(parents=True, exist_ok=True)
         with subprocess.Popen([sys.executable, "-m", "cli.main", "site", "run",
                                *map(str, self.where)], cwd=ROOT, stderr=subprocess.PIPE,
                               text=True) as process:
             try:
                 self.assertIn("Serving https://search.example.com/", process.stderr.readline())
                 self.assertTrue(self.path.is_socket())
-                with socket.socket(socket.AF_UNIX) as client:
-                    client.settimeout(5)
-                    client.connect(str(self.path))
-                    client.sendall(b"GET / HTTP/1.0\r\nHost: search.example.com\r\n"
-                                   b"X-Authentik-Uid: " + ANN.encode() + b"\r\n\r\n")
-                    self.assertIn(b"Location: /introduction\r\n", client.recv(4096))
+                self.assertIn(b"Location: /introduction\r\n", self.visit("/"))
+                self.assertIn(b"turned off", self.visit("/websites"))
+                (state / "crawls.on").touch()  # As a page in a container learns it.
+                self.assertNotIn(b"turned off", self.visit("/websites"))
                 process.send_signal(signal.SIGTERM)
                 self.assertEqual((process.wait(timeout=10), process.stderr.read()), (0, ""))
             finally:
