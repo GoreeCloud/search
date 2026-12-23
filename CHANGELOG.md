@@ -4,10 +4,15 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.24 |
+| Internal document revision | rev.25 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T19:21:00Z |
+| Last edited | 2026-12-23T20:25:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — a sign-in page of its own, and searches from other apps (unreleased)
+Before signing in, people now see a page of Search with its icon and artwork and one button. Whoever is signed in already does not stop there. The search that somebody came with runs right after signing in. The web server needs changed rules for this; see `docs/WEB-PAGE.md`.
+
+Fixed: `/search?q=WORDS`, which GoreeCloud Launcher opens, led to "There is no such page". It searches now, and browsers can offer Search as a search engine through `/opensearch.xml`.
 
 ## 2026-12-23 — websites you open often (unreleased)
 People who keep websites can let Search add those they open often: a website opened on three different days within 30 is added to "My websites". It is off until a person turns it on. Only names of websites and days are remembered. Banks, health, mail, shopping, dating and adult websites, sign-in pages and very large platforms are left out by their names. A website that is removed does not come back, one that gives no page disappears again, and copies older than a week are read again when the website is opened. An add-on for Firefox can report names for websites opened outside of Search.
