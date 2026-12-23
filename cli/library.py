@@ -35,7 +35,7 @@ def _parser(prog: str, more: str, folder: str) -> argparse.ArgumentParser:
     command("list", "Show every collection.", collection=False)
     command("add", "Add the pages of crawl reports, creating the collection if needed."
             ).add_argument("reports", nargs="+", type=Path, metavar="REPORT")
-    search = command("search", "Find pages. All words must appear; use \"a phrase\", "
+    search = command("search", "Find pages. All words but small ones must appear; use \"a phrase\", "
                      "-exclude and begin*.")
     search.add_argument("words", nargs="*",
                         help="leave out to be asked; they then stay out of the shell history")

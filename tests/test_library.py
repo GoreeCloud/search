@@ -66,6 +66,21 @@ class SearchTests(LibraryCase):
             with self.subTest(query=query):
                 self.assertEqual(set(self.urls(self.collection, query)), expected)
 
+    def test_small_words_do_not_have_to_appear(self):
+        collection = self.open("drains", record(1, "Unclog a drain with hot water.", "Drains"),
+                               record(2, "How the river came to be. The WHO reports."),
+                               record(3, "Our IT department."))
+        for query, expected in {
+            "how to unclog a drain": {"1"}, "How do I unclog my drain?": {"1"},
+            "What\u2019s a drain": {"1"}, "what's a drain": {"1"},
+            '"how to" drain': set(), '"how" drain': set(), "HOW drain": set(),
+            "drain -a": set(), "how": {"2"}, "to be": {"2"}, "the who": {"2"},
+            "WHO water": set(), "who water": {"1"}, "WHO river": {"2"}, "drain it": set(),
+            "how river*": {"2"}, "how* drain": set(),
+        }.items():
+            with self.subTest(query=query):
+                self.assertEqual(set(self.urls(collection, query)), expected)
+
     def test_order_total_and_pages(self):
         self.assertEqual(self.urls(self.collection, "river"), ["2", "1"])
         found = self.collection.search("the", limit=1)
