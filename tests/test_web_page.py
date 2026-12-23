@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from dataclasses import replace
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
@@ -136,6 +137,15 @@ class AccessTests(PageCase):
                     self.assertNotIn(b"notes", reply.content.replace(asked_for, b""))
         self.assertEqual(self.ask("GET", "/", drop=("x-authentik-uid",)).status, 401)
         self.assertEqual(self.service.asked, [])
+
+    def test_engines_have_the_names_people_know(self):
+        hit = web("https://example.com/web")[0]
+        self.service.answer = WebAnswer((replace(hit, engines=("yahoo", "some<engine>")),),
+                                        ("google cse", "other"), ("asked too often", ""))
+        self.search("river")
+        for shown in ("Web: Yahoo", "Web: some<engine>",
+                      "Did not answer: Google (asked too often), other."):
+            self.assertIn(shown, self.text)
 
     def test_each_person_sees_only_their_collections(self):
         self.search("river")

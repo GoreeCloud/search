@@ -4,12 +4,14 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.25 |
+| Internal document revision | rev.26 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T20:25:00Z |
+| Last edited | 2026-12-23T21:56:00Z |
 | Format | UTF-8 Markdown |
 
 ## 2026-12-23 — a sign-in page of its own, and searches from other apps (unreleased)
+The page names search engines as people know them, such as Google instead of "google cse". The command keeps the names that the settings use.
+
 Before signing in, people now see a page of Search with its icon and artwork and one button. Whoever is signed in already does not stop there. The search that somebody came with runs right after signing in. The web server needs changed rules for this; see `docs/WEB-PAGE.md`.
 
 Fixed: `/search?q=WORDS`, which GoreeCloud Launcher opens, led to "There is no such page". It searches now, and browsers can offer Search as a search engine through `/opensearch.xml`.
