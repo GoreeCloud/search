@@ -26,7 +26,7 @@ class ScheduleCase(CommandCase):
         self.time = datetime(2026, 12, 22, 12, tzinfo=UTC)
         self.calls = []
         for target, stand_in in (("cli.schedule._now", lambda: self.time),
-                                 ("cli.schedule._systemctl",
+                                 ("cli.units.systemctl",
                                   lambda *words: self.calls.append(words) or "")):
             change = patch(target, new=stand_in)
             change.start()
@@ -278,7 +278,8 @@ class TimerTests(ScheduleCase):
         self.install()
         self.assertEqual(self.run_search("schedule", "on"), 0)
         self.assertEqual(self.calls, [("daemon-reload",),
-                                      ("enable", "--now", "goreecloud-search-update.timer")])
+                                      ("enable", "goreecloud-search-update.timer"),
+                                      ("restart", "goreecloud-search-update.timer")])
         self.assertTrue(all(unit.exists() for unit in self.units))
         self.assertIn("Automatic updates are on.", self.listing())
         self.assertEqual(self.run_search("schedule", "off"), 0)

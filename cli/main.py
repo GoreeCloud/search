@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from cli import crawl, library, schedule
+from cli import api, crawl, library, schedule
 
 REVISION_FILE = Path(__file__).resolve().parents[1] / "REVISION"
 ABOUT = """GoreeCloud Search, development version {revision}
@@ -16,7 +16,12 @@ other commands:
   crawl               Crawl sites into a collection; see 'gc-search crawl --help'.
   schedule            Choose collections to keep up to date, and see how that goes.
   update              Update the scheduled collections that are due.
+  api                 Let programs on this computer read chosen collections.
   version             Show the installed version and where to get help."""
+
+
+def _revision() -> str | None:
+    return REVISION_FILE.read_text().strip() if REVISION_FILE.exists() else None
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -24,10 +29,10 @@ def main(arguments: list[str] | None = None) -> int:
     if given[:1] == ["crawl"]:
         return crawl.main(given[1:], prog="gc-search crawl")
     if given in (["version"], ["--version"]):
-        revision = (REVISION_FILE.read_text().strip() if REVISION_FILE.exists()
-                    else "not installed (running from source)")
-        print(ABOUT.format(revision=revision))
+        print(ABOUT.format(revision=_revision() or "not installed (running from source)"))
         return 0
+    if given[:1] == ["api"]:
+        return api.main(given[1:], revision=_revision())
     if given[:1] in (["schedule"], ["update"]):
         return schedule.main(given[0], given[1:])
     if given[:1] in (["list"], ["search"]):

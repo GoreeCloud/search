@@ -20,7 +20,8 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1]
 LOCKS = ("engines/trafilatura/requirements-cp312-linux-x86_64.lock",
          "crawling/requirements-cp312-linux-x86_64.lock")
-TIMER = Path.home() / ".config/systemd/user/goreecloud-search-update.timer"
+UNITS = Path.home() / ".config/systemd/user"
+PARTS = {"goreecloud-search-update.timer": "schedule", "goreecloud-search-api.service": "api"}
 DEFAULT_COMMAND = Path.home() / ".local/bin/gc-search"
 MARK = "# Installed by GoreeCloud Search scripts/install.py"
 LAUNCHER = f"""#!/bin/sh
@@ -115,8 +116,10 @@ class Installation:
 
     def remove(self) -> None:
         self.check_command()
-        if self.command == DEFAULT_COMMAND and self.command.exists() and TIMER.exists():
-            run(self.command, "schedule", "off")  # It would only fail every hour.
+        if self.command == DEFAULT_COMMAND and self.command.exists():
+            for unit, part in PARTS.items():
+                if (UNITS / unit).exists():
+                    run(self.command, part, "off")  # It would only fail from now on.
         self.command.unlink(missing_ok=True)
         self.current.unlink(missing_ok=True)
         shutil.rmtree(self.versions, ignore_errors=True)

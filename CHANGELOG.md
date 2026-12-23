@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.10 |
+| Internal document revision | rev.11 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:05:00Z |
+| Last edited | 2026-12-23T04:50:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — search API (unreleased)
+Added version 1 of the API, defined in `api/openapi.json` before it was written: list collections, search, and return one page. It only reads, listens on `127.0.0.1` alone, and answers nothing without a key. Each key names the collections it may read; other collections look like missing ones. `gc-search api` makes and removes keys and runs the service, which is off by default. Collections can be opened for reading only, with a time limit. Removing the program turns the service off first.
 
 ## 2026-12-22 — scheduled updates (unreleased)
 Added `gc-search schedule` and `gc-search update`. Only collections added to the schedule are ever updated, each with its own interval, scope and limits. A run that reaches its limits goes on the next time. `schedule on` writes a restricted systemd user timer that looks for due updates every hour; it is off by default. Failed and missing updates are shown by `schedule`, `list` and `search`. Options of `crawl` must now be written in full. Removing the program turns the timer off first.

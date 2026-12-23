@@ -6,12 +6,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.9 |
+| Internal document revision | rev.10 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:05:00Z |
+| Last edited | 2026-12-23T04:50:00Z |
 | Format | UTF-8 Markdown |
 
-I direct development of an independent self-hosted search, crawling, scraping, indexing and research platform. The `gc-search` command crawls sites you name within strict safety rules, keeps the pages in private collections and searches them offline. Each page is read in a disposable sandboxed process. No API, server, UI or production deployment exists yet.
+I direct development of an independent self-hosted search, crawling, scraping, indexing and research platform. The `gc-search` command crawls sites you name within strict safety rules, keeps the pages in private collections and searches them offline. Each page is read in a disposable sandboxed process. A read-only [API](docs/API.md) serves programs on the same computer. No user interface, release or production deployment exists yet.
 
 ## Use it
 [Install](docs/INSTALL.md) the `gc-search` command, then:
