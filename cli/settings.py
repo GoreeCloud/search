@@ -36,6 +36,21 @@ class Settings:
     web_search_address: str | None = None  # Instead of asking DNS.
 
 
+def settings_from(values: dict[str, object]) -> Settings:
+    """Check values and fill in the defaults."""
+    known = {field.name for field in fields(Settings)}
+    for name, value in values.items():
+        if name not in known:
+            raise SettingsError(f"there is an unknown setting, {name}")
+        if type(value) is not str or not value:
+            raise SettingsError(f"{name} must be text in quotation marks")
+    if not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", values.get("web_language", "en")):
+        raise SettingsError("web_language must look like en or en-US")
+    if not re.fullmatch(f"{_ENGINE}(, ?{_ENGINE}){{0,9}}", values.get("web_engines", "x")):
+        raise SettingsError("web_engines must look like \"google cse, yahoo\"")
+    return Settings(**values)
+
+
 def read_settings() -> Settings:
     """Return the settings, or the defaults when there is no file."""
     path = Path(SETTINGS_FILE).expanduser()
@@ -45,14 +60,7 @@ def read_settings() -> Settings:
         return Settings()
     except (OSError, ValueError) as error:
         raise SettingsError(f"{path} cannot be read: {error}") from None
-    known = {field.name for field in fields(Settings)}
-    for name, value in values.items():
-        if name not in known:
-            raise SettingsError(f"{path} has an unknown setting: {name}")
-        if type(value) is not str or not value:
-            raise SettingsError(f"{path}: {name} must be text in quotation marks")
-    if not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", values.get("web_language", "en")):
-        raise SettingsError(f"{path}: web_language must look like en or en-US")
-    if not re.fullmatch(f"{_ENGINE}(, ?{_ENGINE}){{0,9}}", values.get("web_engines", "x")):
-        raise SettingsError(f"{path}: web_engines must look like \"google cse, yahoo\"")
-    return Settings(**values)
+    try:
+        return settings_from(values)
+    except SettingsError as error:
+        raise SettingsError(f"{path}: {error}") from None

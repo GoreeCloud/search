@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.18 |
+| Internal document revision | rev.19 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T13:00:00Z |
+| Last edited | 2026-12-23T16:32:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — guided first setup (unreleased)
+`gc-search setup` asks four or five short questions and writes the settings and the operator file, which had to be made by hand before. It explains each choice first, saves nothing before the last answer, and keeps the earlier settings in a copy. Then it can test whether crawls can start and lead to a first saved website and search. It starts by itself when `gc-search` is run without anything else for the first time in a terminal. Later runs keep every answer that is confirmed with Enter. `gc-search web`, `crawl` and `list` point to it, or to the next step, when something is missing.
 
 ## 2026-12-23 — going back to results (unreleased)
 On the web page, results now have an address of their own, without the words in it. Going back or loading them again works without a warning and without another search. The same search within ten minutes does not ask the web again. Both are kept in memory only and only for the same person.

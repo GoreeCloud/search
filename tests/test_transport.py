@@ -507,6 +507,8 @@ class NetworkBoundaryTests(unittest.TestCase):
         network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl", "urllib3"}
         listening = {"http", "socket", "socketserver"}
         permitted = {"cli/crawl.py": {"transports.live"}, "cli/web.py": {"transports.provider"},
+                     # Builds a crawler to see whether crawls can start, and never runs it.
+                     "cli/setup.py": {"transports.live"},
                      # These may listen. They can do that and nothing else.
                      "serving/http.py": listening, "api/server.py": listening,
                      "webapp/server.py": listening}

@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T10:00:00Z |
+| Last edited | 2026-12-23T16:32:00Z |
 | Format | UTF-8 Markdown |
 
 Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 or 3.13 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network by default, and nothing runs in the background unless you turn on [scheduled updates](CRAWL-POLICY.md) the [API](API.md), which other devices cannot reach, or the [web page](WEB-PAGE.md).
@@ -19,7 +19,14 @@ python3 scripts/install.py
 The installer takes the committed files of that exact revision, installs the hash-locked packages, runs the whole test suite there, and only then switches the command over. If anything fails, the version in use stays in use. `--wheels FOLDER` installs from packages you already have, without network access. Make sure `~/.local/bin` is in your `PATH`.
 
 ## Set up
-To search the web, name a service as described in [Web search](WEB-SEARCH.md). Create the private operator file described in the [crawl policy](CRAWL-POLICY.md). Then, if you like, save your usual choices in `~/.config/goreecloud/search/settings.toml`; every line is optional:
+```sh
+gc-search setup
+```
+It asks where to keep your collections, which public addresses you own, which page tells your shared address if you have one, and which service searches the web. The last three can be answered with `none`. Enter keeps the answer in brackets, `back` returns to the question before, and Ctrl+C leaves without changing anything. Afterwards it offers to test whether crawls can start and to save a first website. The test asks only the page that tells your address and visits no website.
+
+Run it again to change an answer. It only adds to the operator file; to take an address out, edit the file. The earlier settings stay in a copy beside the new ones. Running services use new settings after a restart.
+
+You can also write the files yourself. The [crawl policy](CRAWL-POLICY.md) describes the operator file, and every line of `~/.config/goreecloud/search/settings.toml` is optional:
 ```toml
 collections = "~/.local/share/goreecloud/search"
 operator_networks = "~/.config/goreecloud/search/operator-networks.txt"

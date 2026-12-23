@@ -379,7 +379,9 @@ class CommandTests(LibraryCase):
         self.assertEqual(self.run_command("remove", "research", "--confirm", "other")[0], 2)
         self.assertEqual(self.run_command("list")[1], "research  1 pages\n")
         self.assertEqual(self.run_command("remove", "research", "--confirm", "research")[0], 0)
-        self.assertEqual(self.run_command("list"), (0, ""))
+        status, shown = self.run_command("list")
+        self.assertEqual(status, 0)
+        self.assertRegex(shown, r"^There are no collections yet\.[^\n]*\n$")
 
     def test_problems_are_explained_without_a_trace(self):
         self.open("research", record(1, "garden")).close()

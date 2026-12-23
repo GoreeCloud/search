@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from cli import api, crawl, jobs, library, schedule, site, web
+from cli import api, crawl, jobs, library, schedule, setup, site, web
 
 REVISION_FILE = Path(__file__).resolve().parents[1] / "REVISION"
 ABOUT = """GoreeCloud Search, development version {revision}
@@ -13,6 +13,7 @@ Report a problem: https://github.com/GoreeCloud/search/issues
 Report a security problem privately: see SECURITY.md in the source"""
 HELP = """
 other commands:
+  setup               Answer a few questions to get started, or change the answers.
   web                 Search the web and your collections together.
   crawl               Crawl sites into a collection; see 'gc-search crawl --help'.
   schedule            Choose collections to keep up to date, and see how that goes.
@@ -29,6 +30,8 @@ def _revision() -> str | None:
 
 def main(arguments: list[str] | None = None) -> int:
     given = sys.argv[1:] if arguments is None else arguments
+    if given[:1] == ["setup"] or not given and setup.is_first_use():
+        return setup.main(given[1:])
     if given[:1] == ["crawl"]:
         return crawl.main(given[1:], prog="gc-search crawl")
     if given in (["version"], ["--version"]):

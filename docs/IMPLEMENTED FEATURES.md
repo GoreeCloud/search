@@ -4,12 +4,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.15 |
+| Internal document revision | rev.16 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T11:30:00Z |
+| Last edited | 2026-12-23T16:32:00Z |
 | Format | UTF-8 Markdown |
 
-Each item is verified by automated tests on synthetic data. Nothing here is released or deployed.
+Each item is verified by automated tests on synthetic data. Nothing here is released. The founder uses development versions.
 
 | Capability | Boundary |
 | --- | --- |
@@ -33,6 +33,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Search API | Version 1 lists collections, searches and returns pages. Loopback only, a key for every request, permission per collection, strict requests and limits. Every answer is tested against its OpenAPI contract. Off by default. |
 | Crawls through the API | Start, follow, list and cancel crawls, with a permission of their own. The listening service only writes to a private queue; a separate process crawls. Tested over an in-memory site: orderly restarts, crashes, cancelling, limits and other keys. Off by default |
 | Websites from the page | People with the permission add, follow, read again, stop and remove websites, without script. The page process only writes to the queue. Tested over an in-memory site |
+| Guided setup | A few questions in a terminal write the settings and the operator file, only after the last answer. Can be repeated, keeps a copy of earlier settings, can test whether crawls can start, and leads to a first website. |
 | Installed command | `gc-search` for one user, from an exact tested revision, with settings, rollback and removal that keeps data. |
 
 Platform: Linux x86_64 with CPython 3.12 or 3.13. Not implemented: native applications, or any platform integration. See [Crawl policy](CRAWL-POLICY.md) for rules and limits.

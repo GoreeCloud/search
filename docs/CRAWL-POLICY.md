@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:05:00Z |
+| Last edited | 2026-12-23T16:32:00Z |
 | Format | UTF-8 Markdown |
 
 The `crawling` package decides whether, where and how fast a job may fetch. It contains no network client: a caller supplies a resolver and a transport. The `transports` package provides both, and is the only first-party code that may use the network.
@@ -58,7 +58,7 @@ The timer runs while you are signed in, or always when lingering is on for your 
 2. Every network the host itself is attached to, read at start. This matters because a server's own address, and home devices on IPv6, are often globally routable.
 3. Every network in the operator file, which is required. Without it no live crawler can be built.
 
-The operator file is private and stays outside this repository. It holds one address or network per line; `#` starts a comment:
+The operator file is private and stays outside this repository. `gc-search setup` makes it. It holds one address or network per line; `#` starts a comment. An owner without public addresses says so in the setup, which then writes a reserved example network, because an empty file could also be a mistake:
 
 ```text
 # Placeholder values. List every public address you own.
