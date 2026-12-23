@@ -72,6 +72,7 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(explain_silent(answer.silent, answer.reasons),
                          ["bare", "alpha (too slow)", "beta"])
         self.assertEqual(explain_silent(("alpha",), ()), ["alpha"])
+        self.assertEqual(explain_silent(("alpha",), ("too slow", "extra")), ["alpha (too slow)"])
 
     def test_unusable_addresses_are_left_out(self):
         answer = read_answer(body(*(entry(url) for url in (
