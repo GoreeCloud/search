@@ -6,6 +6,7 @@ redirects are refused, and one deadline and one size limit cover the exchange.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from ipaddress import ip_address
 from urllib.parse import urlencode
 
@@ -57,9 +58,16 @@ class WebSearch:
     def service(self) -> str:
         return self._url.host
 
-    def ask(self, query: str, page: int = 1) -> WebAnswer:
-        """Return web results, or raise :class:`ProviderError`."""
-        form = urlencode({**self._fields, "q": query, "pageno": page}).encode("ascii")
+    def ask(self, query: str, page: int = 1, *,
+            engines: Sequence[str] | None = None) -> WebAnswer:
+        """Return web results, or raise :class:`ProviderError`.
+
+        ``engines`` names some of the engines from the settings for this time.
+        """
+        fields = {**self._fields, "q": query, "pageno": page}
+        if engines is not None:
+            fields["engines"] = ",".join(engines)
+        form = urlencode(fields).encode("ascii")
         try:
             addresses = self._resolver(self._url.host)
             reply = self._transport.post(

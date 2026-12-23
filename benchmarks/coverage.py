@@ -49,7 +49,7 @@ def ask(output: Path, pause: float) -> None:
         time.sleep(pause)
         try:
             answer = service.ask(words)
-            silent = ", ".join(answer.silent)
+            silent = ", ".join((*answer.silent, *answer.left_out))
         except ProviderError as error:
             silent = error.reason
         if silent:

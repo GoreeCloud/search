@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.22 |
+| Internal document revision | rev.23 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T18:05:00Z |
+| Last edited | 2026-12-23T18:32:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — sparing engines that refuse (unreleased)
+When a search engine refuses, Search now leaves it out for two hours and says so. Each further refusal doubles that, up to a day, and an answer ends it. At least one engine is always asked, and none is asked just to find out. This needs `web_engines` in the settings. The command, the API and the web page share one private file with names of engines and times.
 
 ## 2026-12-23 — why an engine did not answer (unreleased)
 `gc-search web` and the web page now say why an engine did not answer, such as "asked too often, paused for now", when the web search service names a reason that Search knows. Other texts of the service are not repeated. The API is unchanged.

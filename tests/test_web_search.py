@@ -147,7 +147,7 @@ class ProviderTests(unittest.TestCase):
     setUpClass = classmethod(test_transport.TlsTests.setUpClass.__func__)
 
     def ask(self, *parts, query="caf\u00e9 & tea", page=1, context=None, path="/",
-            engines=None, resolver=lambda host: ["127.0.0.1"]):
+            engines=None, only=None, resolver=lambda host: ["127.0.0.1"]):
         def reply(server, channel):
             head, _, form = server.read_request(channel).partition(b"\r\n\r\n")
             length = int(re.search(rb"Content-Length: (\d+)", head)[1])
@@ -161,7 +161,7 @@ class ProviderTests(unittest.TestCase):
             service = WebSearch(f"https://example.com:{server.port}{path}", "en-US",
                                 engines=engines, transport=self.transport,
                                 resolver=resolver)
-            return service.ask(query, page)
+            return service.ask(query, page, engines=only)
 
     def test_the_request_holds_the_words_in_its_body_only(self):
         content = body(entry())
@@ -186,9 +186,17 @@ class ProviderTests(unittest.TestCase):
             "q": ["caf\u00e9 & tea"], "format": ["json"], "engines": ["google cse,yahoo"],
             "language": ["en-US"], "pageno": ["1"]})
 
+    def test_some_engines_for_one_time(self):
+        self.ask(JSON + b"\r\n" + body(entry()), engines="google cse, yahoo", only=["yahoo"])
+        form = self.server.received[0].partition(b"\r\n\r\n")[2]
+        self.assertEqual(parse_qs(form.decode())["engines"], ["yahoo"])
+
     def test_the_engines_come_from_the_settings(self):
         for engines in ("google cse, yahoo", None):
             service = web_search(Settings(web_search="https://example.com/", web_engines=engines))
+            if engines:
+                self.assertEqual(service._engines, ["google cse", "yahoo"])
+                service = service._web
             self.assertEqual(service._fields.get("engines"),
                              "google cse,yahoo" if engines else None)
 
@@ -248,8 +256,9 @@ class FakeService:
         self.answer = answer
         self.asked = []
 
-    def ask(self, query, page=1):
+    def ask(self, query, page=1, *, engines=None):
         self.asked.append((query, page))
+        self.engines = engines
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
@@ -298,6 +307,23 @@ class CommandTests(unittest.TestCase):
         self.assertIn("Did not answer: gamma (too slow).", self.errors)
         self.assertEqual(self.made.call_args.args, ("https://searxng.example.com/", "en"))
         self.assertEqual(self.made.call_args.kwargs, {"engines": None, "address": None})
+
+    def test_a_refusing_engine_is_left_out_the_next_time(self):
+        self.settings('web_search = "https://searxng.example.com/"\nweb_engines = "gamma, beta"')
+        self.service.answer = WebAnswer(tuple(web("https://example.com/1")), ("gamma",),
+                                        ("asked too often",))
+        self.assertEqual(self.run_search("web", "river"), 0)
+        self.assertEqual(self.service.engines, ["gamma", "beta"])
+        self.assertIn("Did not answer: gamma (asked too often).", self.errors)
+        self.service.answer = WebAnswer(tuple(web("https://example.com/1")))
+        self.assertEqual(self.run_search("web", "river"), 0)
+        self.assertEqual(self.service.engines, ["beta"])
+        self.assertIn("Did not answer: gamma (left out for now after a refusal).", self.errors)
+        kept = self.folder / ".local/state/goreecloud/search/engine-pauses.json"
+        self.assertNotIn("river", kept.read_text())
+        kept.unlink()
+        self.run_search("web", "river")
+        self.assertEqual(self.service.engines, ["gamma", "beta"])
 
     def test_words_can_stay_out_of_the_shell_history(self):
         self.run_search("web", "--page", 2, typed="quiet words")

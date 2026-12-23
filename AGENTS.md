@@ -14,6 +14,7 @@ Use CPython 3.12 or 3.13 on Linux x86_64 with both hash-locked requirement files
 - `cli/setup.py` builds a live crawler only to see whether crawls can start and never runs it. It saves nothing before the last answer, never shows the addresses in the operator file, and sends no search.
 - `library/` never uses the network. Keep each collection in its own file, and change pages and index in one transaction.
 - Send a query to another computer only through `transports/provider.py`, and only for `gc-search web`, `/v1/web/search`, the web page and `benchmarks/coverage.py ask`. Nothing else may.
+- Get the web search service from `cli.web.web_search`, so that refusing engines are spared, and never ask an engine only to see whether it answers.
 - Write HTML only in `webapp/pages.py` and pass everything that varies through `_text` or `escape`. Never add script. Never give the web page a network address.
 - `webapp/seen.py` holds only names from its fixed list, and a problem with it must never stop anybody from searching.
 - `deploy/` is for the web page only. Keep the base image fixed by digest and never add a port, a privilege or another folder.
