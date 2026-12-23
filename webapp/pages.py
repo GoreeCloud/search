@@ -9,6 +9,7 @@ from datetime import datetime
 from html import escape
 from string import Template
 
+from federation.answer import explain_silent
 from federation.merge import Found
 from federation.search import Findings
 from library.records import Record
@@ -181,8 +182,9 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
         notes.append("<strong>The web could not be searched.</strong> "
                      "These are your own pages. Try again in a moment.")
     elif findings.silent:
-        quiet = (f'<p class="soft" role="status">Did not answer: '
-                 f"{', '.join(map(_text, findings.silent))}. The list may be shorter.</p>")
+        named = ", ".join(map(_text, explain_silent(findings.silent, findings.reasons)))
+        quiet = (f'<p class="soft" role="status">Did not answer: {named}. '
+                 "The list may be shorter.</p>")
     if findings.unread:
         unread = ", ".join(_collection(person, name) for name in findings.unread)
         notes.append(f"<strong>Not searched:</strong> {unread} cannot be read now.")

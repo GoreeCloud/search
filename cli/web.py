@@ -13,6 +13,7 @@ from pathlib import Path
 
 from cli.library import printable
 from cli.settings import Settings, SettingsError, read_settings
+from federation.answer import explain_silent
 from federation.search import MAX_PAGE, find
 from library.query import InvalidQuery
 from library.store import Library
@@ -80,5 +81,6 @@ def main(arguments: list[str]) -> int:
     print(f"{len(results)} found, {min(len(results), options.limit)} shown."
           + ("" if failure else f" Asked {service.service}."))
     if findings.silent:
-        print(f"Did not answer: {', '.join(findings.silent)}.", file=sys.stderr)
+        named = ", ".join(explain_silent(findings.silent, findings.reasons))
+        print(f"Did not answer: {named}.", file=sys.stderr)
     return 0 if results else 1

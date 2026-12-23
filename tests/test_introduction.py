@@ -173,6 +173,13 @@ class TipTests(IntroductionCase):
         self.assertIn("Nothing found", self.text)
         self.assertNotIn("Tip:", self.text)
 
+    def test_the_reason_of_a_silent_engine_is_shown(self):
+        self.service.answer = WebAnswer(tuple(web("https://example.com/web")), ("beta", "<i>"),
+                                        ("asked too often", ""))
+        self.search("river")
+        self.assertIn("Did not answer: beta (asked too often), <i>. The list may be shorter.",
+                      self.text)
+
     def test_only_web_results(self):
         self.people.add("ann", ANN, [], web=True)
         self.search("river")

@@ -32,6 +32,7 @@ class Findings:
     silent: tuple[str, ...] = ()
     web_failure: str | None = None
     unread: tuple[str, ...] = ()
+    reasons: tuple[str, ...] = ()  # Why each of ``silent`` did not answer, if known.
 
 
 def find(library: Library, collections: Iterable[str], query: str, page: int = 1, *,
@@ -64,4 +65,4 @@ def find(library: Library, collections: Iterable[str], query: str, page: int = 1
         more = more or found.total > page * OWN_RESULTS
     return Findings(combine(own, answer.hits),
                     page + 1 if (answer.hits or more) and page < MAX_PAGE else None,
-                    answer.silent, failure, tuple(unread))
+                    answer.silent, failure, tuple(unread), answer.reasons)

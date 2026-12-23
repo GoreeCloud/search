@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from itertools import zip_longest
 from typing import Any
 
 from crawling.content import clean_title
@@ -17,6 +18,9 @@ from crawling.urls import UrlRejected, parse_url
 MAX_RESULTS = 100
 MAX_EXCERPT_CHARS = 500
 MAX_NAMES = 50
+# What the service says about an engine that did not answer, and how people read it.
+_REASONS = (("too many requests", "asked too often"), ("captcha", "wants proof of a person"),
+            ("access denied", "refuses this server"), ("timeout", "too slow"))
 _MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9:.]{5,15}(?:Z|[+-][0-9:]{4,6})?)?")
 
 
@@ -42,6 +46,20 @@ class WebAnswer:
     """The results in order, and the engines that did not answer."""
     hits: tuple[WebHit, ...] = ()
     silent: tuple[str, ...] = ()
+    reasons: tuple[str, ...] = ()  # For each silent engine; empty when unknown.
+
+
+def _reason(value: Any) -> str:
+    """Turn what the service says into known words; anything else is not repeated."""
+    said = _line(value, 200).lower()
+    known = next((words for sign, words in _REASONS if sign in said), "")
+    return f"{known}, paused for now" if known and said.startswith("suspended") else known
+
+
+def explain_silent(silent: tuple[str, ...], reasons: tuple[str, ...]) -> list[str]:
+    """Name the engines that did not answer, with the reason where it is known."""
+    return [f"{name} ({reason})" if reason else name
+            for name, reason in zip_longest(silent, reasons[:len(silent)], fillvalue="")]
 
 
 def _line(value: Any, limit: int) -> str:
@@ -86,5 +104,7 @@ def read_answer(body: bytes) -> WebAnswer:
     for entry in results[:MAX_RESULTS]:
         if (hit := _hit(entry)) is not None:
             hits.setdefault(hit.url, hit)
-    return WebAnswer(tuple(hits.values()), _names(
-        [item[0] if type(item) is list and item else item for item in silent]))
+    pairs = [item if type(item) is list and item else [item] for item in silent[:MAX_NAMES]]
+    names = _names([pair[0] for pair in pairs])
+    said = {_line(pair[0], 60): pair[1] for pair in reversed(pairs) if len(pair) > 1}
+    return WebAnswer(tuple(hits.values()), names, tuple(_reason(said.get(name)) for name in names))
