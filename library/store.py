@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import astuple, dataclass
@@ -105,9 +106,15 @@ class Changes:
 class Collection:
     """One open collection. Use it as a context manager or close it."""
 
-    def __init__(self, path: Path) -> None:
-        self._db = sqlite3.connect(f"{path.absolute().as_uri()}?mode=rw", uri=True,
-                                   isolation_level=None, timeout=10)
+    def __init__(self, path: Path, *, read_seconds: float | None = None) -> None:
+        """Open a file. With ``read_seconds`` it is only read, and only that long."""
+        only_read = read_seconds is not None
+        self._db = sqlite3.connect(
+            f"{path.absolute().as_uri()}?mode={'ro' if only_read else 'rw'}", uri=True,
+            isolation_level=None, timeout=read_seconds if only_read else 10)
+        if only_read:
+            deadline = time.monotonic() + read_seconds
+            self._db.set_progress_handler(lambda: time.monotonic() > deadline, 1_000)
         try:
             self._db.executescript("PRAGMA trusted_schema = OFF;"
                                    "PRAGMA cell_size_check = ON;"
@@ -309,14 +316,15 @@ class Library:
             if _NAME.fullmatch(path.name.removesuffix(SUFFIX)) and not path.is_symlink():
                 yield path.name.removesuffix(SUFFIX)
 
-    def open(self, name: str, *, create: bool = False) -> Collection:
+    def open(self, name: str, *, create: bool = False,
+             read_seconds: float | None = None) -> Collection:
         path = self._path(name)
         if not path.exists():
             if not create:
                 raise LibraryError(f"There is no collection named {name}.")
             self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             _create_private(path)
-        return Collection(path)
+        return Collection(path, read_seconds=read_seconds)
 
     def remove(self, name: str) -> None:
         """Delete a whole collection."""

@@ -4,12 +4,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T04:05:00Z |
+| Last edited | 2026-12-23T04:50:00Z |
 | Format | UTF-8 Markdown |
 
-Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network, and nothing runs in the background unless you turn on [scheduled updates](CRAWL-POLICY.md).
+Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network by default, and nothing runs in the background unless you turn on [scheduled updates](CRAWL-POLICY.md) or the [API](API.md), which other devices cannot reach.
 
 ## Install or update
 From a clone, after checking out the revision you trust:
@@ -43,7 +43,7 @@ python3 scripts/install.py --list
 python3 scripts/install.py --use VERSION
 python3 scripts/install.py --remove
 ```
-The version in use and the one before it are kept. Removing turns automatic updates off and deletes only the program. Turn them off yourself before going back to a version without `gc-search schedule`. Collections, settings and the operator file stay, wherever they are.
+The version in use and the one before it are kept. Removing turns automatic updates and the API off and deletes only the program. Turn them off yourself before going back to a version without them. Collections, settings and the operator file stay, wherever they are.
 
 ## Protect your collections
 Collections are ordinary files, one per collection, and are not encrypted by Search. Include the collections folder in your encrypted backup. A copy taken while a page is being added may be incomplete; `gc-search backup COLLECTION FILE` always makes a complete one. To restore, put a copy back in the folder and run `gc-search verify COLLECTION`.
@@ -53,7 +53,7 @@ Collections are ordinary files, one per collection, and are not encrypted by Sea
 | --- | --- |
 | `~/.local/opt/goreecloud/search` | Program versions |
 | `~/.local/bin/gc-search` | The command |
-| `~/.config/goreecloud/search` | Settings, the operator file and the schedule |
+| `~/.config/goreecloud/search` | Settings, the operator file, the schedule and hashes of API keys |
 | `~/.local/state/goreecloud/search` | Results and progress of scheduled updates |
-| `~/.config/systemd/user/goreecloud-search-update.*` | The timer, only while automatic updates are on |
+| `~/.config/systemd/user/goreecloud-search-*` | The timer and the API service, only while they are on |
 | `~/.local/share/goreecloud/search` | Collections |

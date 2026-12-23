@@ -9,9 +9,10 @@ PYTHONPATH=engines/trafilatura:. python -m unittest discover -s tests -v
 Use CPython 3.12 on Linux x86_64 with both hash-locked requirement files installed. `scripts/test-isolated.sh <wheelhouse>` runs the same tests without network access.
 
 ## Rules
-- `crawling/` decides and never connects. Only `transports/` may use the network; a test enforces this.
+- `crawling/` decides and never connects. Only `transports/` may connect to the network, and only `api/server.py` may listen; a test enforces this.
 - Build live crawlers only with `transports.live.live_crawler`. Never make its operator file or its shared-address check optional, and never commit an operator file.
 - `library/` never uses the network. Keep each collection in its own file, and change pages and index in one transaction.
+- Change `api/openapi.json` before the API. Within version 1 only add. Never make the listening address a setting.
 - Never put user input into an FTS5 expression except through `library.query.to_expression`.
 - Read untrusted documents only through `workers.client.IsolatedReader`. `crawling.reading.read_document` and `crawling.sitemap.read_sitemap` are for the worker and for tests.
 - Do not add a system call to the sandbox filter unless a legitimate document needs it and a test shows why.

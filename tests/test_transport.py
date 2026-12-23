@@ -488,7 +488,7 @@ class LiveAssemblyTests(unittest.TestCase):
 class NetworkBoundaryTests(unittest.TestCase):
     def test_only_transports_may_reach_the_network(self):
         network = {"asyncio", "http", "requests", "socket", "socketserver", "ssl", "urllib3"}
-        for folder in ("adapters", "cli", "crawling", "library", "workers"):
+        for folder in ("adapters", "api", "cli", "crawling", "library", "workers"):
             for path in (ROOT / folder).glob("*.py"):
                 for node in ast.walk(ast.parse(path.read_text())):
                     names = ([alias.name for alias in node.names]
@@ -497,6 +497,10 @@ class NetworkBoundaryTests(unittest.TestCase):
                     # The command may reach the network only through the assembly.
                     if path.name == "crawl.py" and folder == "cli":
                         names = [name for name in names if name != "transports.live"]
+                    # Only this module may listen, and it can only do that.
+                    if path.name == "server.py" and folder == "api":
+                        names = [name for name in names if name.partition(".")[0]
+                                 not in ("http", "socket", "socketserver")]
                     for name in names:
                         with self.subTest(file=str(path.relative_to(ROOT)), module=name):
                             self.assertNotIn(name.partition(".")[0], network | {"transports"})

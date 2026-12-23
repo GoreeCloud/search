@@ -104,9 +104,9 @@ class InstallTests(unittest.TestCase):
     def test_removal_turns_automatic_updates_off_first(self):
         self.version("one")
         self.here.use("one")
-        timer = self.home / "update.timer"
+        timer = self.home / "goreecloud-search-update.timer"
         with (patch.object(install, "DEFAULT_COMMAND", self.command),
-              patch.object(install, "TIMER", timer), patch.object(install, "run") as run):
+              patch.object(install, "UNITS", self.home), patch.object(install, "run") as run):
             self.here.remove()
             run.assert_not_called()
             self.version("one")

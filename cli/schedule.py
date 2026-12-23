@@ -14,7 +14,6 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
 import tempfile
 import traceback
@@ -25,16 +24,15 @@ from typing import Any
 
 from cli import crawl
 from cli.settings import SettingsError, read_settings
+from cli.units import RESTRICTIONS, UnitError, Units
 from crawling.resume import continuation
 from library.records import load_report
 from library.store import Library, LibraryError
 
 SCHEDULE_FILE = "~/.config/goreecloud/search/schedule.json"
 STATE_FOLDER = "~/.local/state/goreecloud/search"
-UNIT_FOLDER = "~/.config/systemd/user"
-COMMAND = "~/.local/bin/gc-search"
-UNIT = "goreecloud-search-update"
-MARK = "# Written by 'gc-search schedule on'"
+UNITS = Units("# Written by 'gc-search schedule on'",
+              "goreecloud-search-update.service", "goreecloud-search-update.timer")
 SCHEMA = "goreecloud.search.schedule/1"
 BUSY, STOPPED = 75, 130
 RETRY = timedelta(hours=6)
@@ -42,8 +40,7 @@ SLACK = timedelta(minutes=10)  # A timer never fires at exactly the same moment.
 _INTERVAL = re.compile(r"([1-9][0-9]{0,3})([hd])")
 # The schedule sets these itself, or they make no sense when repeated.
 _RESERVED = frozenset({"--into", "--output", "--resume", "--plan", "--refetch", "--help", "-h"})
-SERVICE = f"""{MARK}
-[Unit]
+SERVICE = f"""[Unit]
 Description=GoreeCloud Search: update the scheduled collections
 
 [Service]
@@ -52,19 +49,11 @@ ExecStart=%h/.local/bin/gc-search update
 # Another update was running, or this one was asked to stop.
 SuccessExitStatus={BUSY} {STOPPED}
 TimeoutStopSec=90
-Nice=10
 IOSchedulingClass=idle
-UMask=0077
 MemoryMax=2G
-NoNewPrivileges=yes
-LockPersonality=yes
-RestrictRealtime=yes
-RestrictSUIDSGID=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-SystemCallArchitectures=native
-"""
-TIMER = f"""{MARK}
-[Unit]
+{RESTRICTIONS}"""
+TIMER = """[Unit]
 Description=GoreeCloud Search: look for scheduled updates every hour
 
 [Timer]
@@ -254,49 +243,6 @@ def _without_text(report: dict[str, Any]) -> dict[str, Any]:
                                 for page in report["pages"]]}
 
 
-def _systemctl(*arguments: str) -> str:
-    done = subprocess.run(["systemctl", "--user", *arguments], check=False, text=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if done.returncode:
-        raise ScheduleError(f"systemctl {arguments[0]} failed: {done.stdout.strip()}")
-    return done.stdout
-
-
-def _units() -> dict[Path, str]:
-    folder = Path(UNIT_FOLDER).expanduser()
-    return {folder / f"{UNIT}.service": SERVICE, folder / f"{UNIT}.timer": TIMER}
-
-
-def _check_units() -> None:
-    for path in _units():
-        if path.is_symlink() or path.exists() and not path.read_text().startswith(MARK):
-            raise ScheduleError(f"{path} belongs to something else.")
-
-
-def is_on() -> bool:
-    return all(path.exists() for path in _units())
-
-
-def turn_on() -> None:
-    if not os.access(Path(COMMAND).expanduser(), os.X_OK):
-        raise ScheduleError("Install Search first; see docs/INSTALL.md.")
-    _check_units()
-    for path, content in _units().items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
-    _systemctl("daemon-reload")
-    _systemctl("enable", "--now", f"{UNIT}.timer")
-
-
-def turn_off() -> None:
-    _check_units()
-    if is_on():
-        _systemctl("disable", "--now", f"{UNIT}.timer")
-    for path in _units():
-        path.unlink(missing_ok=True)
-    _systemctl("daemon-reload")
-
-
 def _color(text: str, code: int) -> str:
     plain = not sys.stdout.isatty() or "NO_COLOR" in os.environ
     return text if plain else f"\x1b[{code}m{text}\x1b[0m"
@@ -327,7 +273,7 @@ def _show(schedule: Schedule) -> int:
         print(f"    Next update: {'at the next opportunity' if due is None else _local(due)}")
     if not schedule.entries:
         print("Nothing is scheduled.")
-    print(f"Automatic updates are {'on' if is_on() else 'off'}.")
+    print(f"Automatic updates are {'on' if UNITS.are_on() else 'off'}.")
     return 1 if troubled else 0
 
 
@@ -381,18 +327,18 @@ def _schedule(arguments: list[str]) -> int:
         with Schedule().lock():
             Schedule().add(options.collection, options.every, rest)
         print(f"{options.collection} will be updated every {_every(options.every)}.")
-        if not is_on():
+        if not UNITS.are_on():
             print("Automatic updates are off. Turn them on with 'gc-search schedule on'.")
     elif options.command == "remove":
         with Schedule().lock():
             Schedule().remove(options.collection)
         print(f"{options.collection} is no longer updated. Its pages are kept.")
     elif options.command == "on":
-        turn_on()
+        UNITS.turn_on(SERVICE, TIMER)
         print("Automatic updates are on. They run while you are signed in, or always if"
               " 'loginctl enable-linger' is set for you.")
     elif options.command == "off":
-        turn_off()
+        UNITS.turn_off()
         print("Automatic updates are off.")
     else:
         return _show(Schedule())
@@ -429,6 +375,6 @@ def main(command: str, arguments: list[str]) -> int:
     except BusyError as error:
         print(error, file=sys.stderr)
         return BUSY
-    except (ScheduleError, LibraryError, SettingsError, OSError) as error:
+    except (ScheduleError, UnitError, LibraryError, SettingsError, OSError) as error:
         print(error, file=sys.stderr)
         return 2
