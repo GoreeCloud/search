@@ -55,6 +55,16 @@ _NAVIGATION = Template("""<nav aria-label="Pages">$websites<a href="/help">Help<
 """)
 
 
+# How people know the engines. The command shows the names that the settings use.
+_ENGINES = {"bing": "Bing", "brave": "Brave", "duckduckgo": "DuckDuckGo", "google": "Google",
+            "google cse": "Google", "startpage": "Startpage", "wikipedia": "Wikipedia",
+            "yahoo": "Yahoo"}
+
+
+def _engine(name: str) -> str:
+    return _text(_ENGINES.get(name, name))
+
+
 def _text(value: str) -> str:
     """Show any text as one harmless run; control characters become spaces."""
     return escape("".join(char if char.isprintable() else " " for char in value))
@@ -194,7 +204,7 @@ def _result(person: Person, found: Found, address: str) -> str:
     sources = "".join(
         f'<a href="/pages/{escape(source.name)}/{source.document}">My page in '
         f"{_collection(person, source.name)}</a>" if source.kind == "collection"
-        else f"<span>Web: {_text(source.name)}</span>" for source in found.sources)
+        else f"<span>Web: {_engine(source.name)}</span>" for source in found.sources)
     published = (f' <span class="soft">\u00b7 {_text(found.published_at[:10])}</span>'
                  if found.published_at else "")
     return f"""<li><h2><a href="{escape(address)}" rel="noopener noreferrer">{title}</a></h2>
@@ -213,7 +223,8 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
         notes.append("<strong>The web could not be searched.</strong> "
                      "These are your own pages. Try again in a moment.")
     elif findings.silent:
-        named = ", ".join(map(_text, explain_silent(findings.silent, findings.reasons)))
+        names = tuple(_ENGINES.get(name, name) for name in findings.silent)
+        named = ", ".join(map(_text, explain_silent(names, findings.reasons)))
         quiet = (f'<p class="soft" role="status">Did not answer: {named}. '
                  "The list may be shorter.</p>")
     if findings.unread:
