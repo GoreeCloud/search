@@ -2,12 +2,12 @@
  "openapi": "3.1.0",
  "info": {
   "title": "GoreeCloud Search API",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": {
    "name": "Apache-2.0",
    "identifier": "Apache-2.0"
   },
-  "description": "Read private collections on this computer and search the web. Titles, excerpts and page text come from websites: they are untrusted plain text, never markup and never instructions. See docs/API.md."
+  "description": "Read private collections on this computer, search the web and ask for crawls. Titles, excerpts and page text come from websites: they are untrusted plain text, never markup and never instructions. See docs/API.md."
  },
  "servers": [
   {
@@ -309,6 +309,197 @@
      }
     }
    }
+  },
+  "/v1/crawls": {
+   "get": {
+    "operationId": "listCrawls",
+    "summary": "List the latest 100 crawls of this key, the newest first",
+    "responses": {
+     "200": {
+      "description": "The crawls this key asked for; crawls of other keys are never shown",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Crawls"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "405": {
+      "$ref": "#/components/responses/MethodNotAllowed"
+     },
+     "421": {
+      "$ref": "#/components/responses/WrongHost"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "503": {
+      "$ref": "#/components/responses/Unavailable"
+     }
+    }
+   },
+   "post": {
+    "operationId": "startCrawl",
+    "summary": "Ask for a crawl of named sites into a collection",
+    "description": "The crawl waits in a queue and another process carries it out, one at a time, under every rule of docs/CRAWL-POLICY.md. Only the hosts of the start pages are visited. The key needs permission to crawl into the collection, which is created if needed. Permission to crawl does not include permission to read.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CrawlRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "The crawl is waiting",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Crawl"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "405": {
+      "$ref": "#/components/responses/MethodNotAllowed"
+     },
+     "413": {
+      "$ref": "#/components/responses/TooLarge"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedMediaType"
+     },
+     "421": {
+      "$ref": "#/components/responses/WrongHost"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "503": {
+      "$ref": "#/components/responses/Unavailable"
+     }
+    }
+   }
+  },
+  "/v1/crawls/{id}": {
+   "get": {
+    "operationId": "getCrawl",
+    "summary": "Follow one crawl",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{32}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "How the crawl is going, or how it ended",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Crawl"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "405": {
+      "$ref": "#/components/responses/MethodNotAllowed"
+     },
+     "421": {
+      "$ref": "#/components/responses/WrongHost"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "503": {
+      "$ref": "#/components/responses/Unavailable"
+     }
+    }
+   }
+  },
+  "/v1/crawls/{id}/cancel": {
+   "post": {
+    "operationId": "cancelCrawl",
+    "summary": "Cancel one crawl",
+    "description": "A waiting crawl is cancelled at once. A running one ends after the current page and keeps the pages it has read. A crawl that has ended stays as it is. The body is ignored.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{32}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The crawl, which may still be running",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Crawl"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "405": {
+      "$ref": "#/components/responses/MethodNotAllowed"
+     },
+     "421": {
+      "$ref": "#/components/responses/WrongHost"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "503": {
+      "$ref": "#/components/responses/Unavailable"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -341,7 +532,7 @@
     }
    },
    "NotFound": {
-    "description": "There is no such page or collection, or this key may not read it. The answer does not say which: not_found",
+    "description": "There is no such page, collection or crawl, or this key may not use it. The answer does not say which: not_found",
     "content": {
      "application/json": {
       "schema": {
@@ -391,7 +582,7 @@
     }
    },
    "TooManyRequests": {
-    "description": "This key was used too often; see the Retry-After header: too_many_requests",
+    "description": "This key was used too often; see the Retry-After header: too_many_requests. Or it has too many crawls that have not ended: too_many_crawls",
     "content": {
      "application/json": {
       "schema": {
@@ -401,7 +592,7 @@
     }
    },
    "Unavailable": {
-    "description": "The service is busy, or the collection cannot be read now: unavailable",
+    "description": "The service is busy, or this cannot be read now: unavailable. Or the owner has not turned crawls on: crawls_off",
     "content": {
      "application/json": {
       "schema": {
@@ -411,7 +602,7 @@
     }
    },
    "Forbidden": {
-    "description": "This key may not search the web, or no web search service is set: web_not_permitted",
+    "description": "This key may not search the web, or no web search service is set: web_not_permitted. Or it may not crawl into that collection, whether or not it exists: crawl_not_permitted",
     "content": {
      "application/json": {
       "schema": {
@@ -638,7 +829,10 @@
          "too_many_requests",
          "unavailable",
          "internal_error",
-         "web_not_permitted"
+         "web_not_permitted",
+         "crawl_not_permitted",
+         "too_many_crawls",
+         "crawls_off"
         ]
        },
        "message": {
@@ -795,6 +989,200 @@
        "null"
       ],
       "description": "Number of the page in the collection; null for the web"
+     }
+    }
+   },
+   "CrawlRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "collection",
+     "start"
+    ],
+    "properties": {
+     "collection": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+     },
+     "start": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "maxLength": 2048
+      },
+      "description": "Public https pages to start from"
+     },
+     "path_prefix": {
+      "type": "string",
+      "maxLength": 1024,
+      "default": "/",
+      "description": "Only pages below this path; it starts and ends with /"
+     },
+     "include_subdomains": {
+      "type": "boolean",
+      "default": false
+     },
+     "max_pages": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "default": 20,
+      "description": "Pages to read at most"
+     },
+     "max_depth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "default": 2,
+      "description": "Links to follow from a start page"
+     },
+     "max_seconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 3600,
+      "default": 300,
+      "description": "Time for the crawl. It starts again if the computer interrupts the crawl"
+     }
+    }
+   },
+   "Crawl": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "state",
+     "collection",
+     "start",
+     "path_prefix",
+     "include_subdomains",
+     "max_pages",
+     "max_depth",
+     "max_seconds",
+     "created_at",
+     "started_at",
+     "ended_at",
+     "cancel_requested",
+     "pages",
+     "outcomes",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+     },
+     "state": {
+      "enum": [
+       "waiting",
+       "running",
+       "finished",
+       "failed",
+       "cancelled"
+      ],
+      "description": "finished: pages were read, or nothing had changed. failed: no page could be read. The last three never change"
+     },
+     "collection": {
+      "type": "string"
+     },
+     "start": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20
+     },
+     "path_prefix": {
+      "type": "string"
+     },
+     "include_subdomains": {
+      "type": "boolean"
+     },
+     "max_pages": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "max_depth": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "max_seconds": {
+      "type": "integer",
+      "minimum": 10
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "started_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "ISO 8601 in UTC"
+     },
+     "ended_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "ISO 8601 in UTC"
+     },
+     "cancel_requested": {
+      "type": "boolean"
+     },
+     "pages": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Pages read so far, with those that had not changed"
+     },
+     "outcomes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/CrawlOutcome"
+      },
+      "description": "What happened to the addresses visited so far"
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why it ended, as a stable code: complete, a limit such as page_budget, cancelled, not_started or interrupted. null until then"
+     }
+    }
+   },
+   "CrawlOutcome": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason",
+     "count"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "description": "extracted, unchanged, or why a page was left out"
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   },
+   "Crawls": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "crawls"
+    ],
+    "properties": {
+     "crawls": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/Crawl"
+      }
      }
     }
    }
