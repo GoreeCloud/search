@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
-from federation.answer import ProviderError, WebAnswer
+from federation.answer import LEFT_OUT, ProviderError, WebAnswer
 from federation.merge import Found, combine
 from library.query import MAX_QUERY_CHARS, InvalidQuery
 from library.store import Library, LibraryError
@@ -65,4 +65,6 @@ def find(library: Library, collections: Iterable[str], query: str, page: int = 1
         more = more or found.total > page * OWN_RESULTS
     return Findings(combine(own, answer.hits),
                     page + 1 if (answer.hits or more) and page < MAX_PAGE else None,
-                    answer.silent, failure, tuple(unread), answer.reasons)
+                    (*answer.silent, *answer.left_out), failure, tuple(unread),
+                    (*answer.reasons, *[""] * (len(answer.silent) - len(answer.reasons)),
+                     *[LEFT_OUT] * len(answer.left_out)))

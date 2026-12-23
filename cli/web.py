@@ -11,25 +11,32 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from cli.background import STATE_FOLDER
 from cli.library import printable
 from cli.settings import Settings, SettingsError, read_settings
 from federation.answer import explain_silent
-from federation.search import MAX_PAGE, find
+from federation.pauses import Pauses, PatientWeb
+from federation.search import MAX_PAGE, Web, find
 from library.query import InvalidQuery
 from library.store import Library
 from transports.provider import WebSearch
 
 
-def web_search(settings: Settings) -> WebSearch | None:
+def web_search(settings: Settings) -> Web | None:
     """Return the service in the settings, or ``None`` while web search is off."""
     if settings.web_search is None:
         return None
     try:
-        return WebSearch(settings.web_search, settings.web_language,
-                         engines=settings.web_engines,
-                         address=settings.web_search_address)
+        service = WebSearch(settings.web_search, settings.web_language,
+                            engines=settings.web_engines,
+                            address=settings.web_search_address)
     except ValueError as error:
         raise SettingsError(f"web_search cannot be used: {error}") from None
+    if settings.web_engines is None:
+        return service  # The service chooses, so it also has to spare its engines.
+    names = [name.strip() for name in settings.web_engines.split(",")]
+    return PatientWeb(service, names,
+                      Pauses(Path(STATE_FOLDER).expanduser() / "engine-pauses.json"))
 
 
 def main(arguments: list[str]) -> int:

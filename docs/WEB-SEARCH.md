@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T18:05:00Z |
+| Last edited | 2026-12-23T18:32:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -28,6 +28,11 @@ web_search_address = "192.0.2.10"
 
 The last line is only for a service whose name DNS does not answer correctly on this computer. The certificate still has to prove the name.
 The service must be a [SearXNG](https://github.com/searxng/searxng) server with an HTTPS address and the `json` format enabled. Remove the line to turn web search off again.
+
+## Engines that refuse
+Asking a search engine again right after it has refused only prolongs the refusal. With `web_engines`, Search therefore leaves such an engine out for two hours, and the list says so. Each further refusal doubles that, up to a day; an answer ends it. A slow engine is not left out. At least one engine is always asked, and nothing is asked in the background.
+
+`~/.local/state/goreecloud/search/engine-pauses.json` holds the names and times, never your words. Delete it to ask every engine again at once.
 
 ## What leaves this computer
 - Only `gc-search web`, the API operation `/v1/web/search` and "The web and my pages" on the [web page](WEB-PAGE.md) send anything. `gc-search search` never does.
