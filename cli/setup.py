@@ -302,10 +302,13 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         before = read_settings()
+        operator = Path(before.operator_networks).expanduser()
         try:
-            listed = tuple(read_operator_networks(Path(before.operator_networks).expanduser()))
+            listed = tuple(read_operator_networks(operator))
         except FileNotFoundError:
             listed = ()
+        except ValueError as error:
+            raise ValueError(f"{operator}: {error}") from None
         shares = shares_address(attached_networks())
     except (SettingsError, ValueError, RuntimeError, OSError,
             subprocess.SubprocessError) as error:

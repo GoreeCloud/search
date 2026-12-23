@@ -222,7 +222,7 @@ class LaterTests(SetupCase):
                 path.write_text(text)
                 status, shown = self.answer()
                 self.assertEqual(status, 2)
-                self.assertIn("Setup cannot start", shown)
+                self.assertIn(f"Setup cannot start: {path}: ", shown)
                 self.assertEqual(path.read_text(), text)
                 path.write_text(kept)
 
