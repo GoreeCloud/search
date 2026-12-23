@@ -59,10 +59,13 @@ class Units:
         systemctl("enable", self._names[-1])
         systemctl("restart", self._names[-1])
 
-    def turn_off(self) -> None:
+    def turn_off(self, *, stop: bool = False) -> None:
+        """Disable the units. ``stop`` also ends what the last one has started."""
         self._check()
         if self.are_on():
             systemctl("disable", "--now", self._names[-1])
+            if stop:
+                systemctl("stop", *self._names)
         for path in self._paths():
             path.unlink(missing_ok=True)
         systemctl("daemon-reload")

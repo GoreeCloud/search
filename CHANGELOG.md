@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.14 |
+| Internal document revision | rev.15 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T08:45:00Z |
+| Last edited | 2026-12-23T10:00:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — crawls through the API (unreleased)
+API version 1.2: programs on this computer can start, follow, list and cancel crawls. This needs a key made with `--crawl COLLECTION`, which does not include reading. The listening service only writes to a private queue; the new `gc-search jobs` carries crawls out in a separate process that systemd starts when something waits, one at a time and under the same rules as every other crawl. Crawls survive restarts. It is off until `gc-search jobs on`. Internally, scheduled updates and these crawls now share the code that runs a crawl in the background.
 
 ## 2026-12-23 — chosen web engines (unreleased)
 The new setting `web_engines` names the engines that the web search service is asked for, so that web search does not depend on a single one and engines that always refuse are not asked. Without it nothing changes. Versions before this one do not know the setting: remove the line before going back to them.

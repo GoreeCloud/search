@@ -8,33 +8,28 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import fcntl
-import io
 import json
 import os
 import re
 import shlex
 import sys
-import tempfile
-import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from cli import crawl
+from cli.background import (STATE_FOLDER, STOPPED, BusyError, only_one, run_crawl,
+                            save_progress, write_private)
 from cli.settings import SettingsError, read_settings
 from cli.units import RESTRICTIONS, UnitError, Units
-from crawling.resume import continuation
-from library.records import load_report
 from library.store import Library, LibraryError
 
 SCHEDULE_FILE = "~/.config/goreecloud/search/schedule.json"
-STATE_FOLDER = "~/.local/state/goreecloud/search"
 UNITS = Units("# Written by 'gc-search schedule on'",
               "goreecloud-search-update.service", "goreecloud-search-update.timer")
 SCHEMA = "goreecloud.search.schedule/1"
-BUSY, STOPPED = 75, 130
+BUSY = 75
 RETRY = timedelta(hours=6)
 SLACK = timedelta(minutes=10)  # A timer never fires at exactly the same moment.
 _INTERVAL = re.compile(r"([1-9][0-9]{0,3})([hd])")
@@ -83,20 +78,6 @@ def _interval(value: str) -> int:
     return hours
 
 
-def _write(path: Path, content: Any) -> None:
-    """Replace a private JSON file in one step."""
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent,
-                                     prefix=f".{path.name}.", delete=False) as file:
-        try:
-            json.dump(content, file, ensure_ascii=False, indent=1)
-            file.close()
-            os.replace(file.name, path)
-        except BaseException:
-            os.unlink(file.name)
-            raise
-
-
 def _read(path: Path) -> dict[str, Any]:
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
@@ -121,10 +102,10 @@ class Schedule:
         self.results: dict[str, Any] = _read(self._results_file)["collections"]
 
     def _save(self) -> None:
-        _write(self._file, {"schema": SCHEMA, "collections": self.entries})
+        write_private(self._file, {"schema": SCHEMA, "collections": self.entries})
 
     def _save_results(self) -> None:
-        _write(self._results_file, {"schema": SCHEMA, "collections": self.results})
+        write_private(self._results_file, {"schema": SCHEMA, "collections": self.results})
 
     def progress_file(self, name: str) -> Path:
         return self._folder / f"{name}.progress.json"
@@ -169,78 +150,26 @@ class Schedule:
         wait = timedelta(hours=max(3, self.entries[name]["every_hours"]))
         return "late: updates are not running" if _now() > due + wait else None
 
-    @contextlib.contextmanager
-    def lock(self):
-        self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with (self._folder / "updates.lock").open("a") as file:
-            try:
-                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise BusyError("Another update is running.") from None
-            yield
+    def lock(self) -> contextlib.AbstractContextManager[None]:
+        return only_one(self._folder)
 
     def update(self, name: str) -> int:
         """Crawl one collection and record how it went."""
         progress = self.progress_file(name)
-        command = [*self.entries[name]["arguments"], "--into", name]
-        resumed = False
-        # Without usable progress it starts again rather than fail for ever.
-        with contextlib.suppress(OSError, ValueError):
-            continuation(load_report(progress))
-            command += ["--resume", str(progress)]
-            resumed = True
-        reports: list[dict[str, Any]] = []
-        echo = _Echo(sys.stderr)
-        with contextlib.redirect_stderr(echo):
-            try:
-                status = crawl.main(command, prog="gc-search crawl",
-                                    on_report=reports.append)
-            except SystemExit as error:
-                status = error.code
-            except Exception:  # noqa: BLE001 - one defect must not stop the others
-                traceback.print_exc()
-                status = 2
-        report = reports[0] if reports else None
-        finished = report is not None and report["stopped"] == "complete"
-        if status == 1 and resumed and finished:
+        run = run_crawl([*self.entries[name]["arguments"], "--into", name], progress)
+        status = run.status
+        if status == 1 and run.resumed and run.finished:
             status = 0  # What was left could not be read; a new round comes next.
-        if report is not None and status != 2:
-            if finished:
+        if run.report is not None and status != 2:
+            if run.finished:
                 progress.unlink(missing_ok=True)
             else:
-                _write(progress, _without_text(report))
+                save_progress(progress, run.report)
         result = {0: "updated", STOPPED: "stopped"}.get(status, "failed")
         self.results[name] = {"at": _now().isoformat(timespec="seconds"), "result": result,
-                              "finished": finished, "message": echo.last[:300]}
+                              "finished": run.finished, "message": run.message}
         self._save_results()
         return status
-
-
-class BusyError(ScheduleError):
-    """Another update holds the lock."""
-
-
-class _Echo(io.TextIOBase):
-    """Pass messages on and remember the last line."""
-
-    def __init__(self, target: Any) -> None:
-        self._target = target
-        self.last = ""
-
-    def write(self, text: str) -> int:
-        self.last = next((line.strip() for line in reversed(text.splitlines())
-                          if line.strip()), self.last)
-        return self._target.write(text)
-
-    def flush(self) -> None:
-        self._target.flush()
-
-
-def _without_text(report: dict[str, Any]) -> dict[str, Any]:
-    """Keep addresses and hashes only: page text belongs in the collection."""
-    kept = ("url", "requested_url", "sha256")
-    return {**report, "pages": [{name: page[name] for name in kept}
-                                for page in report["pages"]]}
 
 
 def _color(text: str, code: int) -> str:

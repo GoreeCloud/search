@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import Any
 
 from api.keys import Access, KeyFile, KeysError
+from crawls.queue import RANGES, Crawl, Order, Queue, QueueError, TooMany
 from federation.search import MAX_PAGE, READ_SECONDS, Web, find
 from library.query import MAX_QUERY_CHARS, InvalidQuery
 from library.store import MAX_RESULTS, Collection, Library, LibraryError
 from serving.http import Request
 from serving.limits import Rate
 
-API_VERSION = "1.1.0"
+API_VERSION = "1.2.0"
 CONTRACT = Path(__file__).with_name("openapi.json")
 MAX_OFFSET = 10_000
 REQUESTS_PER_MINUTE = 300
@@ -54,7 +55,7 @@ def refusal(problem: Problem) -> Answer:
 
 
 def _not_found() -> Problem:
-    return Problem(404, "not_found", "There is no such item, or this key may not read it.")
+    return Problem(404, "not_found", "There is no such item, or this key may not use it.")
 
 
 def _invalid(message: str) -> Problem:
@@ -71,12 +72,16 @@ def _whole(values: dict[str, Any], name: str, default: int, low: int, high: int)
 class Api:
     def __init__(self, library: Library, keys: KeyFile, hosts: frozenset[str], *,
                  revision: str | None = None, web: Web | None = None,
+                 crawls: Queue | None = None,
+                 crawls_are_on: Callable[[], bool] = lambda: True,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self._library = library
         self._keys = keys
         self._hosts = hosts
         self._revision = revision
         self._web = web
+        self._crawls = crawls
+        self._crawls_are_on = crawls_are_on
         self._rate = Rate(REQUESTS_PER_MINUTE, clock)
         self._web_rate = Rate(WEB_REQUESTS_PER_MINUTE, clock)
         self._routes = tuple((re.compile(pattern), method, action) for pattern, method, action in (
@@ -87,19 +92,24 @@ class Api:
             (r"/v1/collections/([a-z0-9-]{1,63})/documents/([1-9][0-9]{0,17})", "GET",
              self._document),
             (r"/v1/web/search", "POST", self._search_web),
+            (r"/v1/crawls", "GET", self._list_crawls),
+            (r"/v1/crawls", "POST", self._start_crawl),
+            (r"/v1/crawls/([0-9a-f]{32})", "GET", self._get_crawl),
+            (r"/v1/crawls/([0-9a-f]{32})/cancel", "POST", self._cancel_crawl),
         ))
 
     def answer(self, request: Request) -> Answer:
         try:
-            return Answer(200, self._answer(request))
+            found = self._answer(request)
+            return found if isinstance(found, Answer) else Answer(200, found)
         except Problem as problem:
             return refusal(problem)
         except InvalidQuery as error:
             return refusal(Problem(400, "invalid_query", str(error)))
-        except (LibraryError, KeysError, sqlite3.Error, OSError):
+        except (LibraryError, KeysError, QueueError, sqlite3.Error, OSError):
             return refusal(Problem(503, "unavailable", "This cannot be read now."))
 
-    def _answer(self, request: Request) -> dict[str, Any]:
+    def _answer(self, request: Request) -> Answer | dict[str, Any]:
         if request.headers.get("host", "").lower() not in self._hosts:
             raise Problem(421, "wrong_host", "This service has another address.")
         scheme, _, key = request.headers.get("authorization", "").partition(" ")
@@ -110,12 +120,15 @@ class Api:
         self._count(self._rate, access)
         if "?" in request.target:
             raise _invalid("Addresses take no parameters. Send a query in the body.")
+        allowed = []
         for pattern, method, action in self._routes:
             if match := pattern.fullmatch(request.target):
-                if request.method != method:
-                    raise Problem(405, "method_not_allowed", f"Use {method} here.",
-                                  Allow=method)
-                return action(access, request, *match.groups())
+                if request.method == method:
+                    return action(access, request, *match.groups())
+                allowed.append(method)
+        if allowed:
+            raise Problem(405, "method_not_allowed", f"Use {' or '.join(allowed)} here.",
+                          Allow=", ".join(allowed))
         raise _not_found()
 
     def _permit(self, access: Access, name: str) -> None:
@@ -192,6 +205,64 @@ class Api:
                                           "document": source.document}
                                          for source in found.sources][:100]}
                             for found in findings.results[:200]]}
+
+    def _queue(self) -> Queue:
+        if self._crawls is None:
+            raise Problem(503, "crawls_off", "The owner has not turned crawls on.")
+        return self._crawls
+
+    def _start_crawl(self, access: Access, request: Request) -> Answer:
+        asked = self._json(request)
+        if unknown := asked.keys() - {"collection", "start", "path_prefix",
+                                      "include_subdomains", *RANGES}:
+            raise _invalid(f"Unknown fields in the body: {len(unknown)}.")
+        name, start = asked.get("collection"), asked.get("start")
+        prefix, subdomains = asked.get("path_prefix", "/"), asked.get("include_subdomains", False)
+        if not (type(name) is str and type(prefix) is str and type(subdomains) is bool
+                and type(start) is list
+                and all(type(page) is str for page in start)):
+            raise _invalid("collection and path_prefix must be text, start a list of addresses,"
+                           " and include_subdomains true or false.")
+        numbers = {field: _whole(asked, field, 0, *RANGES[field])
+                   for field in RANGES if field in asked}
+        if name not in access.crawl:
+            raise Problem(403, "crawl_not_permitted", "This key may not crawl into it.")
+        try:
+            order = Order(name, tuple(start), prefix, subdomains, **numbers)
+        except ValueError as error:
+            raise _invalid(str(error)) from None
+        crawls = self._queue()
+        if not self._crawls_are_on():
+            raise Problem(503, "crawls_off", "The owner has not turned crawls on.")
+        try:
+            return Answer(202, self._shown(crawls.add(access.name, order)))
+        except TooMany as error:
+            raise Problem(429, "too_many_crawls", str(error), Retry_After="60") from None
+
+    def _list_crawls(self, access: Access, request: Request) -> dict[str, Any]:
+        return {"crawls": [self._shown(crawl) for crawl in self._queue().latest(access.name)]}
+
+    def _get_crawl(self, access: Access, request: Request, identifier: str) -> dict[str, Any]:
+        return self._shown(self._queue().find(identifier, access.name))
+
+    def _cancel_crawl(self, access: Access, request: Request, identifier: str) -> dict[str, Any]:
+        return self._shown(self._queue().cancel(identifier, access.name))
+
+    @staticmethod
+    def _shown(crawl: Crawl | None) -> dict[str, Any]:
+        """Return a crawl as the contract has it, without the message for the owner."""
+        if crawl is None:
+            raise _not_found()
+        order = crawl.order
+        return {"id": crawl.id, "state": crawl.state, "collection": order.collection,
+                "start": list(order.start), "path_prefix": order.path_prefix,
+                "include_subdomains": order.include_subdomains,
+                **{field: getattr(order, field) for field in RANGES},
+                "created_at": crawl.created_at, "started_at": crawl.started_at,
+                "ended_at": crawl.ended_at, "cancel_requested": crawl.cancel_requested,
+                "pages": crawl.pages, "reason": crawl.reason,
+                "outcomes": [{"reason": reason, "count": count}
+                             for reason, count in sorted(crawl.outcomes.items())]}
 
     @staticmethod
     def _count(rate: Rate, access: Access) -> None:

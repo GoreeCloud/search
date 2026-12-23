@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from cli import api, crawl, library, schedule, site, web
+from cli import api, crawl, jobs, library, schedule, site, web
 
 REVISION_FILE = Path(__file__).resolve().parents[1] / "REVISION"
 ABOUT = """GoreeCloud Search, development version {revision}
@@ -18,6 +18,7 @@ other commands:
   schedule            Choose collections to keep up to date, and see how that goes.
   update              Update the scheduled collections that are due.
   api                 Let programs on this computer read chosen collections.
+  jobs                Carry out the crawls that programs ask for.
   site                Run the web page for people who have signed in.
   version             Show the installed version and where to get help."""
 
@@ -37,6 +38,8 @@ def main(arguments: list[str] | None = None) -> int:
         return web.main(given[1:])
     if given[:1] == ["site"]:
         return site.main(given[1:])
+    if given[:1] == ["jobs"]:
+        return jobs.main(given[1:])
     if given[:1] == ["api"]:
         return api.main(given[1:], revision=_revision())
     if given[:1] in (["schedule"], ["update"]):
