@@ -335,7 +335,8 @@ class AccessibilityTests(PageCase):
                 ("text", "canvas", 7), ("text", "surface", 7), ("text-soft", "canvas", 4.5),
                 ("brand", "canvas", 4.5), ("on-brand", "brand", 4.5), ("positive", "canvas", 4.5),
                 ("on-brand-container", "brand-container", 4.5), ("warning", "surface", 4.5),
-                ("negative", "surface", 4.5), ("outline", "canvas", 3), ("negative", "canvas", 4.5), ("focus-ring", "canvas", 3),
+                ("negative", "surface", 4.5), ("outline", "canvas", 3),
+                ("negative", "canvas", 4.5), ("focus-ring", "canvas", 3),
             ):
                 first, second = sorted((luminance(theme[f"--gc-{front}"]),
                                         luminance(theme[f"--gc-{back}"])))

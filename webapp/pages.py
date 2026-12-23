@@ -272,9 +272,10 @@ def removal(person: Person, shown: Shown) -> bytes:
     site = shown.website
     name = _text(site.choice.name.rstrip("/"))
     many = f"its {site.pages} saved pages" if site.pages != 1 else "its saved page"
-    return _page("Remove a website", f"""<h1>Remove {name}?</h1>
+    return _page("Remove a website", f"""<h1>Remove this website?</h1>
+<p><strong>{name}</strong></p>
 <p>Search deletes {many} for good. This cannot be undone, but you can add the website again. The
-website itself does not change.</p>
+website itself stays as it is.</p>
 <form method="post" action="/websites/remove"><input type="hidden" name="id" value="{site.id}">
 <input type="hidden" name="sure" value="yes">
 <div class="actions"><button type="submit">Remove</button>

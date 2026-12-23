@@ -164,6 +164,18 @@ class KeepingTests(WebsiteCase):
         self.assertEqual(self.built[0][0].path_prefix, "/docs/")
         self.assertEqual((self.built[0][3].max_pages, self.built[0][3].max_seconds), (100, 900))
 
+    def test_another_start_page_of_the_same_website(self):
+        self.add("example.com/docs/index.html")
+        self.add("www.example.com/docs/other.html")
+        with self.library.open("chosen") as collection:
+            self.assertEqual([site.choice.start for site in collection.websites()],
+                             ["https://www.example.com/docs/other.html"])
+
+    def test_a_collection_without_websites(self):
+        with self.library.open("chosen", create=True) as collection:
+            collection.add(Harvest((record(1, "x"),), (), LATE))
+        self.assertIn("There are none yet.", self.listing())
+
     def test_what_went_wrong_is_said_in_words(self):
         for outcome, words in (("robots_disallowed", "does not allow programs"),
                                ("robots_unavailable", "could not be reached"),
@@ -226,6 +238,20 @@ class RemovingTests(WebsiteCase):
     def pages_of(self, name):
         with self.library.open(name) as collection:
             return len(collection)
+
+    def test_removed_words_leave_the_index(self):
+        self.world.pages[f"{SITE}/a"] = article("xylophones")
+        self.add()
+        self.run_jobs()
+        file = self.folder / ".local/share/goreecloud/search/chosen.sqlite3"
+        self.assertIn(b"xylophon", file.read_bytes())
+        self.do("remove", sure="yes")
+        self.assertNotIn(b"xylophon", file.read_bytes())
+
+    def test_only_crawls_that_ended_are_forgotten(self):
+        self.add()
+        self.queue.forget(self.queue.latest())
+        self.assertEqual(len(self.queue.latest()), 1)
 
     def test_pages_of_other_websites_stay(self):
         self.world.pages[f"{SITE}/docs/"] = article("docs")
@@ -371,6 +397,21 @@ class CommandTests(WebsiteCase):
         self.assertEqual(self.people.recognize(CAT).readable, ("cats",))
         self.assertEqual(self.run_search("site", "person", "add", "dan", "--account", "d" * 64,
                                          "--websites", "../x"), 2)
+        self.assertEqual(len(self.people.everyone()), 3)  # The list is still usable.
+
+    def test_the_page_knows_whether_reading_is_on(self):
+        with patch("cli.site.Server") as made:
+            self.assertEqual(self.run_search("site", "run", "--socket", self.folder / "s",
+                                             "--address", "https://search.example.com/"), 0)
+        self.page = made.call_args.args[0]
+        self.assertIn("turned off on this server", self.listing())
+        command = self.folder / ".local/bin/gc-search"
+        command.parent.mkdir(parents=True)
+        command.touch(0o700)
+        self.run_search("jobs", "on")
+        self.assertNotIn("turned off", self.listing())
+        self.add()
+        self.assertEqual(self.queue.latest()[0].owner, owner("chosen"))
 
     def test_crawls_end_with_the_last_person(self):
         self.person("add", "cat", "--account", CAT, "--websites", "chosen")
