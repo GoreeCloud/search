@@ -48,6 +48,16 @@ gc-search api off
 | Time for a whole request | 15 s, of which 5 s for reading a collection |
 | Results in one answer | 100, up to offset 10,000 |
 
+## Measured performance
+800 searches over real connections in a collection of 100,000 synthetic pages, on an Intel Core i3-1005G1 laptop with 8 GB of memory, 2026-12-22. The machine was also doing other work.
+
+| Clients at the same time | Median | 95th percentile | Longest |
+| --- | --- | --- | --- |
+| 1 | 25 ms | 90 ms | 226 ms |
+| 4 | 82 ms | 356 ms | 1,049 ms |
+
+The adopted target is a 95th percentile under 500 ms.
+
 ## Versions
 The first part of the path is the major version. Within version 1, new operations and new fields in answers can appear and raise `api_version`, so ignore fields you do not know. Requests are strict: an unknown field is refused. Anything that would break a client becomes `/v2`, and `/v1` stays available for a stated time.
 
