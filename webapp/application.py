@@ -7,6 +7,7 @@ Search then still serves only accounts on its own list.
 from __future__ import annotations
 
 import re
+import secrets
 import sqlite3
 import time
 from collections.abc import Callable
@@ -15,11 +16,13 @@ from urllib.parse import parse_qsl
 
 from crawling.urls import parse_url
 from crawls.queue import Queue, QueueError
+from federation.answer import WebAnswer
 from federation.search import MAX_PAGE, READ_SECONDS, Web, find
 from library.query import InvalidQuery
 from library.store import Library, LibraryError
 from serving.http import Refused, Reply, Request
 from serving.limits import Rate
+from serving.recent import Recent
 from webapp import pages
 from webapp.people import People, PeopleError, Person
 from webapp.websites import Refusal, Websites
@@ -27,12 +30,34 @@ from webapp.websites import Refusal, Websites
 ACCOUNT_HEADER = "x-authentik-uid"
 REQUESTS_PER_MINUTE = 300
 SEARCHES_PER_MINUTE = 30
+# How long going back to results works, and how long the web is not asked again.
+RESULTS_SECONDS, RESULTS_KEPT = 3600, 200
+ANSWER_SECONDS, ANSWERS_KEPT = 600, 200
 _STATIC = Path(__file__).with_name("static")
 _FILES = {"/icon.svg": "image/svg+xml", "/tokens.css": "text/css; charset=utf-8",
           "/search.css": "text/css; charset=utf-8"}
 _WEBSITE = re.compile(r"/websites/([1-9][0-9]{0,17})")
 _ACTION = re.compile(r"/websites/(add|read|stop|remove)")
+_RESULTS = re.compile(r"/results/([A-Za-z0-9_-]{22})")
 _DOCUMENT = re.compile(r"/pages/([a-z0-9-]{1,63})/([1-9][0-9]{0,17})")
+
+
+class _Remembering:
+    """The web search service, asked once for what one person asks repeatedly."""
+
+    def __init__(self, web: Web, person: Person, answers: Recent[WebAnswer]) -> None:
+        self.service = web.service
+        self._web = web
+        self._person = person
+        self._answers = answers
+
+    def ask(self, query: str, page: int) -> WebAnswer:
+        key = (self._person.name, query, page)
+        if (answer := self._answers.get(key)) is None:
+            answer = self._web.ask(query, page)
+            if answer.hits and not answer.silent:  # Otherwise it is worth another try.
+                self._answers.put(key, answer)
+        return answer
 
 
 class WebPage:
@@ -52,6 +77,8 @@ class WebPage:
         self._crawls_are_on = crawls_are_on
         self._requests = Rate(REQUESTS_PER_MINUTE, clock)
         self._searches = Rate(SEARCHES_PER_MINUTE, clock)
+        self._results: Recent[tuple[Person, bytes]] = Recent(RESULTS_SECONDS, RESULTS_KEPT, clock)
+        self._answers: Recent[WebAnswer] = Recent(ANSWER_SECONDS, ANSWERS_KEPT, clock)
         # A search sent after the sign-in has expired is answered by a detour there.
         targets = " ".join(filter(None, ("'self'", sign_in and _origin(sign_in))))
         self._headers = {
@@ -82,6 +109,11 @@ class WebPage:
             return self._problem(refusal.status, "This did not work", refusal.message, person)
         except (LibraryError, QueueError, sqlite3.Error, OSError):
             return self._problem(503, "This cannot be read now", "Try again in a moment.", person)
+
+    def tidy(self) -> None:
+        """Forget in time. The server calls this several times a second."""
+        self._results.expire()
+        self._answers.expire()
 
     def refuse(self, problem: Refused) -> Reply:
         return self._problem(problem.status, "This did not work", problem.message)
@@ -115,6 +147,12 @@ class WebPage:
             return self._search(person, query)
         if path == "/":
             return self._html(pages.start(person, self._service(person)))
+        if (match := _RESULTS.fullmatch(path)) and not query:
+            # Whoever may do something else now does not get to see it either.
+            if (kept := self._results.get(match[1])) and kept[0] == person:
+                return self._html(kept[1])
+            return self._problem(404, "These results are gone",
+                                 "Search keeps them for an hour at most. Search again.", person)
         if path == "/help" and not query:
             return self._html(pages.explain(person, self._service(person)))
         if person.websites and self._crawls and not query:
@@ -158,9 +196,8 @@ class WebPage:
         else:
             {"read": websites.read, "stop": websites.stop,
              "remove": websites.remove}[action](fields[name])
-        # Loading the list again must not send the form again.
-        return Reply(303, b"", {**self._headers, "Content-Type": "text/plain",
-                                "Location": "/websites"})
+            self._results.clear()  # They may show what has just been removed.
+        return self._go_to("/websites")
 
     @staticmethod
     def _fields(form: str) -> dict[str, str]:
@@ -193,10 +230,19 @@ class WebPage:
         query, where = asked.get("q", ""), asked.get("where", pages.EVERYTHING)
         if seconds := self._searches.wait(person.name):
             return self._wait(person, seconds)
-        web = self._web if person.web and where == pages.EVERYTHING else None
+        web = (_Remembering(self._web, person, self._answers)
+               if self._web and person.web and where == pages.EVERYTHING else None)
         findings = find(self._library, person.readable, query, int(page), web=web)
-        return self._html(pages.results(person, self._service(person), query, where,
-                                        int(page), findings))
+        # Going back to results must not search again, and the address of a page
+        # stays in the history of the browser, so it does not hold the words.
+        name = secrets.token_urlsafe(16)
+        self._results.put(name, (person, pages.results(
+            person, self._service(person), query, where, int(page), findings)))
+        return self._go_to(f"/results/{name}")
+
+    def _go_to(self, path: str) -> Reply:
+        """Answer a form, so that loading the next page again does not repeat it."""
+        return Reply(303, b"", {**self._headers, "Content-Type": "text/plain", "Location": path})
 
     def _html(self, content: bytes, status: int = 200) -> Reply:
         return Reply(status, content,
