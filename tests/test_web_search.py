@@ -13,6 +13,8 @@ from urllib.parse import parse_qs
 
 import test_transport
 from cli.main import main
+from cli.settings import Settings
+from cli.web import web_search
 from crawling.job import TransportError
 from federation.answer import MAX_RESULTS, ProviderError, WebAnswer, WebHit, read_answer
 from federation.merge import Source, combine
@@ -125,7 +127,7 @@ class ProviderTests(unittest.TestCase):
     setUpClass = classmethod(test_transport.TlsTests.setUpClass.__func__)
 
     def ask(self, *parts, query="caf\u00e9 & tea", page=1, context=None, path="/",
-            resolver=lambda host: ["127.0.0.1"]):
+            engines=None, resolver=lambda host: ["127.0.0.1"]):
         def reply(server, channel):
             head, _, form = server.read_request(channel).partition(b"\r\n\r\n")
             length = int(re.search(rb"Content-Length: (\d+)", head)[1])
@@ -137,7 +139,8 @@ class ProviderTests(unittest.TestCase):
         with test_transport.Server(reply, context or self.valid) as server:
             self.server = server
             service = WebSearch(f"https://example.com:{server.port}{path}", "en-US",
-                                transport=self.transport, resolver=resolver)
+                                engines=engines, transport=self.transport,
+                                resolver=resolver)
             return service.ask(query, page)
 
     def test_the_request_holds_the_words_in_its_body_only(self):
@@ -155,6 +158,19 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(parse_qs(form.decode()), {
             "q": ["caf\u00e9 & tea"], "format": ["json"], "categories": ["general"],
             "language": ["en-US"], "pageno": ["3"]})
+
+    def test_named_engines_replace_the_choice_of_the_service(self):
+        self.ask(JSON + b"\r\n" + body(entry()), engines="google cse, yahoo")
+        form = self.server.received[0].partition(b"\r\n\r\n")[2]
+        self.assertEqual(parse_qs(form.decode()), {
+            "q": ["caf\u00e9 & tea"], "format": ["json"], "engines": ["google cse,yahoo"],
+            "language": ["en-US"], "pageno": ["1"]})
+
+    def test_the_engines_come_from_the_settings(self):
+        for engines in ("google cse, yahoo", None):
+            service = web_search(Settings(web_search="https://example.com/", web_engines=engines))
+            self.assertEqual(service._fields.get("engines"),
+                             "google cse,yahoo" if engines else None)
 
     def test_compressed_answers(self):
         answer = self.ask(JSON + b"Content-Encoding: gzip\r\n\r\n" + gzip.compress(body(entry())))
@@ -260,7 +276,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("2 found, 2 shown. Asked searxng.example.com.", self.shown)
         self.assertIn("Did not answer: gamma.", self.errors)
         self.assertEqual(self.made.call_args.args, ("https://searxng.example.com/", "en"))
-        self.assertEqual(self.made.call_args.kwargs, {"address": None})
+        self.assertEqual(self.made.call_args.kwargs, {"engines": None, "address": None})
 
     def test_words_can_stay_out_of_the_shell_history(self):
         self.run_search("web", "--page", 2, typed="quiet words")
@@ -305,7 +321,9 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.service.asked, [])
         for text in ('web_search = "http://example.com/"', 'web_search = "x"', "web_search = 1",
                      'web_search = "https://example.com/"\nweb_language = "english"',
-                     'web_search = "https://example.com/"\nweb_language = "en&x=1"'):
+                     'web_search = "https://example.com/"\nweb_language = "en&x=1"',
+                     *(f'web_search = "https://example.com/"\nweb_engines = "{names}"' for names in
+                       ("a,,b", ",a", "a,", "Yahoo", "a&b", "a" * 41, "a,b,c,d,e,f,g,h,i,j,k"))):
             self.settings(text)
             with (self.subTest(text=text), contextlib.redirect_stderr(io.StringIO()) as errors,
                   patch("transports.provider.WebSearch.ask", side_effect=AssertionError)):

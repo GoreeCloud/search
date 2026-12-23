@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.13 |
+| Internal document revision | rev.14 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T07:10:00Z |
+| Last edited | 2026-12-23T08:45:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — chosen web engines (unreleased)
+The new setting `web_engines` names the engines that the web search service is asked for, so that web search does not depend on a single one and engines that always refuse are not asked. Without it nothing changes. Versions before this one do not know the setting: remove the line before going back to them.
 
 ## 2026-12-23 — web page with sign-in (unreleased)
 Added `gc-search site`: a page to search the web and saved pages from any browser. A web server in front checks the sign-in of every request, and Search serves only the accounts on its own list. It listens on a private file socket, uses GoreeCloud UI design values, and works without any script. Added support for Python 3.13 and the setting `web_search_address`. The API, the command and the page now share one search and one limited server.
