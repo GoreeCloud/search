@@ -294,8 +294,9 @@ def explain(person: Person, service: str | None) -> bytes:
 saved.</p></section>
 {about}<section><h2>Your privacy</h2><p>Searching the web sends your words to a server that passes
 them to search engines. They see that server, not you. Nothing about your own pages is sent.
-\u201cOnly my pages\u201d sends nothing. Search keeps no history and no log of your words, but
-your browser may remember them.</p></section>
+\u201cOnly my pages\u201d sends nothing. Search keeps no history and no log of your words. So that
+you can go back, it remembers your results for an hour at most, in memory only and only for
+you.</p></section>
 <section><h2>What you may search</h2><dl><dt>My pages</dt><dd>{collections}</dd>
 <dt>The web</dt><dd>{web}</dd></dl></section>
 <section><h2>Something is wrong</h2><p>Report a problem at

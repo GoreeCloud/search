@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,6 +22,7 @@ from federation.answer import ProviderError, WebAnswer, WebHit
 from library.records import Harvest
 from library.store import Library
 from serving.http import Request
+from serving.recent import Recent
 from test_library import LATE, record
 from test_web_search import FakeService, web
 from webapp.application import WebPage
@@ -95,8 +97,12 @@ class PageCase(unittest.TestCase):
                  "content-type": "application/x-www-form-urlencoded",
                  **{name.replace("_", "-"): value for name, value in headers.items()}}
         body = form if type(form) is bytes else urlencode(form or {}).encode()
-        reply = self.page.reply(Request(
-            method, target, {k: v for k, v in given.items() if k not in drop}, lambda: body))
+        given = {name: value for name, value in given.items() if name not in drop}
+        reply = self.page.reply(Request(method, target, given, lambda: body))
+        self.moved = reply.headers.get("Location", "")
+        if self.moved.startswith("/results/"):
+            self.assertEqual((reply.status, reply.content), (303, b""))
+            reply = self.page.reply(Request("GET", self.moved, given, lambda: b""))
         self.assertIn("form-action 'self' https://auth.example.com",
                       reply.headers["Content-Security-Policy"])
         self.assertNotIn("script-src", reply.headers["Content-Security-Policy"])
@@ -287,6 +293,116 @@ class PageTests(PageCase):
         self.assertEqual(self.search("river").status, 200)
 
 
+class GoingBackTests(PageCase):
+    def open(self, target, **options):
+        return self.ask("GET", target, **options)
+
+    def test_going_back_does_not_search_again(self):
+        first = self.search("river").content
+        for _ in range(3):
+            again = self.open(self.moved_to)
+            self.assertEqual((again.status, again.content), (200, first))
+            self.assertEqual(again.headers["Cache-Control"], "no-store")
+        self.assertEqual(len(self.service.asked), 1)
+
+    def search(self, *arguments, **options):
+        reply = super().search(*arguments, **options)
+        self.moved_to = self.moved
+        return reply
+
+    def test_the_address_does_not_hold_the_words(self):
+        self.search("river")
+        self.assertRegex(self.moved, r"^/results/[\w-]{22}$")
+        self.ask("GET", "/?q=river")
+        self.assertRegex(self.moved, r"^/results/[\w-]{22}$")
+        self.assertNotEqual(self.moved, self.moved_to)
+
+    def test_only_the_same_person_may_open_them(self):
+        self.search("river")
+        for account, status in ((BEN, 404), ("", 401), ("c" * 64, 403)):
+            reply = self.open(self.moved_to, account=account)
+            self.assertEqual(reply.status, status)
+            self.assertNotIn(b"river", reply.content)
+        self.assertEqual(self.open("/results/" + "a" * 22).status, 404)
+        self.assertEqual(self.open(self.moved_to).status, 200)
+        self.assertEqual(self.open(self.moved_to + "?a=1").status, 404)
+
+    def test_other_permissions_end_them(self):
+        self.search("river")
+        self.people.add("ann", ANN, [], web=True)
+        self.assertEqual(self.open(self.moved_to).status, 404)
+
+    def test_they_are_forgotten(self):
+        self.search("river")
+        self.time = 3599
+        self.assertEqual(self.open(self.moved_to).status, 200)
+        self.time = 3600
+        self.assertEqual(self.open(self.moved_to).status, 404)
+        self.assertIn("Search again", self.text)
+        self.search("river")
+        self.time += 3600
+        self.page.tidy()
+        self.assertEqual((self.page._results._entries, self.page._answers._entries), ({}, {}))
+
+    def test_the_web_is_asked_once_in_ten_minutes(self):
+        for _ in range(2):
+            self.search("river")
+            self.assertIn("https://example.com/web", self.outline_links())
+        self.assertEqual(len(self.service.asked), 1)
+        self.search("river", form={"page": "2"})
+        self.search("River")
+        self.assertEqual(len(self.service.asked), 3)
+        self.people.add("ben", BEN, ["secret"], web=True)
+        self.search("river", account=BEN)
+        self.assertEqual(len(self.service.asked), 4)
+        self.time = 600
+        self.search("river")
+        self.assertEqual(len(self.service.asked), 5)
+
+    def outline_links(self):
+        return [link["href"] for link in self.outline.all("a")]
+
+    def test_own_pages_are_always_searched_again(self):
+        self.search("glacier")
+        self.assertNotIn("Own glacier", self.text)
+        with self.library.open("notes") as collection:
+            collection.add(Harvest((record(9, "A glacier.", "Own glacier"),), (), LATE))
+        self.search("glacier")
+        self.assertIn("Own glacier", self.text)
+        self.assertEqual(len(self.service.asked), 1)
+
+    def test_an_incomplete_answer_is_not_kept(self):
+        hits = tuple(web("https://example.com/web"))
+        for answer in (WebAnswer(hits, ("engine",)), WebAnswer(), ProviderError("timeout")):
+            self.service.asked.clear()
+            self.service.answer = answer
+            self.search("stone")
+            self.search("stone")
+            self.assertEqual(len(self.service.asked), 2, answer)
+
+
+class RecentTests(unittest.TestCase):
+    def test_places_and_time(self):
+        now = [0.0]
+        recent = Recent(10, 2, lambda: now[0])
+        for name in "abc":
+            recent.put(name, name.upper())
+            now[0] += 1
+        self.assertEqual([recent.get(name) for name in "abc"], [None, "B", "C"])
+        recent.put("b", "new")
+        recent.put("d", "D")
+        self.assertEqual([recent.get(name) for name in "bcd"], ["new", None, "D"])
+        now[0] += 10
+        self.assertEqual([recent.get(name) for name in "bd"], [None, None])
+        recent.put("e", "E")
+        now[0] += 10
+        recent.expire()
+        self.assertEqual(recent._entries, {})
+        recent.put("e", "E")
+        recent.clear()
+        self.assertIsNone(recent.get("e"))
+
+
 class AccessibilityTests(PageCase):
     def pages(self):
         yield "start", self.ask("GET", "/")
@@ -405,10 +521,20 @@ class SocketTests(PageCase):
         self.assertIn(b" 421 ", self.raw("GET / HTTP/1.1", "Host: x").splitlines()[0])
         self.assertIn(b" 400 ", self.raw("nonsense").splitlines()[0])
         body = b"q=river&where=own"
+        self.assertEqual(self.page._results._entries, {})
         found = self.raw("POST / HTTP/1.1", *lines[1:], "Sec-Fetch-Site: same-origin",
                          "Content-Type: application/x-www-form-urlencoded",
                          f"Content-Length: {len(body)}", body=body)
-        self.assertIn(b"Own notes", found)
+        self.assertIn(b" 303 ", found.splitlines()[0])
+        address = re.search(rb"Location: (/results/\S+)", found)[1].decode()
+        self.assertIn(b"Own notes", self.raw(f"GET {address} HTTP/1.1", *lines[1:]))
+        self.assertEqual(len(self.page._results._entries), 1)
+        self.time = 3600
+        for _ in range(100):  # Nobody asks for anything now.
+            if not self.page._results._entries:
+                break
+            time.sleep(0.05)
+        self.assertEqual(self.page._results._entries, {})
         with patch.object(WebPage, "reply", side_effect=RuntimeError("private detail")), \
                 contextlib.redirect_stderr(io.StringIO()) as errors:
             broken = self.raw(*lines)

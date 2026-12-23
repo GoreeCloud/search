@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T11:30:00Z |
+| Last edited | 2026-12-23T13:00:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -71,11 +71,13 @@ gc-search jobs on
 
 ## Rules
 - Text from websites is shown as text. The page allows no script, no frames and no content from elsewhere.
-- Words travel in the body of a request. `https://search.example.org/?q=words` also works, so that another application can open a search. Such words become part of the address, which browsers keep in their history. If the sign-in has expired, the sign-in service sees that address too.
+- Words travel in the body of a request. `https://search.example.org/?q=words` also works, so that another application can open a search. The page then moves on to an address without the words. If the sign-in has expired, the sign-in service sees that address too.
 - A search or a change that another website sends is refused.
 - "Only my pages" sends nothing to the web search service.
 - Each person has 300 requests and 30 searches in a minute.
 - Search keeps no history, no log of requests and nothing in the browser.
+- Results have an address of their own that only this person can open, for an hour at most. Going back to them therefore works and does not search again. They are kept in memory only, 200 at most, and are gone when the page restarts, when the person gets other permissions, or when somebody changes the list of websites.
+- The same search by the same person within ten minutes does not ask the web again, if every engine answered the first time.
 
 ## Known limits
 - Other collections cannot be made or changed on the page. Use the commands.

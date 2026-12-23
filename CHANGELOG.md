@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.17 |
+| Internal document revision | rev.18 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T12:30:00Z |
+| Last edited | 2026-12-23T13:00:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — going back to results (unreleased)
+On the web page, results now have an address of their own, without the words in it. Going back or loading them again works without a warning and without another search. The same search within ten minutes does not ask the web again. Both are kept in memory only and only for the same person.
 
 ## 2026-12-23 — questions find own pages (unreleased)
 Small English words such as "how", "to" and "the" no longer have to appear in own pages, so "how to unclog a drain" finds a page about drains that never says "how". They still count in quotation marks, in capitals, and when there are no other words. `benchmarks/coverage.py` measures, with a fixed list of invented searches, how many searches own collections answer and which websites would add the most.

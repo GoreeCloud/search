@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T12:30:00Z |
+| Last edited | 2026-12-23T13:00:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -33,7 +33,7 @@ The service must be a [SearXNG](https://github.com/searxng/searxng) server with 
 - Only `gc-search web`, the API operation `/v1/web/search` and "The web and my pages" on the [web page](WEB-PAGE.md) send anything. `gc-search search` never does.
 - The service receives the words, the language and the page number. It passes the words to search engines such as Google, which see the address of the service instead of yours. Do not search the web for anything you would not want them to read.
 - Nothing about your collections is sent: not their names, not their pages, not what matched.
-- The words travel in the body of the request, so they do not appear in addresses. Search keeps no history, no log and no cache.
+- The words travel in the body of the request, so they do not appear in addresses. Search keeps no history and no log. The [web page](WEB-PAGE.md) remembers answers for a short time, in memory only.
 
 ## The list
 Both lists are combined by position, with a fixed rule (reciprocal rank fusion): a page that both know about comes higher, and your own page comes first when two are equal. Addresses that differ only in `http` or `https`, `www.` or a final slash count as the same page.

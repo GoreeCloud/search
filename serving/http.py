@@ -132,8 +132,10 @@ class LimitedServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
         super().__init__(address, _Handler)
 
     def serve_until(self, stopped: Callable[[], bool]) -> None:
+        tidy = getattr(self.application, "tidy", lambda: None)
         while not stopped():
-            self.handle_request()
+            self.handle_request()  # It waits for a moment only.
+            tidy()
 
     def process_request(self, request: socket.socket, client_address: object) -> None:
         if self._places.acquire(blocking=False):

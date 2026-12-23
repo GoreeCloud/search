@@ -84,6 +84,8 @@ class WebsiteCase(ScheduleCase):
                  "sec-fetch-site": "same-origin",
                  "content-type": "application/x-www-form-urlencoded", **(headers or {})}
         reply = self.page.reply(Request(method, target, given, lambda: urlencode(form).encode()))
+        if reply.headers.get("Location", "").startswith("/results/"):
+            reply = self.page.reply(Request("GET", reply.headers["Location"], given, lambda: b""))
         if reply.content and "html" in reply.headers["Content-Type"]:
             self.outline = Outline(reply.content)
             self.assertEqual(self.outline.wrong, [])
@@ -238,6 +240,17 @@ class RemovingTests(WebsiteCase):
     def pages_of(self, name):
         with self.library.open(name) as collection:
             return len(collection)
+
+    def test_results_do_not_outlive_what_was_removed(self):
+        self.add()
+        self.run_jobs()
+        found = self.page.reply(Request("POST", "/", {
+            "host": "search.example.com", "x-authentik-uid": ANN, "sec-fetch-site": "same-origin",
+            "content-type": "application/x-www-form-urlencoded"}, lambda: b"q=river"))
+        address = found.headers["Location"]
+        self.assertEqual(self.ask("GET", address).status, 200)
+        self.do("remove", sure="yes")
+        self.assertEqual(self.ask("GET", address).status, 404)
 
     def test_removed_words_leave_the_index(self):
         self.world.pages[f"{SITE}/a"] = article("xylophones")
