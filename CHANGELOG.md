@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.15 |
+| Internal document revision | rev.16 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T10:00:00Z |
+| Last edited | 2026-12-23T11:30:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — websites from the page (unreleased)
+People with the new permission `--websites COLLECTION` get the page "My websites": they add a website by its address, follow how it is read, see what is saved, read it again, stop it, and remove it after a question. The page only writes to the queue of `gc-search jobs`. Collections can now hold a list of chosen websites; earlier versions ignore it. Earlier versions also drop the permission when they save the list of people.
 
 ## 2026-12-23 — crawls through the API (unreleased)
 API version 1.2: programs on this computer can start, follow, list and cancel crawls. This needs a key made with `--crawl COLLECTION`, which does not include reading. The listening service only writes to a private queue; the new `gc-search jobs` carries crawls out in a separate process that systemd starts when something waits, one at a time and under the same rules as every other crawl. Crawls survive restarts. It is off until `gc-search jobs on`. Internally, scheduled updates and these crawls now share the code that runs a crawl in the background.

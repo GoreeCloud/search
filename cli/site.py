@@ -13,13 +13,16 @@ import sys
 import time
 from pathlib import Path
 
+from cli import jobs
 from cli.settings import SettingsError, read_settings
 from cli.units import RESTRICTIONS, UnitError, Units
 from cli.web import web_search
+from crawls.queue import QueueError
 from library.store import Library, LibraryError
 from webapp.application import WebPage
-from webapp.people import People, PeopleError
+from webapp.people import People, PeopleError, Person
 from webapp.server import Server
+from webapp.websites import owner
 
 START_CHECKS = 60
 PEOPLE_FILE = "~/.config/goreecloud/search/people.json"
@@ -64,6 +67,9 @@ def _parser() -> argparse.ArgumentParser:
                      help="the fixed identifier that the sign-in gives the account")
     add.add_argument("--read", action="append", default=[], metavar="COLLECTION")
     add.add_argument("--web", action="store_true", help="also let them search the web")
+    add.add_argument("--websites", metavar="COLLECTION",
+                     help="also let them choose websites to keep in this collection, which may "
+                          "be new; needs 'gc-search jobs on'")
     person.add_parser("remove", help="Lock a person out at once.").add_argument("name")
     return parser
 
@@ -72,7 +78,8 @@ def _run(people: People, options: argparse.Namespace) -> int:
     settings = read_settings()
     asked: list[int] = []
     page = WebPage(Library(Path(settings.collections).expanduser()), people, options.address,
-                   web=web_search(settings), sign_in=options.sign_in)
+                   web=web_search(settings), sign_in=options.sign_in,
+                   crawls=jobs.queue(), crawls_are_on=jobs.UNITS.are_on)
     with Server(page, options.socket.expanduser()) as server:
         # Only take a note: an exception raised in a handler can get lost.
         previous = {number: signal.signal(number, lambda number, frame: asked.append(number))
@@ -109,9 +116,17 @@ def _show(people: People) -> None:
     print(f"The web page is {'on' if UNITS.are_on() else 'off'}.")
     for person in people.everyone():
         print(f"{person.name}  may read {', '.join(person.collections) or 'nothing saved'}"
-              f"{' and search the web' if person.web else ''}")
+              f"{' and search the web' if person.web else ''}"
+              f"{f' and keep websites in {person.websites}' if person.websites else ''}")
     if not people.everyone():
         print("Nobody may use it yet.")
+
+
+def _end_crawls(people: People, before: list[Person]) -> None:
+    """Cancel the crawls of collections that nobody may add websites to any more."""
+    for name in {person.websites for person in before} \
+            - {person.websites for person in people.everyone()} - {None}:
+        jobs.queue().cancel_all(owner(name))
 
 
 def main(arguments: list[str]) -> int:
@@ -127,18 +142,23 @@ def main(arguments: list[str]) -> int:
             UNITS.turn_off()
             print("The web page is off. The list of people is kept.")
         elif options.command == "person" and options.action == "add":
+            before = people.everyone()
             library = Library(Path(read_settings().collections).expanduser())
             for name in options.read:
                 if not library.exists(name):
                     raise LibraryError(f"There is no collection named {name}.")
-            people.add(options.name, options.account, options.read, web=options.web)
+            people.add(options.name, options.account, options.read, web=options.web,
+                       websites=options.websites)
+            _end_crawls(people, before)
             print(f"{options.name} may use the web page.")
         elif options.command == "person":
+            before = people.everyone()
             people.remove(options.name)
+            _end_crawls(people, before)
             print(f"{options.name} may no longer use the web page.")
         else:
             _show(people)
-    except (PeopleError, LibraryError, SettingsError, UnitError, ValueError) as error:
+    except (PeopleError, LibraryError, QueueError, SettingsError, UnitError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
     except OSError as error:

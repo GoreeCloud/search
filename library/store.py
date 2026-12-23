@@ -21,6 +21,7 @@ from crawling.freshness import Known
 from crawling.urls import parse_url
 from library.query import to_expression
 from library.records import Harvest, Record
+from library.websites import MAX_WEBSITES, TABLE, Choice, Saved, Website, describe
 
 APPLICATION_ID = 0x47435331  # "GCS1"
 FORMAT_VERSION = 1
@@ -238,6 +239,46 @@ class Collection:
             if found:
                 self._forget_removed_words()
         return found
+
+    def websites(self) -> list[Website]:
+        """Return the chosen websites by name, with what is saved of them."""
+        if not self._value("SELECT count(*) FROM sqlite_schema WHERE name = 'websites'"):
+            return []
+        return describe(self._db.execute("SELECT id, start, prefix FROM websites ORDER BY name"),
+                        self._saved())
+
+    def _saved(self) -> list[Saved]:
+        return [Saved(*row) for row in self._db.execute(
+            "SELECT id, url, title, fetched_at FROM documents ORDER BY url")]
+
+    def add_website(self, choice: Choice) -> Website:
+        """Choose a website. The same one with another start page is replaced."""
+        self._db.execute("BEGIN IMMEDIATE")
+        with self._db:
+            self._db.execute(TABLE)
+            self._db.execute(
+                "INSERT INTO websites(name, start, prefix, added_at) VALUES(?, ?, ?, ?)"
+                " ON CONFLICT(name) DO UPDATE SET start = excluded.start",
+                (choice.name, choice.start, choice.prefix,
+                 datetime.now(UTC).isoformat(timespec="seconds")))
+            if self._value("SELECT count(*) FROM websites") > MAX_WEBSITES:
+                raise LibraryError(f"There can be {MAX_WEBSITES} websites. Remove one first.")
+        return next(site for site in self.websites() if site.choice.name == choice.name)
+
+    def pages_of(self, website: Website) -> list[Saved]:
+        return [page for page in self._saved() if website.choice.covers(page.url)]
+
+    def remove_website(self, website: Website) -> None:
+        """Forget a website and its pages, except those of another one."""
+        others = [site.choice for site in self.websites() if site.id != website.id]
+        self._db.execute("BEGIN IMMEDIATE")
+        with self._db:
+            self._db.execute("DELETE FROM websites WHERE id = ?", (website.id,))
+            self._db.executemany(
+                "DELETE FROM documents WHERE id = ?",
+                [(page.id,) for page in self.pages_of(website)
+                 if not any(other.covers(page.url) for other in others)])
+            self._forget_removed_words()
 
     def _forget_removed_words(self) -> None:
         """Merge the index, which otherwise keeps removed words on disk.

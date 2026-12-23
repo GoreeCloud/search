@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 
 from crawling.urls import parse_url
+from crawls.queue import Queue, QueueError
 from federation.search import MAX_PAGE, READ_SECONDS, Web, find
 from library.query import InvalidQuery
 from library.store import Library, LibraryError
@@ -21,6 +22,7 @@ from serving.http import Refused, Reply, Request
 from serving.limits import Rate
 from webapp import pages
 from webapp.people import People, PeopleError, Person
+from webapp.websites import Refusal, Websites
 
 ACCOUNT_HEADER = "x-authentik-uid"
 REQUESTS_PER_MINUTE = 300
@@ -28,6 +30,8 @@ SEARCHES_PER_MINUTE = 30
 _STATIC = Path(__file__).with_name("static")
 _FILES = {"/icon.svg": "image/svg+xml", "/tokens.css": "text/css; charset=utf-8",
           "/search.css": "text/css; charset=utf-8"}
+_WEBSITE = re.compile(r"/websites/([1-9][0-9]{0,17})")
+_ACTION = re.compile(r"/websites/(add|read|stop|remove)")
 _DOCUMENT = re.compile(r"/pages/([a-z0-9-]{1,63})/([1-9][0-9]{0,17})")
 
 
@@ -36,12 +40,16 @@ class WebPage:
 
     def __init__(self, library: Library, people: People, address: str, *,
                  web: Web | None = None, sign_in: str | None = None,
+                 crawls: Queue | None = None,
+                 crawls_are_on: Callable[[], bool] = lambda: True,
                  clock: Callable[[], float] = time.monotonic) -> None:
         """``address`` is where people open the page; ``sign_in`` where they sign in."""
         self._origin = _origin(address)
         self._library = library
         self._people = people
         self._web = web
+        self._crawls = crawls
+        self._crawls_are_on = crawls_are_on
         self._requests = Rate(REQUESTS_PER_MINUTE, clock)
         self._searches = Rate(SEARCHES_PER_MINUTE, clock)
         # A search sent after the sign-in has expired is answered by a detour there.
@@ -70,7 +78,9 @@ class WebPage:
             return self._page(request, person, path, query)
         except InvalidQuery as error:
             return self._problem(400, "That cannot be searched", str(error), person)
-        except (LibraryError, sqlite3.Error, OSError):
+        except Refusal as refusal:
+            return self._problem(refusal.status, "This did not work", refusal.message, person)
+        except (LibraryError, QueueError, sqlite3.Error, OSError):
             return self._problem(503, "This cannot be read now", "Try again in a moment.", person)
 
     def refuse(self, problem: Refused) -> Reply:
@@ -88,14 +98,16 @@ class WebPage:
             403, "This account may not use Search", "Ask the owner of this server for access.")
 
     def _page(self, request: Request, person: Person, path: str, query: str) -> Reply:
-        if path == "/" and request.method == "POST":
+        action = _ACTION.fullmatch(path) if person.websites and self._crawls else None
+        if request.method == "POST" and (path == "/" or action):
             if not self._sent_from_here(request):
-                return self._problem(403, "This search came from another website",
+                return self._problem(403, "This request came from another website",
                                      "Open Search and try again.", person)
             if request.headers.get("content-type", "").partition(";")[0].strip().lower() \
                     != "application/x-www-form-urlencoded":
-                return self._problem(415, "That cannot be searched", "Use the form.", person)
-            return self._search(person, request.body().decode("utf-8", "replace"))
+                return self._problem(415, "That cannot be used", "Use the form.", person)
+            form = request.body().decode("utf-8", "replace")
+            return self._act(person, action[1], form) if action else self._search(person, form)
         if request.method != "GET":
             reply = self._problem(405, "This is not possible here", "Use the links.", person)
             return Reply(reply.status, reply.content, {**reply.headers, "Allow": "GET"})
@@ -105,18 +117,62 @@ class WebPage:
             return self._html(pages.start(person, self._service(person)))
         if path == "/help" and not query:
             return self._html(pages.explain(person, self._service(person)))
+        if person.websites and self._crawls and not query:
+            websites = self._websites(person)
+            if path == "/websites":
+                return self._html(pages.websites(person, websites.all(), websites.can_read))
+            if match := _WEBSITE.fullmatch(path):
+                shown = websites.find(match[1])
+                return self._html(pages.website(person, shown, websites.saved(shown.website)))
         if path in _FILES and not query:
             content = (_STATIC / path[1:]).read_bytes()
             return Reply(200, content, {**self._headers, "Content-Type": _FILES[path],
                                         "Cache-Control": "private, max-age=3600"})
         if (match := _DOCUMENT.fullmatch(path)) and not query:
             name, number = match[1], int(match[2])
-            if name in person.collections and self._library.exists(name):
+            if name in person.readable and self._library.exists(name):
                 with self._library.open(name, read_seconds=READ_SECONDS) as collection:
                     record = collection.get(number)
                 if record is not None:
                     return self._html(pages.document(person, name, record))
         return self._problem(404, "There is no such page", "It may have been deleted.", person)
+
+    def _websites(self, person: Person) -> Websites:
+        return Websites(self._library, self._crawls, self._crawls_are_on, person.websites)
+
+    def _act(self, person: Person, action: str, form: str) -> Reply:
+        """Change the websites of a person, and show the list again."""
+        websites, fields = self._websites(person), self._fields(form)
+        name = "address" if action == "add" else "id"
+        if fields.keys() - ({"id", "sure"} if action == "remove" else {name}) \
+                or name not in fields:
+            raise Refusal(400, "Use the form.")
+        if action == "add":
+            try:
+                websites.add(fields[name])
+            except Refusal as refusal:
+                return self._html(pages.websites(person, websites.all(), websites.can_read,
+                                                 fields[name], refusal.message), refusal.status)
+        elif action == "remove" and fields.get("sure") != "yes":
+            return self._html(pages.removal(person, websites.find(fields[name])))
+        else:
+            {"read": websites.read, "stop": websites.stop,
+             "remove": websites.remove}[action](fields[name])
+        # Loading the list again must not send the form again.
+        return Reply(303, b"", {**self._headers, "Content-Type": "text/plain",
+                                "Location": "/websites"})
+
+    @staticmethod
+    def _fields(form: str) -> dict[str, str]:
+        """Return the fields of a form, each at most once."""
+        try:
+            fields = parse_qsl(form, keep_blank_values=True, strict_parsing=True,
+                               max_num_fields=5, errors="replace")
+        except ValueError:
+            raise Refusal(400, "Use the form.") from None
+        if len(dict(fields)) != len(fields):
+            raise Refusal(400, "Use the form.")
+        return dict(fields)
 
     def _sent_from_here(self, request: Request) -> bool:
         site = request.headers.get("sec-fetch-site")
@@ -128,14 +184,9 @@ class WebPage:
         return self._web.service if self._web is not None and person.web else None
 
     def _search(self, person: Person, form: str) -> Reply:
-        try:
-            fields = parse_qsl(form, keep_blank_values=True, strict_parsing=True,
-                               max_num_fields=5, errors="replace")
-        except ValueError:
-            raise InvalidQuery("Use the form to search.") from None
-        asked = dict(fields)
+        asked = self._fields(form)
         page = asked.get("page", "1")
-        if len(asked) != len(fields) or asked.keys() - {"q", "where", "page"} \
+        if asked.keys() - {"q", "where", "page"} \
                 or asked.get("where", pages.EVERYTHING) not in (pages.EVERYTHING, pages.OWN) \
                 or page not in map(str, range(1, MAX_PAGE + 1)):
             raise InvalidQuery("Use the form to search.")
@@ -143,7 +194,7 @@ class WebPage:
         if seconds := self._searches.wait(person.name):
             return self._wait(person, seconds)
         web = self._web if person.web and where == pages.EVERYTHING else None
-        findings = find(self._library, person.collections, query, int(page), web=web)
+        findings = find(self._library, person.readable, query, int(page), web=web)
         return self._html(pages.results(person, self._service(person), query, where,
                                         int(page), findings))
 
