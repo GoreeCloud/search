@@ -30,7 +30,8 @@ _HEADERS = {
 class WebSearch:
     """A SearXNG server. Asking it sends the words to the engines it uses."""
 
-    def __init__(self, service: str, language: str, *, address: str | None = None,
+    def __init__(self, service: str, language: str, *, engines: str | None = None,
+                 address: str | None = None,
                  transport: DirectTransport | None = None,
                  resolver: Resolver | None = None) -> None:
         base = parse_url(service)
@@ -38,7 +39,12 @@ class WebSearch:
             raise ValueError("the web search service needs a plain https:// address")
         self._url = CrawlUrl(base.scheme, base.host, base.port,
                              base.path.rstrip("/") + "/search", "")
-        self._language = language
+        self._fields = {"format": "json", "language": language}
+        if engines is None:
+            self._fields["categories"] = "general"
+        else:
+            # Named engines are asked even if the service leaves them out by default.
+            self._fields["engines"] = ",".join(name.strip() for name in engines.split(","))
         self._transport = transport or DirectTransport()
         if address is not None:
             # The certificate still has to prove the name of the service.
@@ -53,8 +59,7 @@ class WebSearch:
 
     def ask(self, query: str, page: int = 1) -> WebAnswer:
         """Return web results, or raise :class:`ProviderError`."""
-        form = urlencode({"q": query, "format": "json", "categories": "general",
-                          "language": self._language, "pageno": page}).encode("ascii")
+        form = urlencode({**self._fields, "q": query, "pageno": page}).encode("ascii")
         try:
             addresses = self._resolver(self._url.host)
             reply = self._transport.post(

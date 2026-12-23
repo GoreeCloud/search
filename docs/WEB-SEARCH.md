@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T07:10:00Z |
+| Last edited | 2026-12-23T08:45:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -21,8 +21,11 @@ It is off until you name a service in `~/.config/goreecloud/search/settings.toml
 ```toml
 web_search = "https://searxng.example.org/"
 web_language = "en-US"
+web_engines = "google cse, yahoo"
 web_search_address = "192.0.2.10"
 ```
+`web_engines` names up to ten engines of the service, in small letters and exactly as the service spells them. They are asked even if the service leaves them out by default, and no others are. Without this line the service chooses. The service ignores a name it does not know, so check with `gc-search web` that each engine appears. Name engines that do not depend on each other: if one refuses, the other still answers.
+
 The last line is only for a service whose name DNS does not answer correctly on this computer. The certificate still has to prove the name.
 The service must be a [SearXNG](https://github.com/searxng/searxng) server with an HTTPS address and the `json` format enabled. Remove the line to turn web search off again.
 

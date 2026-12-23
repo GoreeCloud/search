@@ -7,6 +7,7 @@ It is a private TOML file. Command line options always win over it::
     address_lookup = "https://address.example.org/"
     web_search = "https://searxng.example.org/"
     web_language = "en-US"
+    web_engines = "google cse, yahoo"
     web_search_address = "192.0.2.10"
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 SETTINGS_FILE = "~/.config/goreecloud/search/settings.toml"
+_ENGINE = r"[a-z0-9][a-z0-9 ._-]{0,39}"
 
 
 class SettingsError(Exception):
@@ -30,6 +32,7 @@ class Settings:
     address_lookup: str | None = None
     web_search: str | None = None  # Web search is off without it.
     web_language: str = "en"
+    web_engines: str | None = None  # Without it, the service chooses.
     web_search_address: str | None = None  # Instead of asking DNS.
 
 
@@ -50,4 +53,6 @@ def read_settings() -> Settings:
             raise SettingsError(f"{path}: {name} must be text in quotation marks")
     if not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", values.get("web_language", "en")):
         raise SettingsError(f"{path}: web_language must look like en or en-US")
+    if not re.fullmatch(f"{_ENGINE}(, ?{_ENGINE}){{0,9}}", values.get("web_engines", "x")):
+        raise SettingsError(f"{path}: web_engines must look like \"google cse, yahoo\"")
     return Settings(**values)
