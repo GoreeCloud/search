@@ -170,12 +170,13 @@ class ApiTests(JobCase):
 
     def test_the_reason_for_not_starting_is_for_the_owner_only(self):
         crawl = self.start()
-        self.run_jobs(build=NotReady("the operator file /home/me/private is missing"))
+        self.run_jobs(build=NotReady("the operator file /home/me/private\x1b[31m is missing"))
         shown = self.follow(crawl)
         self.assertEqual((shown["state"], shown["reason"]), ("failed", "not_started"))
         self.assertNotIn("private", json.dumps(shown))
         self.run_search("jobs")
         self.assertIn("/home/me/private", self.shown)
+        self.assertNotIn("\x1b", self.shown)
 
     def test_no_page_is_a_failure(self):
         self.world.pages.clear()
@@ -254,7 +255,8 @@ class EndingTests(JobCase):
         crawl = self.start()
         for _ in range(queues.MAX_ATTEMPTS + 1):
             self.queue.release(self.queue.claim())
-        self.assertEqual(self.queue.claim().id, crawl["id"])
+        for _ in range(2):  # The second time, as if the first had crashed.
+            self.assertEqual(self.queue.claim().id, crawl["id"])
 
     def test_a_killed_crawler_is_tried_again_but_not_for_ever(self):
         crawl = self.start()
@@ -367,6 +369,24 @@ class CommandTests(JobCase):
         self.assertEqual(self.calls, [("disable", "--now", f"{unit}.path"),
                                       ("stop", f"{unit}.service", f"{unit}.path"),
                                       ("daemon-reload",)])
+
+    def test_the_service_takes_crawls_only_while_they_are_on(self):
+        self.install()
+        with patch("cli.api.Server") as made:
+            self.assertEqual(self.run_search("api", "run"), 0, self.errors)
+        api = made.call_args.args[0]
+
+        def ask():
+            return api.answer(Request("POST", "/v1/crawls", {
+                "host": "127.0.0.1:17480", "authorization": f"Bearer {self.key}",
+                "content-type": "application/json"}, lambda: json.dumps(
+                    {"collection": "family", "start": [START]}).encode())).status
+        self.assertEqual(ask(), 503)
+        self.run_search("jobs", "on")
+        self.assertEqual(ask(), 202)
+        self.run_search("jobs", "off")
+        self.assertEqual(ask(), 503)
+        self.assertEqual(len(self.queue.latest()), 1)
 
     def test_listing_and_cancelling(self):
         crawl = self.start()
