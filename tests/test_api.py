@@ -20,10 +20,12 @@ from unittest.mock import patch
 
 from api import operations, server
 from api.keys import KeyFile, KeysError
-from api.operations import CONTRACT, Api, Request
+from api.operations import CONTRACT, Api
 from cli.main import main
 from library.records import Harvest
 from library.store import Library
+from serving import http as serving
+from serving.http import Request
 from test_library import LATE, record
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -325,10 +327,10 @@ class ServerCase(ApiCase):
         self.addCleanup(noise.__exit__, None, None, None)
         self.server = server.Server(self.api, self.port)
         stopped = threading.Event()
-        serving = threading.Thread(target=self.server.serve_until, args=(stopped.is_set,))
-        serving.start()
+        worker = threading.Thread(target=self.server.serve_until, args=(stopped.is_set,))
+        worker.start()
         self.addCleanup(self.server.server_close)
-        self.addCleanup(serving.join)
+        self.addCleanup(worker.join)
         self.addCleanup(stopped.set)
 
     def fetch(self, method, target, body=None, **headers):
@@ -420,7 +422,7 @@ class ServerTests(ServerCase):
         self.assertEqual(self.errors.getvalue(), "A request failed: RuntimeError\n")
 
     def test_a_slow_request_is_ended(self):
-        with patch("api.server.REQUEST_SECONDS", 0.5):
+        with patch("serving.http.REQUEST_SECONDS", 0.5):
             started = time.monotonic()
             with socket.create_connection(("127.0.0.1", self.port), timeout=10) as client:
                 with contextlib.suppress(OSError):
@@ -436,7 +438,7 @@ class ServerTests(ServerCase):
         self.assertEqual(self.fetch("GET", "/v1")[0].status, 200)
 
     def test_places_are_limited_and_given_back(self):
-        held = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(server.PLACES)]
+        held = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(serving.PLACES)]
         time.sleep(0.3)
         answer = self.raw(self.head(method="GET", target="/v1"))
         self.assertIn(b"503 Busy", answer)
@@ -445,7 +447,7 @@ class ServerTests(ServerCase):
         for client in held:
             client.close()
         time.sleep(0.3)
-        for _ in range(3 * server.PLACES):
+        for _ in range(3 * serving.PLACES):
             self.assertEqual(self.fetch("GET", "/v1")[0].status, 200)
 
     def test_finding_out_whether_it_serves(self):

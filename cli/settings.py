@@ -7,6 +7,7 @@ It is a private TOML file. Command line options always win over it::
     address_lookup = "https://address.example.org/"
     web_search = "https://searxng.example.org/"
     web_language = "en-US"
+    web_search_address = "192.0.2.10"
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ class Settings:
     address_lookup: str | None = None
     web_search: str | None = None  # Web search is off without it.
     web_language: str = "en"
+    web_search_address: str | None = None  # Instead of asking DNS.
 
 
 def read_settings() -> Settings:

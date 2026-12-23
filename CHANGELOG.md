@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.12 |
+| Internal document revision | rev.13 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T05:35:00Z |
+| Last edited | 2026-12-23T07:10:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-23 — web page with sign-in (unreleased)
+Added `gc-search site`: a page to search the web and saved pages from any browser. A web server in front checks the sign-in of every request, and Search serves only the accounts on its own list. It listens on a private file socket, uses GoreeCloud UI design values, and works without any script. Added support for Python 3.13 and the setting `web_search_address`. The API, the command and the page now share one search and one limited server.
 
 ## 2026-12-22 — web search (unreleased)
 Added `gc-search web` and the API operation `/v1/web/search` (API version 1.1): results of a SearXNG service that the owner names in the settings, combined with pages from the own collections in one list. Every result names its sources. It is off until a service is named, only these two send a query, and API keys need a separate permission. If the web cannot be searched, own pages are still found. Fixed: a page could be lost as "connection failed" when its server hung up right after answering, because the address of the server was read too late.
