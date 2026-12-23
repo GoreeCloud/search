@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T08:45:00Z |
+| Last edited | 2026-12-23T12:30:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -44,6 +44,7 @@ Titles and excerpts are untrusted plain text. Addresses that the [crawl policy](
 
 ## Known limits
 - The results are only as good as the service and the engines it can reach.
-- Relevance of the combined list has not been measured.
+- Relevance of the combined list has not been measured. How many ordinary searches own collections could answer can be: see `benchmarks/coverage.py`.
+- Search engines limit how often one server may ask. On 2026-12-23 one of them refused for a while after 32 searches in ten minutes; the other went on answering.
 - Web results are not saved. Crawl a site to keep its pages.
 - Images, news and other categories are not supported.

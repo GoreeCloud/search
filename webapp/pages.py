@@ -287,7 +287,8 @@ def explain(person: Person, service: str | None) -> bytes:
     about = _ABOUT_WEBSITES if person.websites else ""
     web = (f"yes, through {_text(service)}" if service and person.web else "no")
     return _page("Help", f"""<h1>Help</h1>
-<section><h2>Finding things</h2><p>All words must appear in your own pages. Use
+<section><h2>Finding things</h2><p>All words must appear in your own pages, except small ones like
+\u201chow\u201d and \u201cthe\u201d. Use
 <kbd>"quotation marks"</kbd> to keep words together and <kbd>-word</kbd> to leave a word out.</p>
 <p>Every result shows where it was found. \u201cMy page\u201d opens the text that Search
 saved.</p></section>

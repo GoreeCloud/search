@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T05:35:00Z |
+| Last edited | 2026-12-23T12:30:00Z |
 | Format | UTF-8 Markdown |
 
 The library keeps crawled pages in named collections and searches them offline. It never uses the network. To search the web as well, see [Web search](WEB-SEARCH.md).
@@ -25,7 +25,7 @@ gc-search backup research copy.sqlite3
 ```
 `gc-search crawl URL --into research` adds pages directly. From a clone, use `python -m cli.main` in place of `gc-search`, with the same `PYTHONPATH` as the tests. Collections are kept in `~/.local/share/goreecloud/search` unless the [settings](INSTALL.md) or `--folder` name another place. Leave the words out of `search` to be asked for them, which keeps them out of the shell history.
 
-All words must appear. Quotation marks keep words together, a leading hyphen excludes, and a final `*` matches beginnings. Accents and capitals do not matter, and English endings are ignored, so `gardens` finds `garden`. A match in the title counts for more.
+All words must appear, except small ones such as "how", "to" and "the". Those count only in quotation marks, in capitals, or when there are no others. Quotation marks keep words together, a leading hyphen excludes, and a final `*` matches beginnings. Accents and capitals do not matter, and English endings are ignored, so `gardens` finds `garden`. A match in the title counts for more.
 
 ## What a collection guarantees
 - **Evidence:** every page keeps its address, title, text, retrieval time and content hash.

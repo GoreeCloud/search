@@ -1,0 +1,61 @@
+# Ordinary searches to measure coverage with. All are invented; none comes from a person.
+health: symptoms of iron deficiency
+health: how long does the flu last
+health: normal blood pressure for adults
+health: what is type 2 diabetes
+health: how much sleep do teenagers need
+health: ibuprofen or acetaminophen for a headache
+food: how to cook brown rice
+food: buttermilk substitute
+food: easy chicken soup recipe
+food: how long do hard boiled eggs last
+food: difference between baking soda and baking powder
+food: sourdough starter instructions
+home: how to unclog a kitchen drain
+home: how to patch drywall
+home: best temperature for a refrigerator
+home: remove red wine stain from carpet
+home: how to reset a circuit breaker
+home: when to plant tomatoes
+technology: how to speed up an old laptop
+technology: what is two factor authentication
+technology: how to take a screenshot on android
+technology: difference between wifi 6 and wifi 7
+technology: what is a vpn
+technology: how to free up space on a phone
+programming: python read file line by line
+programming: css center a div
+programming: git undo last commit
+programming: javascript array map
+programming: systemd service file example
+programming: sql join types explained
+knowledge: how do airplanes fly
+knowledge: capital of australia
+knowledge: who invented the telephone
+knowledge: causes of world war 1
+knowledge: what is photosynthesis
+knowledge: distance from the earth to the moon
+learning: how to calculate percentages
+learning: when to use a semicolon
+learning: how to write a cover letter
+learning: spanish verbs in the past tense
+learning: pythagorean theorem examples
+learning: how to study for exams
+shopping: best budget headphones
+shopping: which washing machine is most reliable
+shopping: gaming laptop under 1000 dollars
+shopping: best running shoes for beginners
+shopping: air fryer reviews
+shopping: used car buying checklist
+current: weather radar
+current: nba standings
+current: latest space launch
+current: gas prices today
+current: new movies this month
+current: stock market today
+life: how to renew a passport
+life: how to file taxes for the first time
+life: things to do on a rainy day with kids
+life: how to change a tire
+life: how to start a budget
+life: how to tie a tie
