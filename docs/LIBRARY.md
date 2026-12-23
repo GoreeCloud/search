@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:38:12Z |
+| Last edited | 2026-12-23T03:56:00Z |
 | Format | UTF-8 Markdown |
 
 The library keeps crawled pages in named collections and searches them offline. It never uses the network.
@@ -32,6 +32,7 @@ All words must appear. Quotation marks keep words together, a leading hyphen exc
 - **Separation:** each collection is its own file, with its own index. No command or query can reach a second one.
 - **Consistency:** a page and its index entries change in one transaction. A failed import changes nothing.
 - **Freshness:** a newer copy replaces an older one, never the reverse. A page that is gone (404 or 410) or now asks not to be indexed is deleted when the report is added.
+- **Economy:** a later crawl into the collection asks only for pages that changed, where the site supports that. The [crawl policy](CRAWL-POLICY.md) explains how.
 - **Deletion:** deleted and replaced content is overwritten in the file, in the text and in the index. Copies made with `backup`, crawl reports and older disk snapshots are not affected.
 - **Recovery:** the index can be rebuilt from the stored pages with identical results. A backup is a complete collection; put it in the folder under a new name to restore it.
 

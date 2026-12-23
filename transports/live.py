@@ -21,6 +21,7 @@ from threading import Thread
 
 from crawling.egress import (EgressDenied, EgressPolicy, Resolver,
                              is_public_address)
+from crawling.freshness import Known
 from crawling.job import (Crawler, CrawlLimits, CrawlScope, Outcome,
                           TransportError)
 from crawling.urls import CrawlUrl
@@ -118,6 +119,7 @@ def shared_address(url: CrawlUrl, egress: EgressPolicy, resolver: Resolver,
 def live_crawler(scope: CrawlScope, operator_networks: Path, *,
                  address_lookup: CrawlUrl | None = None,
                  limits: CrawlLimits | None = None,
+                 known: Callable[[str], Known | None] = lambda url: None,
                  cancelled: Callable[[], bool] = lambda: False,
                  progress: Callable[[Outcome], None] = lambda outcome: None,
                  local_networks: Callable[[], Iterable[str]] = attached_networks,
@@ -137,4 +139,5 @@ def live_crawler(scope: CrawlScope, operator_networks: Path, *,
     reader = IsolatedReader()
     reader.verify()
     return Crawler(scope, transport, resolver, reader, limits=limits, egress=egress,
-                   cancelled=cancelled, progress=progress)
+                   sitemap_reader=reader.sitemap, known=known, cancelled=cancelled,
+                   progress=progress)

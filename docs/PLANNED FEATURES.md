@@ -4,16 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:07:58Z |
+| Last edited | 2026-12-23T03:56:00Z |
 | Format | UTF-8 Markdown |
 
 None of the following is implemented.
 
 | Priority | Capability | Accepted when |
 | --- | --- | --- |
-| P0 | Crawl resume, sitemaps and scheduling | An interrupted job continues without repeating requests |
+| P0 | Scheduled updates | Only chosen sites are updated, and failures are visible |
 | P1 | Versioned API, saved collections, export | Permission checks and repeatable contract tests |
 | P1 | Opt-in SearXNG federation and Search Fusion | No query leaves without consent; every result names its source |
 | P1 | Search, Crawl, Library and Console | Accessible, tested workflows |

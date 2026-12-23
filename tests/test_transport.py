@@ -382,10 +382,14 @@ class LiveAssemblyTests(unittest.TestCase):
               self.assertRaises(RuntimeError)):
             live_crawler(self.scope, self.write("93.184.215.0/24"),
                          local_networks=lambda: ["8.8.4.4/32"])
+        known = {}
         with patch("transports.live.Crawler") as crawler:
-            live_crawler(self.scope, self.write("93.184.215.0/24"),
+            live_crawler(self.scope, self.write("93.184.215.0/24"), known=known.get,
                          local_networks=lambda: ["8.8.4.4/32"])
+        self.assertEqual(crawler.call_args.kwargs["known"], known.get)
         self.assertIsInstance(crawler.call_args.args[3], IsolatedReader)
+        self.assertEqual(crawler.call_args.kwargs["sitemap_reader"],
+                         crawler.call_args.args[3].sitemap)
 
     @patch("transports.live.IsolatedReader.verify", new=lambda reader: None)
     def test_no_request_reaches_owned_or_attached_networks(self):

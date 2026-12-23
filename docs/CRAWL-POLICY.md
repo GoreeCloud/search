@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.6 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:38:12Z |
+| Last edited | 2026-12-23T03:56:00Z |
 | Format | UTF-8 Markdown |
 
 The `crawling` package decides whether, where and how fast a job may fetch. It contains no network client: a caller supplies a resolver and a transport. The `transports` package provides both, and is the only first-party code that may use the network.
@@ -28,6 +28,13 @@ A transport must connect only to `Destination.address`, use `Destination.host` f
 
 `transports/direct.py` implements this contract with the Python standard library and is tested against real loopback sockets and TLS. Tests cover redirects, name and issuer mismatches, expired certificates, stalled handshakes, slow and endless replies, damaged framing and random input. Certificate verification cannot be turned off, and proxy settings are ignored.
 
+## Going on, sitemaps and changed pages
+**Resuming.** `gc-search crawl --resume REPORT` starts with the pages the earlier crawl did not visit. Finished pages are not requested again. Pages that failed for a reason that may pass, such as a timeout or a server error, are tried once more. The scope and depth come from the report unless you name start pages; the other limits start afresh. Every address is admitted again, and robots.txt is read again. Save the new report with `--output` if you may want to go on from there.
+
+**Sitemaps.** When no linked page is left to visit, the crawler reads the sitemaps that robots.txt names, in XML, gzip or plain text, and the sitemaps they name in turn. The files pass the same scope, robots, address and pace checks as pages, except the path prefix. Their pages count as linked from a start page and stay subject to every rule. A file may hold 4 MiB, and at most 20,000 of its entries are used. `--max-sitemaps` sets how many are read; 0 or a depth of 0 turns them off. `lastmod` and priorities are ignored.
+
+**Changed pages only.** A collection remembers the `ETag` and `Last-Modified` values of its pages. The next crawl into it sends one of them, and a site that supports this answers "not modified" without sending the page. The crawler then follows the links it kept. `noindex` and `nofollow` in the header of that answer still count. Only the standard forms of both values are kept or sent. A site could use an `ETag` to recognize a returning crawler; the crawler already names itself in every request. `--refetch` sends nothing back and reads every page in full.
+
 ## Live crawls
 `transports.live.live_crawler` is the only supported way to build a crawler with network access. It denies three sets of addresses:
 
@@ -45,10 +52,10 @@ The operator file is private and stays outside this repository. It holds one add
 
 A host without a public IPv4 address shares one with its local network, and a home provider can change it. Such a host must name an address lookup: a page that returns the caller's address, alone or as an `ip=` line. The crawler asks it before every crawl and adds the answer to the denied addresses for that crawl. It does not start when the lookup fails.
 
-`gc-search crawl` (`python -m cli.crawl` from a clone) is the command for live crawls. It shows the scope and limits before the first request, then adds the pages to a collection, writes a report that only its owner can read, or both. It never overwrites a report. The first Ctrl+C or termination signal stops after the current page and keeps what was read; the second ends without a result. Exit status: 0 when at least one page was read, 1 when none was, 2 when nothing was started, 130 when stopped.
+`gc-search crawl` (`python -m cli.crawl` from a clone) is the command for live crawls. It shows the scope and limits before the first request, then adds the pages to a collection, writes a report that only its owner can read, or both. It never overwrites a report. The first Ctrl+C or termination signal stops after the current page and keeps what was read; the second ends without a result. Exit status: 0 when at least one page was read or confirmed unchanged, 1 when none was, unless a continued crawl had none left, 2 when nothing was started, 130 when stopped.
 
 ## Reading documents
-A live crawler never parses a page itself. `workers.client.IsolatedReader` starts one process per page, and that process:
+A live crawler never parses a page or sitemap itself. `workers.client.IsolatedReader` starts one process for each, and that process:
 
 1. limits its own CPU time (10 s), memory (768 MiB), file writes and core dumps;
 2. loads the parser and runs it once on a built-in sample;
@@ -73,6 +80,7 @@ Keep the operator file complete when the public addresses of your servers change
 - Only gzip or uncompressed bodies in UTF-8, ASCII or windows-1252 are read. A charset declared only inside the HTML is not used.
 - Finding the networks of the host needs Linux and `/usr/bin/ip`.
 - Only HTTP/1.1 is used, and each request opens a new connection.
-- A job runs in one process and is not saved. The report lists pending URLs, but there is no resume yet.
+- A job runs in one process and is saved when it ends. If the process is killed or the power fails, the pages read by that job are lost.
+- Whether a page changed is what its site says. `--refetch` does not depend on that.
 - robots.txt and compressed bodies are handled in the crawler process, within size and work limits.
 - Starting a process for each page takes roughly a second, and a job cannot be cancelled while a page is being read.

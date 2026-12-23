@@ -16,11 +16,15 @@ from types import MappingProxyType
 from typing import Protocol
 
 from adapters.extraction import MAX_INPUT_BYTES
-from crawling.content import ContentRejected, decode_body, html_as_utf8
+from crawling.content import (ContentRejected, PageLinks, decode_body,
+                              html_as_utf8)
 from crawling.egress import Destination, EgressDenied, EgressPolicy, Resolver
+from crawling.freshness import Known, version_marks
 from crawling.reading import DocumentReader
 from crawling.robots import (DENY_ALL, MAX_ROBOTS_BYTES, PRODUCT_TOKEN,
                              RobotsRules, rules_for_status)
+from crawling.sitemap import (MAX_SITEMAP_BYTES, MAX_SITEMAP_URLS,
+                              SitemapReader)
 from crawling.urls import (CrawlUrl, UrlRejected, parse_url, resolve_reference,
                            validate_host)
 
@@ -103,7 +107,7 @@ class CrawlScope:
 class CrawlLimits:
     """Job budgets, each capped by ``CEILINGS``.
 
-    Only ``max_depth`` and ``max_redirects`` may be zero.
+    ``max_depth``, ``max_redirects`` and ``max_sitemaps`` may be zero.
     """
     max_pages: int = 100
     max_requests: int = 400
@@ -117,6 +121,7 @@ class CrawlLimits:
     min_delay: float = 1.0
     max_crawl_delay: float = 30.0
     max_host_failures: int = 3
+    max_sitemaps: int = 10
 
     def __post_init__(self) -> None:
         for item in fields(self):
@@ -131,12 +136,13 @@ class CrawlLimits:
 
 
 MIN_DELAY_FLOOR = 0.5
-_MAY_BE_ZERO = frozenset({"max_depth", "max_redirects"})
+_MAY_BE_ZERO = frozenset({"max_depth", "max_redirects", "max_sitemaps"})
 CEILINGS: Mapping[str, float] = MappingProxyType({
     "max_pages": 10_000, "max_requests": 40_000, "max_depth": 10,
     "max_redirects": 10, "max_links_per_page": 2_000, "max_frontier": 50_000,
     "max_total_bytes": 1024 ** 3, "max_seconds": 86_400, "request_timeout": 60,
     "min_delay": 3_600, "max_crawl_delay": 3_600, "max_host_failures": 10,
+    "max_sitemaps": 1_000,
 })
 
 
@@ -151,6 +157,17 @@ class Page:
     title: str
     text: str
     engine: str
+    etag: str = ""
+    modified: str = ""
+    links: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Unchanged:
+    """A page that the site confirmed to be the same as the one already kept."""
+    url: str
+    sha256: str
+    checked_at: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,12 +183,25 @@ class Outcome:
 class CrawlReport:
     stopped: str = "complete"
     pages: list[Page] = field(default_factory=list)
+    unchanged: list[Unchanged] = field(default_factory=list)
     outcomes: list[Outcome] = field(default_factory=list)
     links_rejected: Counter[str] = field(default_factory=Counter)
     robots_failures: dict[str, str] = field(default_factory=dict)
+    sitemaps: dict[str, str] = field(default_factory=dict)
     pending: tuple[tuple[str, int], ...] = ()
+    pending_sitemaps: tuple[str, ...] = ()
     requests: int = 0
     received_bytes: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Progress:
+    """How far an earlier job came, so that a new one can go on from there."""
+    pending: tuple[tuple[str, int], ...] = ()
+    visited: frozenset[str] = frozenset()
+    content: frozenset[str] = frozenset()
+    pending_sitemaps: tuple[str, ...] = ()
+    sitemaps: frozenset[str] = frozenset()
 
 
 class _Stop(Exception):
@@ -194,6 +224,8 @@ class Crawler:
                  resolver: Resolver, reader: DocumentReader, *,
                  limits: CrawlLimits | None = None,
                  egress: EgressPolicy | None = None,
+                 sitemap_reader: SitemapReader | None = None,
+                 known: Callable[[str], Known | None] = lambda url: None,
                  cancelled: Callable[[], bool] = lambda: False,
                  progress: Callable[[Outcome], None] = lambda outcome: None,
                  clock: Callable[[], float] = time.monotonic,
@@ -205,6 +237,8 @@ class Crawler:
         self._reader = reader
         self._limits = limits or CrawlLimits()
         self._egress = egress or EgressPolicy()
+        self._sitemap_reader = sitemap_reader
+        self._known = known
         self._cancelled = cancelled
         self._progress = progress
         self._clock = clock
@@ -214,6 +248,8 @@ class Crawler:
         self._frontier: deque[tuple[CrawlUrl, int]] = deque()
         self._seen: set[str] = set()
         self._content: set[str] = set()
+        self._sitemaps: deque[CrawlUrl] = deque()
+        self._sitemaps_seen: set[str] = set()
         self._robots: dict[str, RobotsRules] = {}
         self._last_request: dict[str, float] = {}
         self._failures: Counter[str] = Counter()
@@ -221,11 +257,17 @@ class Crawler:
         self._deadline = 0.0
         self._started = False
 
-    def run(self, seeds: Iterable[str]) -> CrawlReport:
-        """Crawl from ``seeds``. An inadmissible seed fails before any request."""
+    def run(self, seeds: Iterable[str],
+            earlier: Progress | None = None) -> CrawlReport:
+        """Crawl from ``seeds`` and whatever an ``earlier`` job left to do.
+
+        An inadmissible seed fails before any request.
+        """
         if self._started:
             raise RuntimeError("a Crawler runs one job")
         self._started = True
+        if earlier is not None:
+            self._continue(earlier)
         for seed in seeds:
             url = parse_url(seed)
             reason = self._scope.rejection(url)
@@ -233,23 +275,77 @@ class Crawler:
                 raise UrlRejected(reason)
             self._enqueue(url, 0)
         self._deadline = self._clock() + self._limits.max_seconds
-        while self._frontier:
-            url, depth = self._frontier[0]
+        # Sitemaps fill in what links do not reach, so they wait for a free turn.
+        while self._frontier or self._sitemaps:
             try:
                 self._check_budgets()
-                self._visit(url, depth)
+                if self._frontier:
+                    self._take_page()
+                else:
+                    self._take_sitemap()
             except _Stop as stop:
                 self._report.stopped = str(stop)
                 break
-            except _Skip as skip:
-                self._record(Outcome(url.url, depth, skip.reason, skip.status))
-            self._frontier.popleft()
         self._report.pending = tuple((url.url, depth) for url, depth in self._frontier)
+        self._report.pending_sitemaps = tuple(url.url for url in self._sitemaps)
         return self._report
+
+    def _take_page(self) -> None:
+        url, depth = self._frontier[0]
+        try:
+            self._visit(url, depth)
+        except _Skip as skip:
+            self._record(Outcome(url.url, depth, skip.reason, skip.status))
+        self._frontier.popleft()
+
+    def _take_sitemap(self) -> None:
+        if len(self._report.sitemaps) >= self._limits.max_sitemaps:
+            raise _Stop("sitemap_budget")
+        url = self._sitemaps[0]
+        try:
+            self._read_sitemap(url)
+        except (_Skip, ContentRejected) as error:
+            self._report.sitemaps[url.url] = error.reason
+        else:
+            self._report.sitemaps[url.url] = "sitemap_read"
+        self._progress(Outcome(url.url, 0, self._report.sitemaps[url.url]))
+        self._sitemaps.popleft()
+
+    def _continue(self, earlier: Progress) -> None:
+        self._seen |= earlier.visited
+        self._content |= earlier.content
+        self._sitemaps_seen |= earlier.sitemaps
+        for address, depth in earlier.pending:
+            self._offer(parse_url(address), depth)
+        for address in earlier.pending_sitemaps:
+            self._offer_sitemap(parse_url(address))
 
     def _record(self, outcome: Outcome) -> None:
         self._report.outcomes.append(outcome)
         self._progress(outcome)
+
+    def _offer(self, url: CrawlUrl, depth: int) -> None:
+        """Queue a page found by the job, unless scope or depth rule it out."""
+        reason = self._scope.rejection(url)
+        if reason is None and depth > self._limits.max_depth:
+            reason = "depth_limit"
+        if reason:
+            self._report.links_rejected[reason] += 1
+        else:
+            self._enqueue(url, depth)
+
+    def _offer_sitemap(self, url: CrawlUrl) -> None:
+        if (self._sitemap_reader is None or url.url in self._sitemaps_seen
+                or not (self._limits.max_sitemaps and self._limits.max_depth)):
+            return
+        reason = self._scope.rejection(url, any_path=True)
+        if reason is None and len(self._sitemaps) >= self._limits.max_frontier:
+            reason = "frontier_full"
+        if reason:
+            self._report.links_rejected[f"sitemap_{reason}"] += 1
+        else:
+            self._sitemaps_seen.add(url.url)
+            self._sitemaps.append(url)
 
     def _enqueue(self, url: CrawlUrl, depth: int) -> None:
         if url.url in self._seen:
@@ -279,7 +375,8 @@ class Crawler:
             if self._cancelled():
                 raise _Stop("cancelled")
 
-    def _request(self, url: CrawlUrl, max_bytes: int, delay: float) -> Response:
+    def _request(self, url: CrawlUrl, max_bytes: int, delay: float,
+                 conditions: Mapping[str, str]) -> Response:
         """Make one admitted request, or raise ``_Skip`` or ``_Stop``."""
         if url.host in self._abandoned:
             raise _Skip("host_abandoned")
@@ -291,7 +388,7 @@ class Crawler:
         try:
             destination = self._egress.admit(url.host, url.port, self._resolver)
             response = self._transport.get(
-                destination, url, REQUEST_HEADERS, max_bytes,
+                destination, url, {**REQUEST_HEADERS, **conditions}, max_bytes,
                 min(self._limits.request_timeout, self._deadline - self._clock()))
             self._egress.verify_peer(destination, response.peer_address)
         except (EgressDenied, TransportError) as error:
@@ -315,13 +412,18 @@ class Crawler:
 
     def _rules_for(self, url: CrawlUrl) -> RobotsRules:
         if url.origin not in self._robots:
-            self._robots[url.origin] = self._fetch_rules(url)
+            rules = self._robots[url.origin] = self._fetch_rules(url)
+            for address in rules.sitemaps:
+                try:
+                    self._offer_sitemap(parse_url(address))
+                except UrlRejected as error:
+                    self._report.links_rejected[f"sitemap_{error.reason}"] += 1
         return self._robots[url.origin]
 
     def _fetch_rules(self, url: CrawlUrl) -> RobotsRules:
         try:
-            _, response = self._follow(parse_url(f"{url.origin}/robots.txt"),
-                                       MAX_ROBOTS_BYTES, for_robots=True)
+            _, response, _ = self._follow(parse_url(f"{url.origin}/robots.txt"),
+                                          MAX_ROBOTS_BYTES, any_path=True, rules=False)
             body = decode_body(response.body,
                                response.headers.get("content-encoding", ""),
                                MAX_ROBOTS_BYTES)
@@ -345,38 +447,49 @@ class Crawler:
             raise _Skip("crawl_delay_too_long")
         return delay
 
-    def _follow(self, url: CrawlUrl, max_bytes: int, *,
-                for_robots: bool = False) -> tuple[CrawlUrl, Response]:
-        """Request ``url`` and its redirects, admitting every hop afresh."""
+    def _follow(self, url: CrawlUrl, max_bytes: int, *, any_path: bool = False,
+                rules: bool = True, refresh: bool = False,
+                ) -> tuple[CrawlUrl, Response, Known | None]:
+        """Request ``url`` and its redirects, admitting every hop afresh.
+
+        With ``refresh`` a known page is requested only if it changed. What is
+        known is returned when the final answer is that it did not.
+        """
         visited: set[str] = set()
         for _ in range(self._limits.max_redirects + 1):
             if url.url in visited:
                 raise _Skip("redirect_loop")
             visited.add(url.url)
-            delay = self._limits.min_delay if for_robots else self._admit_page(url)
-            response = self._request(url, max_bytes, delay)
+            delay = self._admit_page(url) if rules else self._limits.min_delay
+            known = self._known(url.url) if refresh else None
+            conditions = known.conditions() if known else {}
+            response = self._request(url, max_bytes, delay, conditions)
             if response.status not in REDIRECTS:
-                return url, response
+                same = response.status == 304 and conditions
+                return url, response, known if same else None
             try:
                 target = resolve_reference(url, response.headers.get("location", ""))
             except UrlRejected as error:
                 raise _Skip(f"redirect_{error.reason}", response.status) from None
             if url.scheme == "https" and target.scheme == "http":
                 raise _Skip("redirect_downgrade", response.status)
-            reason = self._scope.rejection(target, any_path=for_robots)
+            reason = self._scope.rejection(target, any_path=any_path)
             if reason:
                 raise _Skip(f"redirect_{reason}", response.status)
             url = target
         raise _Skip("too_many_redirects")
 
     def _visit(self, requested: CrawlUrl, depth: int) -> None:
-        url, response = self._follow(requested, MAX_INPUT_BYTES)
-        if response.status != 200:
+        url, response, known = self._follow(requested, MAX_INPUT_BYTES, refresh=True)
+        if response.status != 200 and known is None:
             raise _Skip("http_error", response.status)
         if url != requested:
             if url.url in self._seen:
                 raise _Skip("duplicate_url", response.status)
             self._seen.add(url.url)
+        if known is not None:
+            self._keep_known(url, depth, known, response)
+            return
         headers = response.headers
         try:
             html = html_as_utf8(
@@ -389,13 +502,7 @@ class Crawler:
             raise _Skip(error.reason, response.status) from None
         self._report.links_rejected.update(document.rejected)
         for link in document.links:
-            reason = self._scope.rejection(link)
-            if reason is None and depth >= self._limits.max_depth:
-                reason = "depth_limit"
-            if reason:
-                self._report.links_rejected[reason] += 1
-            else:
-                self._enqueue(link, depth + 1)
+            self._offer(link, depth + 1)
         extraction = document.extraction
         if extraction is None:
             raise _Skip(document.failure, response.status)
@@ -403,7 +510,42 @@ class Crawler:
             raise _Skip("duplicate_content", response.status)
         self._content.add(extraction.sha256)
         self._report.pages.append(Page(
-            url.url, requested.url, depth,
-            self._now().astimezone(UTC).isoformat(timespec="seconds"),
-            extraction.sha256, document.title, extraction.text, extraction.engine))
+            url.url, requested.url, depth, self._timestamp(), extraction.sha256,
+            document.title, extraction.text, extraction.engine, *version_marks(headers),
+            tuple(dict.fromkeys(link.url for link in document.links))))
         self._record(Outcome(url.url, depth, "extracted", response.status))
+
+    def _timestamp(self) -> str:
+        return self._now().astimezone(UTC).isoformat(timespec="seconds")
+
+    def _keep_known(self, url: CrawlUrl, depth: int, known: Known,
+                    response: Response) -> None:
+        """Go on from an unchanged page as if it had been read again."""
+        asked = PageLinks()
+        asked.apply(response.headers.get("x-robots-tag", ""))
+        if asked.follow:
+            for link in known.links[:self._limits.max_links_per_page]:
+                self._offer(parse_url(link), depth + 1)
+        if not asked.index:
+            raise _Skip("noindex", response.status)
+        if known.sha256 in self._content:
+            raise _Skip("duplicate_content", response.status)
+        self._content.add(known.sha256)
+        self._report.unchanged.append(Unchanged(url.url, known.sha256, self._timestamp()))
+        self._record(Outcome(url.url, depth, "unchanged", response.status))
+
+    def _read_sitemap(self, requested: CrawlUrl) -> None:
+        """Queue the pages of a sitemap as if the start page linked to them."""
+        left = self._limits.max_total_bytes - self._report.received_bytes
+        url, response, _ = self._follow(requested, max(1, min(MAX_SITEMAP_BYTES, left)),
+                                        any_path=True)
+        if response.status != 200:
+            raise _Skip("http_error", response.status)
+        body = decode_body(response.body, response.headers.get("content-encoding", ""),
+                           MAX_SITEMAP_BYTES)
+        found = self._sitemap_reader(body, url, MAX_SITEMAP_URLS)
+        self._report.links_rejected.update(found.rejected)
+        for nested in found.nested:
+            self._offer_sitemap(nested)
+        for page in found.pages:
+            self._offer(page, 1)

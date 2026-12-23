@@ -9,6 +9,7 @@ from crawling.job import (Crawler, CrawlLimits, CrawlScope, Response,
                           TransportError)
 from crawling.reading import read_document
 from crawling.robots import MAX_ROBOTS_BYTES
+from crawling.sitemap import read_sitemap
 from crawling.urls import UrlRejected
 
 ADDRESS = "93.184.215.14"
@@ -59,7 +60,7 @@ class World:
     def crawler(self, scope=None, limits=None, **options):
         return Crawler(scope or CrawlScope(frozenset({"example.com"})), self,
                        self.resolve, read_document, limits=limits, clock=lambda: self.time,
-                       sleep=self.sleep, now=lambda: datetime(2026, 12, 22, tzinfo=UTC),
+                       sitemap_reader=read_sitemap, sleep=self.sleep, now=lambda: datetime(2026, 12, 22, tzinfo=UTC),
                        **options)
 
     def crawl(self, *seeds, **options):

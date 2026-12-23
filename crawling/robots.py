@@ -16,6 +16,7 @@ MAX_ROBOTS_BYTES = 512_000
 # Upper bound on user-agent lines times total lines, so that parsing cost stays
 # predictable for any accepted file.
 MAX_PARSE_WORK = 500_000
+MAX_SITEMAPS_NAMED = 1_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +39,13 @@ class RobotsRules:
         if self.parser is None:
             return 0.0
         return self.parser.crawl_delay(PRODUCT_TOKEN) or 0.0
+
+    @property
+    def sitemaps(self) -> tuple[str, ...]:
+        """The sitemap addresses in the file, as written."""
+        if self.parser is None:
+            return ()
+        return tuple(self.parser.sitemaps)[:MAX_SITEMAPS_NAMED]
 
 
 ALLOW_ALL = RobotsRules(None, True)

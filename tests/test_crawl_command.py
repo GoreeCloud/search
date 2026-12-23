@@ -33,10 +33,11 @@ class CommandCase(unittest.TestCase):
         home.start()
         self.addCleanup(home.stop)
 
-    def build(self, scope, operator_networks, *, address_lookup, limits, cancelled, progress):
+    def build(self, scope, operator_networks, *, address_lookup, limits, known, cancelled,
+              progress):
         self.built.append((scope, operator_networks, address_lookup, limits))
-        return self.world.crawler(scope=scope, limits=limits, cancelled=cancelled,
-                                  progress=progress)
+        return self.world.crawler(scope=scope, limits=limits, known=known,
+                                  cancelled=cancelled, progress=progress)
 
     def run_command(self, *arguments, build=None):
         errors = io.StringIO()
@@ -69,7 +70,7 @@ class CrawlTests(CommandCase):
         self.assertEqual(report["links_rejected"], {"host_out_of_scope": 1})
         self.assertEqual((report["pending"], report["robots_failures"]), ([], {}))
         self.assertIn("Hosts: example.com\n", shown)
-        self.assertIn("20 pages, 90 requests, depth 2, 300 s, 32 MiB, 1 s", shown)
+        self.assertIn("20 pages, 90 requests, depth 2, 10 sitemaps, 300 s, 32 MiB, 1 s", shown)
         self.assertIn(f"200 extracted {SITE}/a", shown)
         self.assertIn("Pages: 3.", shown)
         self.assertNotIn("synthetic river record", shown)
@@ -128,7 +129,7 @@ class CollectionTests(CommandCase):
         with patch("library.store.Collection.add", side_effect=sqlite3.OperationalError("full")):
             status, shown = self.crawl("--into", "family")
         self.assertEqual(status, 2)
-        self.assertIn("could not be added", shown)
+        self.assertIn("The collection family cannot be used: full", shown)
         self.assertEqual(len(json.loads(self.output.read_text())["pages"]), 3)
 
 

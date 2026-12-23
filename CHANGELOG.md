@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:38:12Z |
+| Last edited | 2026-12-23T03:56:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-22 — continued crawls, sitemaps and changed pages (unreleased)
+`crawl --resume REPORT` goes on where an earlier crawl stopped, without asking for finished pages again. Sitemaps named in robots.txt are read in the sandboxed worker once no linked page is left. A crawl into a collection asks only for pages that changed since they were kept, using their `ETag` or `Last-Modified` value; `--refetch` reads everything. Collections keep these values and page links in an additional table, and earlier versions can still use such collections. Reports have additional fields and the same schema name.
 
 ## 2026-12-22 — installed command (unreleased)
 Added `scripts/install.py` and the `gc-search` command, which combines crawling and collections. `crawl --into COLLECTION` adds pages directly, and `--output` is optional then. An optional settings file holds the collections folder, the operator file and the address lookup. An update runs the test suite before switching, the previous version stays available, and removal keeps all data.

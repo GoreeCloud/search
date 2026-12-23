@@ -5,12 +5,13 @@ from trafilatura import extract
 
 MAX_INPUT_BYTES = 512 * 1024
 MAX_OUTPUT_CHARS = 128 * 1024
+ENGINE = "trafilatura/2.4.0"
 
 @dataclass(frozen=True, slots=True)
 class Extraction:
     text: str
     sha256: str
-    engine: str = "trafilatura/2.4.0"
+    engine: str = ENGINE
 
 def extract_html(html: bytes) -> Extraction | None:
     """Accept already retrieved UTF-8 HTML bytes; return plain text only."""
