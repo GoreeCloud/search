@@ -1,5 +1,6 @@
 """The introduction and the tips of the web page, once for each account."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +56,7 @@ class FirstVisitTests(IntroductionCase):
         self.assertEqual(self.go("GET", "/"), (200, ""))
 
     def test_skipping(self):
+        self.addCleanup(os.umask, os.umask(0))
         for step in (1, 2, 3):
             self.ask("GET", f"/introduction/{step}")
             self.assertIn("/introduction/done", self.forms())
