@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.6 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T19:21:00Z |
+| Last edited | 2026-12-23T20:25:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -35,6 +35,21 @@ search.example.org {
     header Strict-Transport-Security "max-age=31536000"
     route {
         request_header -X-Authentik-*
+        @signedout {
+            method GET
+            path /outpost.goauthentik.io/callback
+            expression `{http.request.uri.query}.matches("(^|[?&])error=login_required(&|$)")`
+        }
+        handle @signedout {
+            reverse_proxy unix//run/search/search.sock
+        }
+        @open {
+            method GET
+            path /icon.svg /tokens.css /search.css /opensearch.xml
+        }
+        handle @open {
+            reverse_proxy unix//run/search/search.sock
+        }
         @signin {
             method GET
             path /outpost.goauthentik.io/start /outpost.goauthentik.io/callback /outpost.goauthentik.io/sign_out
@@ -46,14 +61,26 @@ search.example.org {
         forward_auth authentik:9000 {
             uri /outpost.goauthentik.io/auth/caddy
             copy_headers X-Authentik-Uid
+            header_down Location "^(https://auth[.]example[.]org/application/o/authorize/[?].*)$" "$1&prompt=none"
         }
         reverse_proxy unix//run/search/search.sock
     }
 }
 ```
 
+With `prompt=none`, Authentik only looks whether somebody is signed in. If so, they go straight on, also when the four hours or so of this one application are over. If not, Authentik answers `login_required`, and Search shows its own page. Its button starts the ordinary sign-in and keeps what the person asked for. Without `@signedout`, `@open` and `header_down`, everything works as well, and people see Authentik's page first.
+
 If the sign-in service itself is behind a gateway that lets only known requests through, allow two more for this application, both by GET: `/application/o/authorize/` with this application's own client and return address, and `/application/o/APPLICATION/end-session/`. Without the second one, signing out works but ends on a refusal.
 `IDENTIFIER` is the value Authentik sends as `X-Authentik-Uid`. It never changes for an account, unlike a user name.
+
+## Other apps and browsers
+GoreeCloud Launcher, browsers and other apps can open a search by its address. **This address stays as it is:**
+```
+https://search.example.org/search?q=WORDS
+```
+It needs a signed-in browser, like every page. `/?q=WORDS` does the same. A search that arrives before signing in runs right afterwards.
+
+Firefox, Zen and other browsers find `/opensearch.xml` on every page and can offer Search in their address bar. In Firefox for Android, enter `https://search.example.org/search?q=%s` as a custom search engine. Apps that show results themselves need the [API](API.md), which works on the same computer only.
 
 ## Websites that people choose
 With `--websites`, a person gets the page "My websites". They enter an address, and Search keeps a copy of the text that they can search with "Only my pages", without a search engine and even when the website is offline.
