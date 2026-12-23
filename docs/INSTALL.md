@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:38:12Z |
+| Last edited | 2026-12-23T03:56:00Z |
 | Format | UTF-8 Markdown |
 
 Installing gives one user the `gc-search` command. It needs Linux on x86_64, Python 3.12 with `venv`, Git, and `/usr/bin/ip`. No administrator rights are used, nothing listens on the network, and nothing runs in the background.
@@ -29,6 +29,8 @@ address_lookup = "https://address.example.org/"
 ## Use
 ```sh
 gc-search crawl https://www.example.org/ --into research
+gc-search crawl https://www.example.org/ --into research --output report.json
+gc-search crawl --resume report.json --into research
 gc-search search research "river bank"
 gc-search list
 gc-search --help

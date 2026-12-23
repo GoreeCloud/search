@@ -18,6 +18,7 @@ from threading import Timer
 from adapters.extraction import MAX_OUTPUT_CHARS, Extraction
 from crawling.content import ContentRejected, clean_title
 from crawling.reading import Document
+from crawling.sitemap import Sitemap
 from crawling.urls import CrawlUrl, parse_url
 
 MAX_RESULT_BYTES = 8 * 1024 * 1024
@@ -43,9 +44,7 @@ def _document(output: bytes, html: bytes, max_links: int) -> Document:
             or type(rejected) is not list
             or len(links) > max_links or len(rejected) > max_links + 1):
         raise ValueError("unexpected shape")
-    urls = tuple(parse_url(link) for link in links)
-    if [url.url for url in urls] != links:
-        raise ValueError("a link is not canonical")
+    urls = _addresses(links)
     if type(title) is not str or clean_title(title) != title:
         raise ValueError("unexpected title")
     if text is None:
@@ -59,8 +58,30 @@ def _document(output: bytes, html: bytes, max_links: int) -> Document:
                     Extraction(text, sha256(html).hexdigest()), title=title)
 
 
+def _addresses(values: list[str]) -> tuple[CrawlUrl, ...]:
+    urls = tuple(parse_url(value) for value in values)
+    if [url.url for url in urls] != values:
+        raise ValueError("an address is not canonical")
+    return urls
+
+
+def _sitemap(output: bytes, max_urls: int) -> Sitemap:
+    """Validate a result; raise ``ValueError`` or ``TypeError`` if it is wrong."""
+    result = json.loads(output)
+    if "reason" in result:
+        raise ContentRejected(*_reasons([result["reason"]]))
+    pages, nested, rejected = (result[name] for name in ("pages", "nested", "rejected"))
+    if (type(pages) is not list or type(nested) is not list or type(rejected) is not dict
+            or len(pages) + len(nested) > max_urls or len(rejected) > 40
+            or any(type(count) is not int or not 0 < count <= max_urls
+                   for count in rejected.values())):
+        raise ValueError("unexpected shape")
+    _reasons(list(rejected))
+    return Sitemap(_addresses(pages), _addresses(nested), rejected)
+
+
 class IsolatedReader:
-    """A ``DocumentReader`` that survives any document."""
+    """A ``DocumentReader`` and ``SitemapReader`` that survives any input."""
 
     def __init__(self, *, cpu_seconds: int = 10, wall_seconds: float = 20.0,
                  memory_bytes: int = 768 * 1024 * 1024,
@@ -74,10 +95,21 @@ class IsolatedReader:
 
     def __call__(self, html: bytes, base: CrawlUrl, robots_header: str,
                  max_links: int) -> Document:
-        header = {"base": base.url, "robots": robots_header, "max_links": max_links}
+        header = {"kind": "document", "base": base.url, "robots": robots_header,
+                  "max_links": max_links}
         output = self._run(json.dumps(header).encode() + b"\n" + html)
         try:
             return _document(output, html, max_links)
+        except ContentRejected:
+            raise
+        except (ValueError, TypeError, KeyError, RecursionError):
+            raise ContentRejected("reader_invalid") from None
+
+    def sitemap(self, body: bytes, base: CrawlUrl, max_urls: int) -> Sitemap:
+        header = {"kind": "sitemap", "base": base.url, "max_urls": max_urls}
+        output = self._run(json.dumps(header).encode() + b"\n" + body)
+        try:
+            return _sitemap(output, max_urls)
         except ContentRejected:
             raise
         except (ValueError, TypeError, KeyError, RecursionError):

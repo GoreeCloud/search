@@ -16,6 +16,8 @@ from dataclasses import astuple, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from crawling.freshness import Known
+from crawling.urls import parse_url
 from library.query import to_expression
 from library.records import Harvest, Record
 
@@ -58,6 +60,18 @@ PRAGMA application_id = {APPLICATION_ID};
 PRAGMA user_version = {FORMAT_VERSION};
 COMMIT;
 """
+
+# Made when pages are first added, so the format stays readable by versions that
+# do not know this table. The triggers keep it right when such a version writes.
+_KNOWN = (
+    """CREATE TABLE IF NOT EXISTS known(
+        id INTEGER PRIMARY KEY, etag TEXT NOT NULL, modified TEXT NOT NULL,
+        links TEXT NOT NULL) STRICT""",
+    """CREATE TRIGGER IF NOT EXISTS known_removed AFTER DELETE ON documents BEGIN
+        DELETE FROM known WHERE id = old.id; END""",
+    """CREATE TRIGGER IF NOT EXISTS known_outdated AFTER UPDATE OF sha256 ON documents
+        BEGIN DELETE FROM known WHERE id = old.id; END""",
+)
 
 
 class LibraryError(Exception):
@@ -133,9 +147,17 @@ class Collection:
         stored_at = datetime.now(UTC).isoformat(timespec="seconds")
         self._db.execute("BEGIN IMMEDIATE")
         with self._db:
+            for statement in _KNOWN:
+                self._db.execute(statement)
             for record in harvest.records:
                 name = self._add(record, stored_at)
                 setattr(changes, name, getattr(changes, name) + 1)
+                if name != "outdated":
+                    self._remember(record.url, harvest.known.get(record.url))
+            for url, sha256, checked_at in harvest.confirmed:
+                changes.unchanged += self._db.execute(
+                    "UPDATE documents SET fetched_at = ? WHERE url = ? AND sha256 = ?"
+                    " AND fetched_at <= ?", (checked_at, url, sha256, checked_at)).rowcount
             for url in harvest.withdrawn:
                 changes.withdrawn += self._db.execute(
                     "DELETE FROM documents WHERE url = ? AND fetched_at <= ?",
@@ -166,6 +188,33 @@ class Collection:
             (record.title, record.text, record.sha256, record.engine,
              record.fetched_at, stored_at, number))
         return "updated"
+
+    def _remember(self, url: str, known: Known | None) -> None:
+        self._db.execute("DELETE FROM known WHERE id ="
+                         " (SELECT id FROM documents WHERE url = ?)", (url,))
+        if known is not None:
+            self._db.execute(
+                "INSERT INTO known SELECT id, ?, ?, ? FROM documents WHERE url = ?",
+                (known.etag, known.modified, "\n".join(known.links), url))
+
+    def known(self, url: str, engine: str) -> Known | None:
+        """Return how to ask whether a page changed since it was kept.
+
+        A page read by another extraction engine is not known, so that it is
+        read again. Nothing here is ever a reason to stop a crawl.
+        """
+        try:
+            row = self._db.execute(
+                "SELECT sha256, etag, modified, links FROM documents JOIN known USING(id)"
+                " WHERE url = ? AND engine = ?", (url, engine)).fetchone()
+            if row is None:
+                return None
+            links = tuple(row[3].split("\n")) if row[3] else ()
+            if any(parse_url(link).url != link for link in links):
+                return None
+        except (sqlite3.Error, ValueError):
+            return None
+        return Known(*row[:3], links)
 
     def get(self, number: int) -> Record | None:
         row = self._db.execute(

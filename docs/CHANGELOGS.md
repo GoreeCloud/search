@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-22T18:38:12Z |
+| Last edited | 2026-12-23T03:56:00Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Stopped crawls can go on from their report, sitemaps are read, and known pages are requested only if they changed. |
 | 2026-12-22 | Installed `gc-search` command with settings, rollback and crawling straight into a collection. |
 | 2026-12-22 | Document library: private collections with offline full-text search. Reports carry page titles. |
 | 2026-12-22 | The shared public address of a host is now denied automatically instead of being required in the operator file. |
