@@ -1,0 +1,18 @@
+# Only the program goes in: no tests, no history and nothing that was left lying around.
+*
+!adapters
+!api
+!cli
+!crawling
+!crawls
+!engines
+!federation
+!library
+!serving
+!transports
+!webapp
+!workers
+!LICENSE
+!NOTICE
+**/__pycache__
+**/*.pyc

@@ -14,6 +14,18 @@ from serving.http import LimitedServer
 from webapp.application import ACCOUNT_HEADER, WebPage
 
 
+def _is_served(path: Path) -> bool:
+    with socket.socket(socket.AF_UNIX) as visitor:
+        visitor.settimeout(1)
+        try:
+            visitor.connect(str(path))
+        except (ConnectionRefusedError, FileNotFoundError):
+            return False
+        except OSError:  # It is there, but busy.
+            return True
+    return True
+
+
 class Server(LimitedServer):
     address_family = socket.AF_UNIX
     single = LimitedServer.single | {ACCOUNT_HEADER, "origin", "sec-fetch-site"}
@@ -24,6 +36,8 @@ class Server(LimitedServer):
                 or folder.stat().st_mode & 0o077:
             raise ValueError("the folder of the socket must be private")
         if path.is_socket():
+            if _is_served(path):
+                raise ValueError("another program already serves this socket")
             path.unlink()  # Left behind by a service that was killed.
         self._bound: Path | None = None
         before = os.umask(0o177)

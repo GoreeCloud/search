@@ -359,7 +359,11 @@ class CommandTests(JobCase):
     def test_on_and_off(self):
         self.install()
         unit = "goreecloud-search-jobs"
+        mark = self.state / "crawls.on"
+        self.assertFalse(mark.exists())
         self.assertEqual(self.run_search("jobs", "on"), 0)
+        self.assertTrue(mark.exists())
+        self.addCleanup(lambda: self.assertFalse(mark.exists()))
         self.assertEqual(self.calls, [("daemon-reload",), ("enable", f"{unit}.path"),
                                       ("restart", f"{unit}.path")])
         self.run_search("jobs")

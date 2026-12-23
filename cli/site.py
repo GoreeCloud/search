@@ -85,7 +85,7 @@ def _run(people: People, options: argparse.Namespace) -> int:
     asked: list[int] = []
     page = WebPage(Library(Path(settings.collections).expanduser()), people, options.address,
                    web=web_search(settings), sign_in=options.sign_in,
-                   crawls=jobs.queue(), crawls_are_on=jobs.UNITS.are_on, seen=_seen())
+                   crawls=jobs.queue(), crawls_are_on=jobs.are_on, seen=_seen())
     with Server(page, options.socket.expanduser()) as server:
         # Only take a note: an exception raised in a handler can get lost.
         previous = {number: signal.signal(number, lambda number, frame: asked.append(number))
@@ -119,7 +119,7 @@ def _turn_on(options: argparse.Namespace) -> None:
 
 
 def _show(people: People) -> None:
-    print(f"The web page is {'on' if UNITS.are_on() else 'off'}.")
+    print(f"The web page is {'on' if UNITS.are_on() else 'off, unless a container serves it'}.")
     for person in people.everyone():
         print(f"{person.name}  may read {', '.join(person.collections) or 'nothing saved'}"
               f"{' and search the web' if person.web else ''}"

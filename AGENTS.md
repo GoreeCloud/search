@@ -16,6 +16,7 @@ Use CPython 3.12 or 3.13 on Linux x86_64 with both hash-locked requirement files
 - Send a query to another computer only through `transports/provider.py`, and only for `gc-search web`, `/v1/web/search`, the web page and `benchmarks/coverage.py ask`. Nothing else may.
 - Write HTML only in `webapp/pages.py` and pass everything that varies through `_text` or `escape`. Never add script. Never give the web page a network address.
 - `webapp/seen.py` holds only names from its fixed list, and a problem with it must never stop anybody from searching.
+- `deploy/` is for the web page only. Keep the base image fixed by digest and never add a port, a privilege or another folder.
 - What listens never crawls: it only writes to `crawls/queue.py`. Every change on the web page needs a form that this page has sent. Every crawl in the background holds the lock of `cli/background.py`.
 - Change `api/openapi.json` before the API. Within version 1 only add. Never make the listening address a setting.
 - Never put user input into an FTS5 expression except through `library.query.to_expression`.
