@@ -151,6 +151,7 @@ class FileTests(PauseCase):
         self.now += 2 * HOUR
         self.ask(refused("alpha"))
         self.assertEqual(json.loads(self.path.read_text())["engines"]["alpha"]["refusals"], 2)
+        self.assertEqual(self.ask(), (["beta"], ("alpha",)))
         Pauses(self.path, lambda: self.now).note(["alpha"], WebAnswer(HITS))
         self.assertEqual(self.ask(), (["alpha", "beta"], ()))
 
