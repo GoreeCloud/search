@@ -283,7 +283,8 @@ class TlsTests(TransportCase):
             openssl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                     "-nodes", "-subj", f"/CN={host}", "-keyout", folder / f"{name}.key",
                     "-out", folder / f"{name}.csr")
-            (folder / "ext").write_text(f"subjectAltName=DNS:{host}\n")
+            (folder / "ext").write_text(f"subjectAltName=DNS:{host}\n"
+                                       "authorityKeyIdentifier=keyid\n")
             openssl("x509", "-req", "-in", folder / f"{name}.csr", "-CA", folder / "ca.pem",
                     "-CAkey", folder / "ca.key", "-CAcreateserial", "-days", days,
                     "-extfile", folder / "ext", "-out", folder / f"{name}.pem")
@@ -293,6 +294,7 @@ class TlsTests(TransportCase):
         openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                 "-nodes", "-subj", "/CN=Synthetic test CA", "-days", 2,
                 "-addext", "basicConstraints=critical,CA:TRUE",
+                "-addext", "keyUsage=critical,keyCertSign",
                 "-keyout", folder / "ca.key", "-out", folder / "ca.pem")
         # Newer versions of OpenSSL refuse an end in the past, so let this one run out.
         cls.expired = issue("expired", "example.com", 0)

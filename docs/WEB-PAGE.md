@@ -51,6 +51,8 @@ search.example.org {
     }
 }
 ```
+
+If the sign-in service itself is behind a gateway that lets only known requests through, allow two more for this application, both by GET: `/application/o/authorize/` with this application's own client and return address, and `/application/o/APPLICATION/end-session/`. Without the second one, signing out works but ends on a refusal.
 `IDENTIFIER` is the value Authentik sends as `X-Authentik-Uid`. It never changes for an account, unlike a user name.
 
 ## Rules
