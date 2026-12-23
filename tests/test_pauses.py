@@ -88,7 +88,8 @@ class PauseTests(PauseCase):
 
     def test_a_pause_of_the_service_is_no_new_refusal(self):
         for _ in range(3):
-            self.ask(refused("alpha", reason="asked too often, paused for now"))
+            answer = refused("alpha", reason="asked too often, paused for now")
+            self.assertEqual(self.ask(answer), (["alpha", "beta"], ()))
             self.now += 2 * HOUR - 1
             self.assertEqual(self.ask(), (["beta"], ("alpha",)))
             self.now += 1
@@ -150,6 +151,8 @@ class FileTests(PauseCase):
         self.now += 2 * HOUR
         self.ask(refused("alpha"))
         self.assertEqual(json.loads(self.path.read_text())["engines"]["alpha"]["refusals"], 2)
+        Pauses(self.path, lambda: self.now).note(["alpha"], WebAnswer(HITS))
+        self.assertEqual(self.ask(), (["alpha", "beta"], ()))
 
 
 class PageTests(PageCase):
