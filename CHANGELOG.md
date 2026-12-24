@@ -4,10 +4,15 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.27 |
+| Internal document revision | rev.28 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-24T13:10:00Z |
+| Last edited | 2026-12-24T14:05:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-24 — the look of the sign-in page on every page (unreleased)
+Every page now has the sky of the sign-in page behind its top, light and dark, and every step of the introduction has a drawing that explains it: where words go, what is kept, and how to write a search. "My websites" is a compact list whose symbols show what is waiting, being read, saved or refused; the same is said in words. Pages, saved text and searches work as before, still without script. Not yet tried on a real phone.
+
+When a website could not be read, "My websites" now gives the reason that occurred most often, and says when the website sends visitors to another address or its page is too large.
 
 ## 2026-12-24 — an icon on the home screen (unreleased)
 Search now has icons for the home screens of iPhones and Android, a web app manifest, a tab icon for browsers that do not show SVG icons, and a browser bar in the color of the page, light and dark. The gateway needs a longer list of open files; see `docs/WEB-PAGE.md`. Not yet tried on a real phone.
