@@ -100,6 +100,14 @@ class People:
         self._write([*others, Person(name, account, tuple(sorted(set(collections))), web,
                                      websites)])
 
+    def move(self, name: str, account: str) -> str:
+        """Give a person another account, and return the earlier one."""
+        before = next((person for person in self.everyone() if person.name == name), None)
+        if before is None:
+            raise PeopleError(f"There is nobody named {name}.")
+        self.add(name, account, before.collections, web=before.web, websites=before.websites)
+        return before.account
+
     def remove(self, name: str) -> None:
         everyone = self.everyone()
         if all(person.name != name for person in everyone):

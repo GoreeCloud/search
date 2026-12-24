@@ -4,10 +4,15 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.29 |
+| Internal document revision | rev.30 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-24T14:12:00Z |
+| Last edited | 2026-12-24T18:00:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-24 — signing in with GoreeCloud Identity (unreleased)
+The page works with the sign-in gate of GoreeCloud Identity and no longer with Authentik. **This needs changed rules in the web server; see `docs/WEB-PAGE.md`.** For people, nothing looks different: the page before signing in, the button, and a search that goes on right after signing in stay as they are.
+
+`gc-search site person move` gives a person another account and keeps their settings. Accounts get a new identifier when the sign-in service changes.
 
 ## 2026-12-24 — a new look shows at once (unreleased)
 Fixed: browsers keep the style files for an hour, so after an update they could show new pages in the old style. The address of a style file now changes with its content. The rules of the gateway stay the same.

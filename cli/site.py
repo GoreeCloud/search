@@ -73,6 +73,10 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--websites", metavar="COLLECTION",
                      help="also let them choose websites to keep in this collection, which may "
                           "be new; needs 'gc-search jobs on'")
+    move = person.add_parser("move", help="Give a person another account and keep their "
+                                          "settings. Stop the page first.")
+    move.add_argument("name")
+    move.add_argument("--account", required=True, help="the new fixed identifier")
     person.add_parser("remove", help="Lock a person out at once.").add_argument("name")
     return parser
 
@@ -163,6 +167,11 @@ def main(arguments: list[str]) -> int:
                        websites=options.websites)
             _end_crawls(people, before)
             print(f"{options.name} may use the web page.")
+        elif options.command == "person" and options.action == "move":
+            earlier = people.move(options.name, options.account)
+            _seen().move(earlier, options.account)
+            _habits().move(earlier, options.account)
+            print(f"{options.name} uses the page with the other account now.")
         elif options.command == "person":
             before = people.everyone()
             people.remove(options.name)

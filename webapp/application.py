@@ -6,12 +6,10 @@ Search then still serves only accounts on its own list.
 """
 from __future__ import annotations
 
-import json
 import re
 import secrets
 import sqlite3
 import time
-from base64 import urlsafe_b64decode
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -34,7 +32,7 @@ from webapp.seen import INTRODUCTION, RESULTS, WEBSITES, Seen
 from webapp.unsuitable import site_name
 from webapp.websites import Refusal, Shown, Websites
 
-ACCOUNT_HEADER = "x-authentik-uid"
+ACCOUNT_HEADER = "x-goreecloud-account"
 REQUESTS_PER_MINUTE = 300
 SEARCHES_PER_MINUTE = 30
 # How long going back to results works, and how long the web is not asked again.
@@ -46,9 +44,7 @@ REFRESH_AFTER = timedelta(days=7)
 _STATIC = Path(__file__).with_name("static")
 # Launcher and browsers open "/search?q=WORDS". This has to keep working.
 _SEARCHES = ("/", "/search")
-SIGN_IN_RETURN = "/outpost.goauthentik.io/callback"
-_STATE = re.compile(r"(?:^|[?&])state=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)(?:&|$)")
-_OWN_TARGET = re.compile(r"/(?!/|outpost\.goauthentik\.io/)[!-\[\]-~]{0,2000}")
+_OWN_TARGET = re.compile(r"/(?!/|sign-in/)[!-\[\]-~]{0,1199}")  # The gate takes no more.
 _FILES = {"/icon.svg": "image/svg+xml",
           "/favicon.ico": "image/x-icon",
           "/apple-touch-icon.png": "image/png",
@@ -159,10 +155,10 @@ class WebPage:
     def _recognize(self, request: Request) -> Person | Reply:
         account = request.headers.get(ACCOUNT_HEADER, "")
         if not account and request.method == "GET":
-            back = self._where_to(request.target)
+            back = request.target if _OWN_TARGET.fullmatch(request.target) else "/"
             path, _, query = back.partition("?")
             return self._html(pages.sign_in(
-                f"{pages.SIGN_IN}?{urlencode({'rd': self._origin + back})}",
+                f"{pages.SIGN_IN}?{urlencode({'to': back})}",
                 searching=bool(query) and path in _SEARCHES), 401)
         if not account:
             return self._problem(401, "Please sign in", "Nobody is signed in.")
@@ -172,25 +168,6 @@ class WebPage:
             return self._problem(503, "Search is not ready", "Its list of people cannot be read.")
         return person or self._problem(
             403, "This account may not use Search", "Ask the owner of this server for access.")
-
-    def _where_to(self, target: str) -> str:
-        """Return what somebody asked for before signing in, always on this page.
-
-        The sign-in service first looks whether they are signed in already. When they are
-        not, it leads back with a ``state``, and that names what they asked for. Nothing
-        here depends on who made it: it only ever leads to an address of this page.
-        """
-        path, _, query = target.partition("?")
-        if path == SIGN_IN_RETURN:
-            try:
-                claims = _STATE.search(query)[1].split(".")[1]
-                target = json.loads(urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["redirect"]
-                origin, target = target[:len(self._origin)], target[len(self._origin):]
-            except (TypeError, KeyError, ValueError, RecursionError):
-                return "/"
-            if origin != self._origin:
-                return "/"
-        return target if _OWN_TARGET.fullmatch(target) else "/"
 
     def _file(self, path: str) -> Reply:
         content = (_STATIC / path[1:]).read_bytes()

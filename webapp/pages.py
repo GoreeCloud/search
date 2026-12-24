@@ -23,8 +23,8 @@ from webapp.seen import RESULTS, WEBSITES
 from webapp.websites import MAX_PAGES, Shown
 
 HELP_ADDRESS = "https://github.com/GoreeCloud/search/issues"
-SIGN_IN = "/outpost.goauthentik.io/start"
-SIGN_OUT = "/outpost.goauthentik.io/sign_out"
+SIGN_IN = "/sign-in/start"
+SIGN_OUT = "/sign-in/out"
 EVERYTHING, OWN = "everything", "own"
 
 _STATIC = Path(__file__).with_name("static")
