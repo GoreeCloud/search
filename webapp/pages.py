@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date, datetime
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 from string import Template
@@ -26,6 +27,17 @@ SIGN_IN = "/outpost.goauthentik.io/start"
 SIGN_OUT = "/outpost.goauthentik.io/sign_out"
 EVERYTHING, OWN = "everything", "own"
 
+_STATIC = Path(__file__).with_name("static")
+
+
+def _current(name: str) -> str:
+    """Return an address that changes with the file, so that no browser shows new pages
+    in the style it has kept from before."""
+    return f"/{name}?v={sha256(_STATIC.joinpath(name).read_bytes()).hexdigest()[:12]}"
+
+
+STYLES = {_current(name): f"/{name}" for name in ("tokens.css", "search.css")}
+_LINKED = "\n".join(f'<link rel="stylesheet" href="{address}">' for address in STYLES)
 _FRAME = Template("""<!doctype html>
 <html lang="en" data-gc-theme="auto">
 <head>
@@ -39,8 +51,7 @@ _FRAME = Template("""<!doctype html>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/tokens.css">
-<link rel="stylesheet" href="/search.css">
+""" + _LINKED + """
 <link rel="search" href="/opensearch.xml" type="application/opensearchdescription+xml" title="GoreeCloud Search">
 </head>
 <body>
@@ -59,9 +70,6 @@ $content
 </body>
 </html>
 """)
-_STATIC = Path(__file__).with_name("static")
-
-
 def _artwork(name: str) -> str:
     return _STATIC.joinpath(name).read_text("utf-8")
 

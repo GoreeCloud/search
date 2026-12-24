@@ -98,6 +98,15 @@ class SignInTests(SignInCase):
             self.assertNotIn(b"rd=", reply.content)
         self.assertEqual(self.service.asked, [])
 
+    def test_a_changed_style_has_another_address(self):
+        self.visit("/")
+        styles = [a["href"] for a in self.outline.all("link") if a["rel"] == "stylesheet"]
+        self.assertEqual(len(styles), 2)
+        for address, name in zip(styles, ("tokens.css", "search.css"), strict=True):
+            self.assertRegex(address, rf"^/{name}\?v=[0-9a-f]{{12}}$")
+            self.assertEqual(self.visit(address).content, self.visit(f"/{name}").content)
+            self.assertEqual(self.visit(address + "0").status, 401)
+
     def test_every_icon_for_the_home_screen_is_there(self):
         def size(address):
             content = self.visit(address).content
