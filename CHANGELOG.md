@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.28 |
+| Internal document revision | rev.29 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-24T14:05:00Z |
+| Last edited | 2026-12-24T14:12:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-24 — a new look shows at once (unreleased)
+Fixed: browsers keep the style files for an hour, so after an update they could show new pages in the old style. The address of a style file now changes with its content. The rules of the gateway stay the same.
 
 ## 2026-12-24 — the look of the sign-in page on every page (unreleased)
 Every page now has the sky of the sign-in page behind its top, light and dark, and every step of the introduction has a drawing that explains it: where words go, what is kept, and how to write a search. "My websites" is a compact list whose symbols show what is waiting, being read, saved or refused; the same is said in words. Pages, saved text and searches work as before, still without script. Not yet tried on a real phone.

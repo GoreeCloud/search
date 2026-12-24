@@ -130,8 +130,9 @@ class WebPage:
     def reply(self, request: Request) -> Reply:
         if request.headers.get("host", "").lower() != self._origin.partition("://")[2]:
             raise Refused(421, "wrong_host", "This page has another address.")
-        if request.method == "GET" and request.target in _FILES:
-            return self._file(request.target)  # Also for the page before signing in.
+        file = pages.STYLES.get(request.target, request.target)
+        if request.method == "GET" and file in _FILES:
+            return self._file(file)  # Also for the page before signing in.
         person = self._recognize(request)
         if isinstance(person, Reply):
             return person
