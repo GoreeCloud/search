@@ -81,7 +81,11 @@ class SignInTests(SignInCase):
 
     def test_only_the_page_and_its_files_without_signing_in(self):
         for name, kind in (("icon.svg", "image/svg+xml"), ("tokens.css", "text/css"),
-                           ("search.css", "text/css"), ("opensearch.xml", "application/opensearch")):
+                           ("search.css", "text/css"), ("opensearch.xml", "application/opensearch"),
+                           ("favicon.ico", "image/x-icon"), ("apple-touch-icon.png", "image/png"),
+                           ("icon-192.png", "image/png"), ("icon-512.png", "image/png"),
+                           ("icon-maskable.png", "image/png"),
+                           ("manifest.webmanifest", "application/manifest+json")):
             reply = self.visit("/" + name)
             self.assertEqual(reply.status, 200)
             self.assertTrue(reply.headers["Content-Type"].startswith(kind))
@@ -93,6 +97,23 @@ class SignInTests(SignInCase):
             self.assertEqual(reply.status, 401)
             self.assertNotIn(b"rd=", reply.content)
         self.assertEqual(self.service.asked, [])
+
+    def test_every_icon_for_the_home_screen_is_there(self):
+        def size(address):
+            content = self.visit(address).content
+            self.assertEqual(content[:8], b"\x89PNG\r\n\x1a\n", address)
+            return "x".join(str(int.from_bytes(content[at:at + 4], "big")) for at in (16, 20))
+
+        page = self.visit("/")
+        self.assertIn(b'<link rel="manifest" href="/manifest.webmanifest">', page.content)
+        self.assertIn(b'<link rel="apple-touch-icon" href="/apple-touch-icon.png">', page.content)
+        self.assertIn("manifest-src 'self'", page.headers["Content-Security-Policy"])
+        self.assertEqual(size("/apple-touch-icon.png"), "180x180")
+        manifest = json.loads(self.visit("/manifest.webmanifest").content)
+        self.assertEqual((manifest["start_url"], manifest["scope"]), ("/", "/"))
+        self.assertEqual({icon["purpose"] for icon in manifest["icons"]}, {"any", "maskable"})
+        for icon in manifest["icons"]:
+            self.assertEqual(size(icon["src"]), icon["sizes"])
 
     def test_the_wrong_account_is_told_so(self):
         reply = self.ask("GET", "/search?q=x", account="c" * 64)
