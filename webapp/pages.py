@@ -337,7 +337,10 @@ _FAILURES = (
     ("robots_disallowed", "The website does not allow programs to read this."),
     ("robots_unavailable", "The website could not be reached. Check the address."),
     ("http_error", "The website has no such page, or does not let programs in."),
-    ("no_text", "Search found no text. Some websites only show it to a browser."))
+    ("no_text", "Search found no text. Some websites only show it to a browser."),
+    ("redirect_host_out_of_scope", "The website sends visitors to another address. "
+                                   "Add that address instead."),
+    ("body_too_large", "The page is too large for Search to save."))
 
 
 def _date(moment: str) -> str:
@@ -359,8 +362,10 @@ def _state(shown: Shown, *, link: bool = True) -> str:
                if crawl.state == "waiting" else f"Being read, {crawl.pages} so far")
         return f"<strong>{now}</strong>" + (f" \u00b7 {saved}" if site.pages else "")
     if crawl.state == "failed":
-        why = next((text for reason, text in _FAILURES if reason in crawl.outcomes),
-                   "The website could not be read. Try again later.")
+        # What happened most often is the reason, not what happened once on the way.
+        often, why = max(((crawl.outcomes.get(reason, 0), text) for reason, text in _FAILURES),
+                         key=lambda each: each[0])
+        why = why if often else "The website could not be read. Try again later."
         return f'<strong class="wrong">{why}</strong>' + (
             f" \u00b7 {saved}" if site.pages else "")
     if crawl.state == "cancelled":

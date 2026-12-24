@@ -182,6 +182,8 @@ class KeepingTests(WebsiteCase):
         for outcome, words in (("robots_disallowed", "does not allow programs"),
                                ("robots_unavailable", "could not be reached"),
                                ("http_error", "no such page"), ("no_text", "found no text"),
+                               ("body_too_large", "too large"),
+                               ("redirect_host_out_of_scope", "to another address"),
                                ("extraction_failed", "Try again later")):
             self.add()
             crawl = self.queue.claim()
@@ -190,6 +192,14 @@ class KeepingTests(WebsiteCase):
             with self.subTest(outcome=outcome):
                 self.assertIn(words, self.listing())
                 self.assertNotIn("private", self.text)
+
+    def test_the_usual_reason_is_given(self):
+        self.add()
+        crawl = self.queue.claim()
+        self.queue.note(crawl, {"robots_unavailable": 1, "redirect_host_out_of_scope": 40})
+        self.queue.end(crawl, "failed", "request_budget", "")
+        self.assertIn("to another address", self.listing())
+        self.assertNotIn("could not be reached", self.text)
 
     def test_other_endings(self):
         self.add()
