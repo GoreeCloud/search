@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.26 |
+| Internal document revision | rev.27 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T21:56:00Z |
+| Last edited | 2026-12-24T13:10:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-24 — an icon on the home screen (unreleased)
+Search now has icons for the home screens of iPhones and Android, a web app manifest, a tab icon for browsers that do not show SVG icons, and a browser bar in the color of the page, light and dark. The gateway needs a longer list of open files; see `docs/WEB-PAGE.md`. Not yet tried on a real phone.
 
 ## 2026-12-23 — a sign-in page of its own, and searches from other apps (unreleased)
 The page names search engines as people know them, such as Google instead of "google cse". The command keeps the names that the settings use.

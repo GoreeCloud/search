@@ -45,7 +45,7 @@ search.example.org {
         }
         @open {
             method GET
-            path /icon.svg /tokens.css /search.css /opensearch.xml
+            path /icon.svg /favicon.ico /apple-touch-icon.png /icon-192.png /icon-512.png /icon-maskable.png /manifest.webmanifest /tokens.css /search.css /opensearch.xml
         }
         handle @open {
             reverse_proxy unix//run/search/search.sock
@@ -72,6 +72,9 @@ With `prompt=none`, Authentik only looks whether somebody is signed in. If so, t
 
 If the sign-in service itself is behind a gateway that lets only known requests through, allow two more for this application, both by GET: `/application/o/authorize/` with this application's own client and return address, and `/application/o/APPLICATION/end-session/`. Without the second one, signing out works but ends on a refusal.
 `IDENTIFIER` is the value Authentik sends as `X-Authentik-Uid`. It never changes for an account, unlike a user name.
+
+## On the home screen
+A browser can add Search to the home screen of a phone or computer. The page names its icons in `/manifest.webmanifest`: one for Android, one that Android may cut into any shape, and `/apple-touch-icon.png` for iPhones. Devices fetch these files without signing in, so the gateway has to let the paths in `@open` through. With older rules everything else still works, and the device draws an icon of its own.
 
 ## Other apps and browsers
 GoreeCloud Launcher, browsers and other apps can open a search by its address. **This address stays as it is:**

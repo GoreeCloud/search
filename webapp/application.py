@@ -50,6 +50,12 @@ SIGN_IN_RETURN = "/outpost.goauthentik.io/callback"
 _STATE = re.compile(r"(?:^|[?&])state=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)(?:&|$)")
 _OWN_TARGET = re.compile(r"/(?!/|outpost\.goauthentik\.io/)[!-\[\]-~]{0,2000}")
 _FILES = {"/icon.svg": "image/svg+xml",
+          "/favicon.ico": "image/x-icon",
+          "/apple-touch-icon.png": "image/png",
+          "/icon-192.png": "image/png",
+          "/icon-512.png": "image/png",
+          "/icon-maskable.png": "image/png",
+          "/manifest.webmanifest": "application/manifest+json; charset=utf-8",
           "/opensearch.xml": "application/opensearchdescription+xml; charset=utf-8",
           "/tokens.css": "text/css; charset=utf-8",
           "/search.css": "text/css; charset=utf-8"}
@@ -112,8 +118,8 @@ class WebPage:
         targets = " ".join(filter(None, ("'self'", sign_in and _origin(sign_in))))
         self._headers = {
             "Content-Security-Policy":
-                "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; "
-                f"frame-ancestors 'none'; form-action {targets}",
+                "default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; "
+                f"base-uri 'none'; frame-ancestors 'none'; form-action {targets}",
             "Cache-Control": "no-store", "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Resource-Policy": "same-origin",
             "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
