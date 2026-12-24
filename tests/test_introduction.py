@@ -144,6 +144,7 @@ class FirstVisitTests(IntroductionCase):
             self.ask("GET", f"/introduction/{step}")
             outline = self.outline
             self.assertEqual(len(outline.all("h1")), 1)
+            self.assertEqual([a["viewbox"] for a in outline.all("svg")][0], "0 0 800 760")
             self.assertIn(f"step {step} of 3", self.text)
             for button in outline.all("button"):
                 self.assertEqual(button["type"], "submit")

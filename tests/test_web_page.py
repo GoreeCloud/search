@@ -36,6 +36,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ANN, BEN = "a" * 64, "b" * 64
 HOSTILE = "\"'><script>alert(1)</script><img src=x onerror=alert(1)>\x1b[31m\u202e$title &amp;"
 VOID = {"meta", "link", "img", "input", "br"}
+OUR_DRAWINGS = {("0 0 800 760", None, "true"), ("0 0 24 24", "glyph", "true"),
+                (None, "stars-above", "true"), ("0 0 1600 100", "horizon", "true"),
+                ("0 0 1600 360", "horizon", "true")}
 
 
 class Outline(HTMLParser):
@@ -55,7 +58,8 @@ class Outline(HTMLParser):
         if len(set(names)) != len(names):
             self.wrong.append(f"repeated attribute in {tag}")
         if tag in ("script", "iframe", "object", "embed", "style", "base") or (
-                tag == "svg" and dict(attrs).get("viewbox") != "0 0 800 760"):  # Our artwork.
+                tag == "svg" and (dict(attrs).get("viewbox"), dict(attrs).get("class"),
+                                  dict(attrs).get("aria-hidden")) not in OUR_DRAWINGS):
             self.wrong.append(tag)
         for name, value in attrs:
             if name.startswith("on") or name == "style":

@@ -33,8 +33,8 @@ _FRAME = Template("""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>$title</title>
-<meta name="theme-color" content="#f4f7fc" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#b9cdfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1022" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -46,17 +46,53 @@ _FRAME = Template("""<!doctype html>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
 <header><div class="wide">
-<a class="home" href="/"><img src="/icon.svg" alt="" width="32" height="32">GoreeCloud Search</a>
+<a class="home" href="/"><img src="/icon.svg" alt="" width="36" height="36"><span><span class="org">GoreeCloud </span>Search</span></a>
 $navigation</div></header>
-<main id="content" tabindex="-1"><div class="wide">
+<main id="content" tabindex="-1"><div class="$sky">
+$above<div class="wide">
+$top
+</div></div>
+<div class="wide">
 $content
 </div></main>
 <footer><div class="wide soft">$footer</div></footer>
 </body>
 </html>
 """)
-_NAVIGATION = Template("""<nav aria-label="Pages">$websites<a href="/help">Help</a>
-<a href="$sign_out">Sign out</a></nav>
+_STATIC = Path(__file__).with_name("static")
+
+
+def _artwork(name: str) -> str:
+    return _STATIC.joinpath(name).read_text("utf-8")
+
+
+# From GoreeCloud UI, except the last four, which are drawn here in the same way.
+_GLYPHS = {
+    "back": '<path d="m12 5-7 7 7 7M5 12h15"/>',
+    "next": '<path d="M12 5l7 7-7 7M4 12h15"/>',
+    "add": '<path d="M12 4v16M4 12h16"/>',
+    "help": '<circle cx="12" cy="12" r="9"/>'
+            '<path d="M9.5 9a2.6 2.6 0 0 1 5.2 0c0 2-2.7 2.3-2.7 4.5M12 17h.01"/>',
+    "read": '<path d="M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-3l2 1M4 17l2 1a8 8 0 0 0 13-3"/>',
+    "remove": '<path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7M10 11v6M14 11v6"/>',
+    "saved": '<path d="M6 2h8l5 5v15H6zM14 2v5h5M9 12h7M9 16h7"/>',
+    "waiting": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+    "failed": '<path d="M12 3 2 21h20L12 3zM12 9v5M12 18h.01"/>',
+    "websites": '<rect x="3" y="4" width="18" height="16" rx="2"/>'
+                '<path d="M3 8.5h18M14 8.5V16l-2-1.7L10 16V8.5"/>',
+    "out": '<path d="M13 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h7M10 12h11m-4-4 4 4-4 4"/>',
+    "stop": '<circle cx="12" cy="12" r="9"/><path d="M8.7 8.7h6.6v6.6H8.7z"/>',
+    "reading": '<path d="M18 9V7l-5-5H5v19h6M13 2v5h5M8 11h4"/>'
+               '<circle cx="15.5" cy="15.5" r="3.5"/><path d="m18.2 18.2 3.3 3.3"/>'}
+
+
+def _glyph(name: str) -> str:
+    return (f'<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+            f"{_GLYPHS[name]}</svg>")
+
+
+_NAVIGATION = Template(f"""<nav aria-label="Pages">$websites<a href="/help">{_glyph("help")}Help</a>
+<a href="$sign_out">{_glyph("out")}Sign out</a></nav>
 """)
 
 
@@ -75,15 +111,18 @@ def _text(value: str) -> str:
     return escape("".join(char if char.isprintable() else " " for char in value))
 
 
-def _page(title: str, content: str, person: Person | None) -> bytes:
+def _page(title: str, content: str, person: Person | None, *, top: str = "",
+          first: bool = False) -> bytes:
+    """``top`` stands in the sky at the top; on the ``first`` page, the sky is all there is."""
     navigation = _NAVIGATION.substitute(
-        sign_out=SIGN_OUT, websites='<a href="/websites">My websites</a>\n' if person.websites
-        else "") if person else ""
+        sign_out=SIGN_OUT, websites=f'<a href="/websites">{_glyph("websites")}My websites</a>\n'
+        if person.websites else "") if person else ""
     footer = (f"Signed in as {_text(person.name)}. " if person else "") + (
         "Search keeps no history of what you look for.")
     return _FRAME.substitute(title=f"{_text(title)} \u2013 GoreeCloud Search",
-                             navigation=navigation, content=content,
-                             footer=footer).encode("utf-8")
+                             navigation=navigation, content=content, top=top,
+                             sky="sky first" if first else "sky",
+                             above=_START if first else _SKY, footer=footer).encode("utf-8")
 
 
 _WELCOME = Template(_FRAME.template[:_FRAME.template.index("<a class=\"skip\"")] + """\
@@ -99,7 +138,21 @@ what you look for.</p>
 </body>
 </html>
 """)
-_ARTWORK = Path(__file__).with_name("static").joinpath("sign-in.svg").read_text("utf-8")
+_ARTWORK, _SKY, _START = map(_artwork, ("sign-in.svg", "sky.svg", "start.svg"))
+_WORDS, _KEPT, _QUOTED = map(_artwork, ("words.svg", "kept.svg", "quoted.svg"))
+_INTRODUCTION = Template(_FRAME.template[:_FRAME.template.index("<header>")] + """\
+<main class="welcome introduction" id="content" tabindex="-1">
+$artwork<div>
+<div class="progress"><span class="stars-joined" aria-hidden="true">$stars</span>
+<p class="soft">Step $number of $many</p></div>
+<h1>$heading</h1>
+$content
+<div class="actions">$onward</div>
+</div>
+</main>
+</body>
+</html>
+""")
 
 
 def sign_in(address: str, *, searching: bool) -> bytes:
@@ -139,13 +192,13 @@ def start(person: Person, service: str | None) -> bytes:
             told += " \u201cOnly my pages\u201d sends nothing anywhere."
     else:
         told = "You search saved pages only. Your words are sent nowhere."
-    return _page("Search", f"""<div class="start"><h1>What are you looking for?</h1>
+    return _page("Search", "", person, first=True, top=f"""<h1>What are you looking for?</h1>
 {_form('', EVERYTHING, person, service, focus=True)}
-<p class="soft">{told}</p></div>""", person)
+<p class="soft">{told}</p>""")
 
 
-def _steps(person: Person, service: str | None) -> list[tuple[str, str]]:
-    """The introduction for what this person may do: headings and what is below them."""
+def _steps(person: Person, service: str | None) -> list[tuple[str, str, str]]:
+    """The introduction for what this person may do: artwork, headings, what is below them."""
     web = service if person.web else None
     both = web and person.readable
     if web:
@@ -155,17 +208,18 @@ server, not you. Search itself keeps no history.</p>""")
     else:
         about = """<p>Find things in the pages that are saved for you.</p>
 <p>Your words are sent nowhere, and Search keeps no history.</p>"""
-    steps = [("Welcome to Search", about)]
+    steps = [(_WORDS if web else _ARTWORK, "Welcome to Search", about)]
     alone = ("choose \u201cOnly my pages\u201d below the search box. That sends nothing anywhere"
              if both else "use the search box")
     if person.websites:
-        steps.append(("Keep what you need often", f"""<p>Is there a manual or a blog you look things
+        steps.append((_KEPT, "Keep what you need often", f"""<p>Is there a manual or a blog you look things
 up in? Enter its address under <a href="/websites">My websites</a>, and Search saves its text for
 you.</p>
 <p>To search only what is saved, {alone}. It works even when the website is offline.</p>"""))
     elif both:
-        steps.append(("Search only your own pages", f"<p>To search only what is saved, {alone}.</p>"))
-    steps.append(("Try it", f"""<p>Put words in <kbd>"quotation marks"</kbd> to keep them together, and
+        steps.append((_KEPT, "Search only your own pages",
+                      f"<p>To search only what is saved, {alone}.</p>"))
+    steps.append((_QUOTED, "Try it", f"""<p>Put words in <kbd>"quotation marks"</kbd> to keep them together, and
 write <kbd>-word</kbd> to leave a word out.</p>
 {_form('', EVERYTHING, person, service, focus=True)}"""))
     return steps
@@ -176,18 +230,20 @@ def introduction(person: Person, service: str | None, number: int) -> bytes | No
     steps = _steps(person, service)
     if number > len(steps):
         return None
-    heading, content = steps[number - 1]
-    is_last = number == len(steps)
-    back = f'<a class="button" href="/introduction/{number - 1}">Back</a>' if number > 1 else ""
-    on = "" if is_last else (
-        f'<a class="button primary" href="/introduction/{number + 1}">Next</a>')
-    return _page(f"{heading}, step {number} of {len(steps)}", f"""<div class="introduction">
-<p class="soft">Step {number} of {len(steps)}</p>
-<h1>{heading}</h1>
-{content}
-<div class="actions">{on}{back}<form method="post" action="/introduction/done">
-<button class="quiet" type="submit">{'Close the introduction' if is_last else 'Skip'}</button>
-</form></div></div>""", person)
+    artwork, heading, content = steps[number - 1]
+    many, is_last = len(steps), number == len(steps)
+    onward = "" if is_last else (
+        f'<a class="button primary" href="/introduction/{number + 1}">Next{_glyph("next")}</a>')
+    back = (f'<a class="button" href="/introduction/{number - 1}">{_glyph("back")}Back</a>'
+            if number > 1 else "")
+    leave = f"""<form method="post" action="/introduction/done"><button class="quiet" type="submit">\
+{'Close the introduction' if is_last else 'Skip'}</button></form>"""
+    return _INTRODUCTION.substitute(
+        title=f"{heading}, step {number} of {many} \u2013 GoreeCloud Search", artwork=artwork,
+        stars="".join(f'<span{" class=\"reached\"" if step <= number else ""}></span>'
+                      for step in range(1, many + 1)),
+        number=number, many=many, heading=heading, content=content,
+        onward=f"{onward}{back}{leave}").encode("utf-8")
 
 
 def _tip(name: str, text: str, back: str) -> str:
@@ -254,23 +310,22 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
         for number, found in enumerate(findings.results, 1))
     listed = (f'<ol class="results">{found_here}</ol>' if count
               else "<p>Check the spelling, or use fewer or more general words.</p>")
-    return _page("Results", f"""{_form(query, where, person, service)}
-<section aria-labelledby="found"><h1 id="found" class="soft">{heading}</h1>
+    return _page("Results", f"""<section aria-labelledby="found"><h1 id="found" class="soft">{heading}</h1>
 {''.join(f'<p class="note" role="status">{note}</p>' for note in notes)}
 {quiet}{tip}{listed}
-{more}</section>""", person)
+{more}</section>""", person, top=_form(query, where, person, service))
 
 
 def document(person: Person, collection: str, record: Record) -> bytes:
     address = escape(record.url)
     text = "\n".join(map(_text, record.text.splitlines()))
     return _page(record.title or "Saved page", f"""<article>
-<h1>{_text(record.title) or '(no title)'}</h1>
 <dl><dt>Address</dt><dd><a href="{address}" rel="noopener noreferrer">{address}</a></dd>
 <dt>Saved</dt><dd>{_text(record.fetched_at.replace('T', ' ')[:16])} UTC</dd>
 <dt>Kept in</dt><dd>{_collection(person, collection)}</dd></dl>
 <p class="soft">This is the saved text of the page, not its current state.</p>
-<div class="text">{text}</div></article>""", person)
+<div class="text">{text}</div></article>""", person,
+                 top=f"<h1>{_text(record.title) or '(no title)'}</h1>")
 
 
 _ABOUT_WEBSITES = """<section><h2>My websites</h2><p>Search can keep a copy of websites you
@@ -319,8 +374,15 @@ def _button(action: str, label: str, shown: Shown) -> str:
     name = _text(shown.website.choice.name)
     return (f'<form method="post" action="/websites/{action}">'
             f'<input type="hidden" name="id" value="{shown.website.id}">'
-            f'<button class="quiet" type="submit"'
-            f' aria-label="{label}: {name}">{label}</button></form>')
+            f'<button class="quiet" type="submit" aria-label="{label}: {name}" title="{label}">'
+            f"{_glyph(action)}<span>{label}</span></button></form>")
+
+
+def _standing(shown: Shown) -> str:
+    """Name the glyph for how a website stands. The words next to it say the same."""
+    if shown.is_busy:
+        return "waiting" if shown.crawl.state == "waiting" else "reading"
+    return "failed" if shown.crawl and shown.crawl.state == "failed" else "saved"
 
 
 def _website(shown: Shown, can_read: bool, added: Mapping[str, str]) -> str:
@@ -332,9 +394,11 @@ def _website(shown: Shown, can_read: bool, added: Mapping[str, str]) -> str:
                    + _button("remove", "Remove", shown))
     by_itself = (' \u00b7 <span class="soft">added by itself</span>'
                  if choice.name.rstrip("/") in added else "")
-    return f"""<li><h3><a href="{escape(choice.start)}" rel="noopener noreferrer">\
+    standing = _standing(shown)
+    return f"""<li><span class="standing {standing}">{_glyph(standing)}</span>
+<div><h3><a href="{escape(choice.start)}" rel="noopener noreferrer">\
 <bdi dir="ltr">{_text(choice.name.rstrip('/'))}</bdi></a></h3>
-<p>{_state(shown)}{by_itself}</p>
+<p>{_state(shown)}{by_itself}</p></div>
 <div class="actions">{buttons}</div></li>"""
 
 
@@ -352,28 +416,27 @@ def websites(person: Person, chosen: list[Shown], can_read: bool, typed: str = "
  value="{_text(typed)}" maxlength="2000" required autocomplete="off" autocapitalize="none"
  spellcheck="false" aria-describedby="{'wrong ' if wrong else ''}about"\
 {' aria-invalid="true"' if wrong else ''}>
-<button type="submit">Add</button></div>
+<button type="submit">{_glyph("add")}Add</button></div>
 <p id="about" class="soft">Search saves the page you enter and the pages below it, {MAX_PAGES} at
 most. For a whole website, enter its front page. Add only websites that you may copy for
 yourself.</p></form>""" if can_read else (
         '<p class="note" role="status">Reading websites is turned off on this server.</p>')
-    again = ('<p><a href="/websites">Check again</a> to see how far it is.</p>'
+    again = (f'<a class="button quiet" href="/websites">{_glyph("read")}Check again</a>'
              if any(shown.is_busy for shown in chosen) else "")
     added = habit.added if habit else {}
     listed = "<p>There are none yet.</p>" if not chosen else (
-        f'<ul class="results">{"".join(_website(each, can_read, added) for each in chosen)}</ul>')
+        f'<ul class="results sites">{"".join(_website(each, can_read, added) for each in chosen)}</ul>')
     automatic = "" if habit is None else (
         '<p>Search adds websites that you open often. <a href="/automatic">See or change this</a>.'
         "</p>" if habit.on else
         '<p>Search can also add websites that you open often, by itself. <a href="/automatic">'
         "See how it works</a>.</p>")
-    return _page("My websites", f"""<h1>My websites</h1>
-<p>Choose websites that Search keeps a copy of, such as a manual or a blog you like. You can then
-search their text with \u201cOnly my pages\u201d, without Google and even when they are
-offline.</p>
-{error}{form}{automatic}{hint}
-<section aria-labelledby="kept"><h2 id="kept">Kept for you</h2>
-{again}{listed}</section>""", person)
+    return _page("My websites", f"""{hint}<section aria-labelledby="kept"><div class="titled"><h2 id="kept">Kept for you</h2>{again}</div>
+{listed}</section>
+{automatic}""", person, top=f"""<h1>My websites</h1>
+<p>Search keeps a copy of the websites you choose. Search them with \u201cOnly my pages\u201d,
+without Google and even when they are offline.</p>
+{error}{form}""")
 
 
 def website(person: Person, shown: Shown, saved: list[Saved]) -> bytes:
@@ -384,10 +447,9 @@ def website(person: Person, shown: Shown, saved: list[Saved]) -> bytes:
         f"{_text(page.title) or '(no title)'}</a>"
         f'<br><span class="address"><bdi dir="ltr">{_text(page.url.partition("://")[2])}</bdi>'
         "</span></li>" for page in saved)
-    return _page(name, f"""<h1>{name}</h1>
-<p>{_state(shown, link=False)}</p>
-<ul class="pages">{listed}</ul>
-<p><a href="/websites">Back to my websites</a></p>""", person)
+    return _page(name, f"""<ul class="pages">{listed}</ul>
+<p><a class="button quiet" href="/websites">{_glyph("back")}Back to my websites</a></p>""", person,
+                 top=f"<h1>{name}</h1>\n<p>{_state(shown, link=False)}</p>")
 
 
 def removal(person: Person, shown: Shown, *, stays_out: bool = False) -> bytes:
@@ -396,14 +458,14 @@ def removal(person: Person, shown: Shown, *, stays_out: bool = False) -> bytes:
     name = _text(site.choice.name.rstrip("/"))
     many = f"its {site.pages} saved pages" if site.pages != 1 else "its saved page"
     later = " Search will not add it by itself again." if stays_out else ""
-    return _page("Remove a website", f"""<h1>Remove this website?</h1>
-<p><strong>{name}</strong></p>
+    return _page("Remove a website", f"""<p><strong>{name}</strong></p>
 <p>Search deletes {many} for good. This cannot be undone, but you can add the website again. The
 website itself stays as it is.{later}</p>
 <form method="post" action="/websites/remove"><input type="hidden" name="id" value="{site.id}">
 <input type="hidden" name="sure" value="yes">
 <div class="actions"><button type="submit">Remove</button>
-<a class="button" href="/websites">Keep it</a></div></form>""", person)
+<a class="button quiet" href="/websites">Keep it</a></div></form>""", person,
+                 top="<h1>Remove this website?</h1>")
 
 
 def _day(day: str) -> str:
@@ -433,10 +495,9 @@ def automatic(person: Person, habit: Habit) -> bytes:
                 f'<button{kind} type="submit">{label}</button></form>')
 
     if not habit.on:
-        return _page("Websites you open often", f"""{_AUTOMATIC}
-<p>This is <strong>off</strong>, and nothing is remembered.</p>
+        return _page("Websites you open often", f"""<p>This is <strong>off</strong>, and nothing is remembered.</p>
 <div class="actions">{button('on', 'Turn on', '')}</div>
-{_LIMITS}""", person)
+{_LIMITS}""", person, top=_AUTOMATIC)
     source = (f"The Firefox add-on counts what you visit. It last reported on {_day(habit.add_on)}."
               if habit.add_on else
               "Without the Firefox add-on, only websites that you open from results here count.")
@@ -448,8 +509,7 @@ def automatic(person: Person, habit: Habit) -> bytes:
         f"<li>{_text(name)} " + button("allow", "Allow again", extra=(
             f'<input type="hidden" name="name" value="{_text(name)}">')) + "</li>"
         for name in sorted(habit.never))
-    return _page("Websites you open often", f"""{_AUTOMATIC}
-<p>This is <strong>on</strong>. {source}</p>
+    return _page("Websites you open often", f"""<p>This is <strong>on</strong>. {source}</p>
 <section><h2>Added by itself</h2>
 {f'<ul class="pages">{added}</ul>' if added else '<p>Nothing yet.</p>'}</section>
 <section><h2>Being counted</h2>
@@ -458,7 +518,7 @@ def automatic(person: Person, habit: Habit) -> bytes:
  else ''}
 <div class="actions">{button('clear', 'Forget what was counted')}{button('off', 'Turn off')}</div>
 <p class="soft">Turning it off also forgets what was counted. Websites that were added stay.</p>
-{_LIMITS}""", person)
+{_LIMITS}""", person, top=_AUTOMATIC)
 
 
 def explain(person: Person, service: str | None, *, guided: bool = False) -> bytes:
@@ -470,8 +530,7 @@ def explain(person: Person, service: str | None, *, guided: bool = False) -> byt
 <form method="post" action="/introduction/again"><button class="quiet" type="submit">Show them
 again</button></form></section>
 """ if guided else ""
-    return _page("Help", f"""<h1>Help</h1>
-<section><h2>Finding things</h2><p>All words must appear in your own pages, except small ones like
+    return _page("Help", f"""<section><h2>Finding things</h2><p>All words must appear in your own pages, except small ones like
 \u201chow\u201d and \u201cthe\u201d. Use
 <kbd>"quotation marks"</kbd> to keep words together and <kbd>-word</kbd> to leave a word out.</p>
 <p>Every result shows where it was found. \u201cMy page\u201d opens the text that Search
@@ -486,11 +545,11 @@ you. Names of websites that you open are remembered only if you turn that on in
 <dt>The web</dt><dd>{web}</dd></dl></section>
 {again}<section><h2>Something is wrong</h2><p>Report a problem at
 <a href="{HELP_ADDRESS}" rel="noopener noreferrer">the project page</a>. It is public, so leave out
-names, searches and anything else that is private.</p></section>""", person)
+names, searches and anything else that is private.</p></section>""", person, top="<h1>Help</h1>")
 
 
 def problem(heading: str, message: str, person: Person | None = None) -> bytes:
-    back = '<p><a href="/">Back to the search</a></p>' if person else (
+    back = '<p><a class="button primary" href="/">Back to the search</a></p>' if person else (
         f'<p><a href="{SIGN_OUT}">Sign out and use another account</a></p>')
-    return _page(heading, f'<div class="note bad" role="alert"><strong>{_text(heading)}</strong>'
-                          f"<br>{_text(message)}</div>{back}", person)
+    return _page(heading, f'<p class="note bad" role="alert">{_text(message)}</p>{back}', person,
+                 top=f"<h1>{_text(heading)}</h1>")
