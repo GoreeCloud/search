@@ -4,19 +4,19 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T20:25:00Z |
+| Last edited | 2026-12-24T18:00:00Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
 
 ## How access works
-1. A web server in front receives every request over HTTPS and asks the sign-in service about it. Without a valid sign-in the request ends there and never reaches Search.
-2. The web server passes the request on through a private file socket, with the fixed identifier of the account in the header `X-Authentik-Uid`. Search has no network address of its own.
+1. A web server in front receives every request over HTTPS and asks the sign-in service about it. Without a valid sign-in, Search only shows its page with the sign-in button.
+2. The web server passes the request on through a private file socket, with the fixed identifier of the account in the header `X-GoreeCloud-Account`. Search has no network address of its own.
 3. Search serves only accounts on its own list, and each sees only the collections named there. Removing a person works at the next request.
 
-**The web server must remove `X-Authentik-*` headers that a visitor sends.** Otherwise anybody could claim to be somebody else.
+**The web server must remove `X-GoreeCloud-*` headers that a visitor sends.** Otherwise anybody could claim to be somebody else.
 
 ## Set up
 The folder of the socket must belong to you and be closed to everybody else.
@@ -28,21 +28,13 @@ gc-search site on --socket ~/.local/share/goreecloud/search-site/search.sock \
 ```
 `gc-search site` shows whether the page is on and who may use it. `gc-search site off` stops it and keeps the list. The page can also run [in a container](CONTAINER.md).
 
-An example for Caddy with Authentik, using a proxy provider in the mode "Forward auth (single application)":
+Search does not sign people in itself. The [sign-in gate](https://github.com/GoreeCloud/identity/tree/main/gate) of GoreeCloud Identity does that in front of it. An example for Caddy, with the gate and Search on file sockets:
 ```caddyfile
 search.example.org {
     log_skip
     header Strict-Transport-Security "max-age=31536000"
     route {
-        request_header -X-Authentik-*
-        @signedout {
-            method GET
-            path /outpost.goauthentik.io/callback
-            expression `{http.request.uri.query}.matches("(^|[?&])error=login_required(&|$)")`
-        }
-        handle @signedout {
-            reverse_proxy unix//run/search/search.sock
-        }
+        request_header -X-GoreeCloud-*
         @open {
             method GET
             path /icon.svg /favicon.ico /apple-touch-icon.png /icon-192.png /icon-512.png /icon-maskable.png /manifest.webmanifest /tokens.css /search.css /opensearch.xml
@@ -50,28 +42,30 @@ search.example.org {
         handle @open {
             reverse_proxy unix//run/search/search.sock
         }
-        @signin {
-            method GET
-            path /outpost.goauthentik.io/start /outpost.goauthentik.io/callback /outpost.goauthentik.io/sign_out
+        respond /sign-in/check 404
+        handle /sign-in/* {
+            reverse_proxy unix//run/gate/search-web.sock
         }
-        handle @signin {
-            reverse_proxy authentik:9000
+        request_body {
+            max_size 16KB
         }
-        respond /outpost.goauthentik.io/* 404
-        forward_auth authentik:9000 {
-            uri /outpost.goauthentik.io/auth/caddy
-            copy_headers X-Authentik-Uid
-            header_down Location "^(https://auth[.]example[.]org/application/o/authorize/[?].*)$" "$1&prompt=none"
+        forward_auth unix//run/gate/search-web.sock {
+            uri /sign-in/check
+            copy_headers X-GoreeCloud-Account
         }
         reverse_proxy unix//run/search/search.sock
     }
 }
 ```
 
-With `prompt=none`, Authentik only looks whether somebody is signed in. If so, they go straight on, also when the four hours or so of this one application are over. If not, Authentik answers `login_required`, and Search shows its own page. Its button starts the ordinary sign-in and keeps what the person asked for. Without `@signedout`, `@open` and `header_down`, everything works as well, and people see Authentik's page first.
+A person who is signed in at Identity goes straight on. For everybody else, the gate names no account, and Search shows its own page. Its button starts the sign-in and keeps what the person asked for.
 
-If the sign-in service itself is behind a gateway that lets only known requests through, allow two more for this application, both by GET: `/application/o/authorize/` with this application's own client and return address, and `/application/o/APPLICATION/end-session/`. Without the second one, signing out works but ends on a refusal.
-`IDENTIFIER` is the value Authentik sends as `X-Authentik-Uid`. It never changes for an account, unlike a user name.
+`IDENTIFIER` is the account's ID in Identity. It never changes for an account, unlike a user name. `python3 identity.py people --ids` shows it.
+
+**When a person gets another account,** such as after a change of the sign-in service, stop the page and move them. They keep their settings and what they may do:
+```sh
+gc-search site person move alex --account NEW-IDENTIFIER
+```
 
 ## On the home screen
 A browser can add Search to the home screen of a phone or computer. The page names its icons in `/manifest.webmanifest`: one for Android, one that Android may cut into any shape, and `/apple-touch-icon.png` for iPhones. Devices fetch these files without signing in, so the gateway has to let the paths in `@open` through. With older rules everything else still works, and the device draws an icon of its own.

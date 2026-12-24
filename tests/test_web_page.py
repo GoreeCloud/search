@@ -100,7 +100,7 @@ class PageCase(unittest.TestCase):
                             clock=lambda: self.time)
 
     def ask(self, method, target, form=None, *, account=ANN, drop=(), **headers):
-        given = {"host": "search.example.com", "x-authentik-uid": account,
+        given = {"host": "search.example.com", "x-goreecloud-account": account,
                  "sec-fetch-site": "same-origin",
                  "content-type": "application/x-www-form-urlencoded",
                  **{name.replace("_", "-"): value for name, value in headers.items()}}
@@ -137,9 +137,9 @@ class AccessTests(PageCase):
                     reply = self.ask(method, target, {"q": "river"}, account=account)
                     self.assertEqual(reply.status, status)
                     # The way back may name what was asked for, but nothing else.
-                    asked_for = quote("https://search.example.com" + target, safe="").encode()
+                    asked_for = quote(target, safe="").encode()
                     self.assertNotIn(b"notes", reply.content.replace(asked_for, b""))
-        self.assertEqual(self.ask("GET", "/", drop=("x-authentik-uid",)).status, 401)
+        self.assertEqual(self.ask("GET", "/", drop=("x-goreecloud-account",)).status, 401)
         self.assertEqual(self.service.asked, [])
 
     def test_engines_have_the_names_people_know(self):
@@ -534,9 +534,9 @@ class SocketTests(PageCase):
     def test_a_request_through_the_socket(self):
         server = self.serve()
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
-        lines = ("GET / HTTP/1.1", "Host: search.example.com", f"X-Authentik-Uid: {ANN}")
+        lines = ("GET / HTTP/1.1", "Host: search.example.com", f"X-GoreeCloud-Account: {ANN}")
         self.assertIn(b" 200 ", self.raw(*lines).splitlines()[0])
-        self.assertIn(b" 400 ", self.raw(*lines, f"X-Authentik-Uid: {BEN}").splitlines()[0])
+        self.assertIn(b" 400 ", self.raw(*lines, f"X-GoreeCloud-Account: {BEN}").splitlines()[0])
         self.assertIn(b" 421 ", self.raw("GET / HTTP/1.1", "Host: x").splitlines()[0])
         self.assertIn(b" 400 ", self.raw("nonsense").splitlines()[0])
         body = b"q=river&where=own"
@@ -642,6 +642,26 @@ class CommandTests(PageCase):
         self.assertTrue(seen.has(BEN, INTRODUCTION))
         self.assertEqual((habits.of(ANN).on, habits.of(BEN).on), (False, True))
 
+    def test_another_account_keeps_the_settings(self):
+        seen = Seen(self.folder / ".local/state/goreecloud/search/seen.json")
+        habits = Habits(self.folder / ".local/state/goreecloud/search/habits.json")
+        new = "9f3c1e52-0000-4000-8000-1234567890ab"
+        self.run_site("person", "add", "ann", "--account", ANN, "--read", "notes", "--web")
+        self.run_site("person", "add", "ben", "--account", BEN)
+        self.assertEqual(self.run_site("person", "move", "ann", "--account", new), 0)  # Nothing kept yet.
+        self.assertEqual(self.run_site("person", "move", "ann", "--account", ANN), 0)
+        seen.add(ANN, INTRODUCTION)
+        habits.turn(ANN, True)
+        for arguments in (("ann", BEN), ("eve", new), ("ann", "x")):
+            self.assertEqual(self.run_site("person", "move", arguments[0], "--account", arguments[1]), 2)
+        self.assertEqual((seen.has(ANN, INTRODUCTION), habits.of(ANN).on), (True, True))
+        for _ in range(2):  # Repeating it changes nothing.
+            self.assertEqual(self.run_site("person", "move", "ann", "--account", new), 0)
+            self.assertEqual((seen.has(new, INTRODUCTION), habits.of(new).on), (True, True))
+            self.assertEqual((seen.has(ANN, INTRODUCTION), habits.of(ANN).on), (False, False))
+        self.run_site()
+        self.assertIn("ann  may read notes and search the web", self.shown)
+
     def test_the_background_service(self):
         self.assertEqual(self.run_site("on", *self.where), 2)
         self.assertIn("Install Search first", self.errors)
@@ -677,7 +697,7 @@ class CommandTests(PageCase):
             client.settimeout(5)
             client.connect(str(self.path))
             client.sendall(f"GET {target} HTTP/1.0\r\nHost: search.example.com\r\n"
-                           f"X-Authentik-Uid: {ANN}\r\n\r\n".encode())
+                           f"X-GoreeCloud-Account: {ANN}\r\n\r\n".encode())
             received = b""
             while part := client.recv(65_536):
                 received += part

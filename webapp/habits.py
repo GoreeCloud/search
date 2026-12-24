@@ -97,6 +97,14 @@ class Habits:
                 return False  # Opening a website and searching go on without it.
         return True
 
+    def move(self, account: str, to: str) -> None:
+        """Keep what a person has chosen when they get another account."""
+        with self._lock:
+            habits = self._read()
+            if account != to and (habit := habits.pop(account, None)) is not None:
+                habits[to] = habit
+                self._write(habits)
+
     def turn(self, account: str, on: bool) -> None:
         """Turn it on or off. Turning it off also forgets what was counted."""
         with self._lock:

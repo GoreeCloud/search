@@ -1,26 +1,17 @@
 """Before signing in, and the addresses that other apps open. Invented names and words."""
 import json
 import unittest
-from base64 import urlsafe_b64encode
 from urllib.parse import parse_qs, quote, urlsplit
 from xml.etree import ElementTree
 
 from test_web_page import PageCase
 
 ORIGIN = "https://search.example.com"
-RETURN = "/outpost.goauthentik.io/callback?X-authentik-auth-callback=true"
-
-
-def state(redirect, **claims):
-    """Make what the sign-in service sends back when nobody is signed in."""
-    def part(value):
-        return urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
-    return f"{part({'alg': 'HS256'})}.{part({'redirect': redirect, **claims})}.c2lnbmF0dXJl"
 
 
 class SignInCase(PageCase):
     def visit(self, target, *, signed_in=False, method="GET"):
-        return self.ask(method, target, drop=() if signed_in else ("x-authentik-uid",))
+        return self.ask(method, target, drop=() if signed_in else ("x-goreecloud-account",))
 
     def button(self, target):
         """Return where somebody gets to after signing in."""
@@ -30,14 +21,14 @@ class SignInCase(PageCase):
         self.assertEqual(len(address), 1)
         start = urlsplit(address[0])
         self.assertEqual((start.scheme, start.netloc, start.path),
-                         ("", "", "/outpost.goauthentik.io/start"))
-        self.assertEqual(list(parse_qs(start.query)), ["rd"])
-        return parse_qs(start.query)["rd"][0]
+                         ("", "", "/sign-in/start"))
+        self.assertEqual(list(parse_qs(start.query)), ["to"])
+        return parse_qs(start.query)["to"][0]
 
 
 class SignInTests(SignInCase):
     def test_the_page_before_signing_in(self):
-        self.assertEqual(self.button("/"), ORIGIN + "/")
+        self.assertEqual(self.button("/"), "/")
         self.assertIn("GoreeCloud Search", self.text)
         self.assertIn("Search the web and the pages you keep.", self.text)
         reply = self.visit("/")
@@ -50,33 +41,20 @@ class SignInTests(SignInCase):
     def test_a_search_goes_on_after_signing_in(self):
         for target in ("/search?q=two+words%26more", "/?q=two%20words", "/websites",
                        "/results/" + "a" * 22):
-            self.assertEqual(self.button(target), ORIGIN + target)
+            self.assertEqual(self.button(target), target)
             self.assertEqual("results of your search" in self.text, "?q=" in target, target)
             self.assertNotIn("two", self.text)
-            answer = f"{RETURN}?error=login_required&error_description=x&state={state(ORIGIN + target)}"
-            self.assertEqual(self.button(answer), ORIGIN + target)
-            self.assertEqual("results of your search" in self.text, "?q=" in target, target)
 
     def test_only_a_search_is_called_one(self):
-        self.assertEqual(self.button("/websites?x=1"), ORIGIN + "/websites?x=1")
+        self.assertEqual(self.button("/websites?x=1"), "/websites?x=1")
         self.assertNotIn("results of your search", self.text)
 
     def test_nobody_is_led_elsewhere(self):
-        for redirect in ("https://evil.example/", "https://search.example.com.evil.example/",
-                         "https://search.example.com@evil.example/", "//evil.example/", "/",
-                         ORIGIN, ORIGIN + "//evil.example/", ORIGIN + "/\\evil.example",
-                         ORIGIN + "/outpost.goauthentik.io/sign_out", ORIGIN + "/a b",
-                         ORIGIN + "/\n", ORIGIN + "/" + "a" * 2100, None, 7, ["x"], {}):
-            self.assertEqual(self.button(f"{RETURN}&state={state(redirect)}"), ORIGIN + "/", redirect)
-        for query in ("", "&state=", "&state=a.b.c", "&state=" + "a." * 40, "&state=%2e.%2e.%2e",
-                      "&state=" + state("x").replace(".", "!"),
-                      "&state=x." + urlsafe_b64encode(b"[" * 90000).decode().rstrip("=") + ".x",
-                      "&state=x." + urlsafe_b64encode(b"\xff\xfe{}").decode().rstrip("=") + ".x"):
-            self.assertEqual(self.button(RETURN + query), ORIGIN + "/", query[:40])
-        for target in ("//evil.example/", "/outpost.goauthentik.io/start?rd=x", "/" + "a" * 2100):
-            self.assertEqual(self.button(target), ORIGIN + "/", target[:40])
+        for target in ("//evil.example/", "/sign-in/out", "/sign-in/start?to=/", "/a b", "/\\evil.example",
+                       "https://evil.example/", "/" + "a" * 1200):
+            self.assertEqual(self.button(target), "/", target[:40])
         hostile = '/?q="><script>alert(1)</script>'
-        self.assertEqual(self.button(hostile), ORIGIN + hostile)
+        self.assertEqual(self.button(hostile), hostile)
         self.assertNotIn(b"<script", self.visit(hostile).content)
 
     def test_only_the_page_and_its_files_without_signing_in(self):
@@ -95,7 +73,7 @@ class SignInTests(SignInCase):
         for method in ("POST", "HEAD", "PUT"):
             reply = self.visit("/search?q=x", method=method)
             self.assertEqual(reply.status, 401)
-            self.assertNotIn(b"rd=", reply.content)
+            self.assertNotIn(b"to=", reply.content)
         self.assertEqual(self.service.asked, [])
 
     def test_a_changed_style_has_another_address(self):

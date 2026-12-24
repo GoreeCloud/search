@@ -80,7 +80,7 @@ class WebsiteCase(ScheduleCase):
                             clock=lambda: 0.0)
 
     def ask(self, method, target, *, account=ANN, headers=None, **form):
-        given = {"host": "search.example.com", "x-authentik-uid": account,
+        given = {"host": "search.example.com", "x-goreecloud-account": account,
                  "sec-fetch-site": "same-origin",
                  "content-type": "application/x-www-form-urlencoded", **(headers or {})}
         reply = self.page.reply(Request(method, target, given, lambda: urlencode(form).encode()))
@@ -255,7 +255,7 @@ class RemovingTests(WebsiteCase):
         self.add()
         self.run_jobs()
         found = self.page.reply(Request("POST", "/", {
-            "host": "search.example.com", "x-authentik-uid": ANN, "sec-fetch-site": "same-origin",
+            "host": "search.example.com", "x-goreecloud-account": ANN, "sec-fetch-site": "same-origin",
             "content-type": "application/x-www-form-urlencoded"}, lambda: b"q=river"))
         address = found.headers["Location"]
         self.assertEqual(self.ask("GET", address).status, 200)

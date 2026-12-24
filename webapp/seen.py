@@ -60,6 +60,14 @@ class Seen:
                 # Otherwise the introduction would come back with every visit.
                 self._unsaved.setdefault(account, set()).add(name)
 
+    def move(self, account: str, to: str) -> None:
+        """Keep what a person has seen when they get another account."""
+        with self._lock:
+            accounts = self._read()
+            if account != to and (names := accounts.pop(account, None)) is not None:
+                accounts[to] = names
+                self._write(accounts)
+
     def forget(self, account: str) -> None:
         with self._lock:
             self._unsaved.pop(account, None)
