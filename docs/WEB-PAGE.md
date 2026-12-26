@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.9 |
+| Internal document revision | rev.10 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T09:45:00Z |
+| Last edited | 2026-12-26T12:17:13Z |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
@@ -108,6 +108,12 @@ The add-on for Firefox in [GoreeCloud/firefox-add-ons](https://github.com/GoreeC
 The first visit leads to an introduction of two or three steps. "Skip", "Close the introduction" and the first search all end it. Results and "My websites" each show one tip until "Got it" is pressed. "Show them again" under Help starts over.
 
 A search opened with `?q=` comes first; the introduction then waits for the next visit without words. What an account has seen is in `~/.local/state/goreecloud/search/seen.json`: its identifier and up to three fixed names. If that file cannot be used, nothing is shown and searching goes on.
+
+## Animations
+Above the results, a lens gathers stars and joins them; when nothing is found, it looks around. The drawings are `gathered.svg` and `nothing.svg`, and the last blocks for them in `search.css` move them.
+
+- What the style file says outside `prefers-reduced-motion: no-preference` is the finished picture. Every animation starts away from it and ends in it, so without animations nothing is missing.
+- Going back to a list opens the page again, and the animation plays again. Without a script, the page cannot know that it was seen before.
 
 ## Rules
 - Text from websites is shown as text. The page allows no script, no frames and no content from elsewhere.

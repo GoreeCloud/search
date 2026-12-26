@@ -57,6 +57,53 @@ main:has(> .first) { padding: 0; }
 .sky.first .link { opacity: .4; } .sky.first .link.thin { opacity: .25; } .sky.first .found { opacity: .5; }
 @media (max-height: 34rem) { .joined { display: none; } }
 .sky.first h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
+/* Results: the lens gathers the stars and joins them. What stands here is the finished picture; all
+   that moves is in the last block. The list is there from the start and never waits for it. */
+.sky.gathered { padding-block-end: calc(var(--edge) + 4.125rem); }
+.sky.nothing { padding-block-end: calc(var(--edge) + 12rem); }
+.sky > :is(.gather, .look) { inset: auto auto calc(var(--edge) * .5 - 1.625rem); inline-size: 24.375rem; overflow: visible; pointer-events: none; }
+.sky > .gather { inset-inline-end: max(0px, (100% - 52rem) / 2); block-size: 6.875rem; clip-path: inset(-9rem -9rem 0 -30rem); }
+.sky > .look { inset-inline-start: calc(50% - 12.1875rem); block-size: 14.75rem; }
+.gather .link { stroke-width: 7; stroke-dasharray: 1 2; } .gather .link.thin { stroke-width: 4; stroke-dasharray: none; opacity: .6; }
+.gather .shine { stroke-width: 4; } .look .shine { stroke-width: 6; }
+.look .lens { transform-origin: 195px 104px; transform: rotate(8deg); }
+.look .eye { fill: var(--found); opacity: .5; } .look .loose { fill: var(--found); opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .gather.moves .lens { animation: gather-lens 1.7s backwards; }
+  .gather.moves .found circle { animation: gather-star 1s cubic-bezier(.5, 0, .2, 1) backwards; }
+  .gather.moves .link { animation: gather-join 1s 1.9s cubic-bezier(.45, 0, .3, 1) backwards; }
+  .gather.moves .link.thin { animation: gather-thin .6s 2.5s backwards; }
+  .gather.moves .found :nth-child(1) { --from: -272.8px, -34.5px; animation-delay: 0.25s; animation-duration: 1.25s; }
+  .gather.moves .found :nth-child(2) { --from: -310.5px, 3.4px; animation-delay: 0.35s; animation-duration: 1.20s; }
+  .gather.moves .found :nth-child(3) { --from: -204.2px, -38.9px; animation-delay: 0.42s; animation-duration: 1.16s; }
+  .gather.moves .found :nth-child(4) { --from: -214.6px, -27.0px; animation-delay: 0.52s; animation-duration: 1.10s; }
+  .gather.moves .found :nth-child(5) { --from: -171.8px, 6.4px; animation-delay: 0.58s; animation-duration: 1.09s; }
+  .gather.moves .found :nth-child(6) { --from: -184.4px, -7.0px; animation-delay: 0.70s; animation-duration: 1.01s; }
+  .gather.moves .found :nth-child(7) { --from: -139.2px, -4.3px; animation-delay: 0.75s; animation-duration: 1.00s; }
+  .gather.moves .found :nth-child(8) { --from: -114.7px, 10.3px; animation-delay: 0.90s; animation-duration: 0.89s; }
+  .gather.moves .found :nth-child(9) { --from: -65.3px, -64.2px; animation-delay: 1.00s; animation-duration: 0.83s; }
+  .gather.moves .found :nth-child(10) { --from: -75.1px, -19.7px; animation-delay: 1.10s; animation-duration: 0.78s; }
+  .look .lens { animation: look-lens 3.6s cubic-bezier(.45, 0, .3, 1) .2s backwards; }
+  .look .eye { animation: look-eye 3.6s cubic-bezier(.45, 0, .3, 1) .2s backwards; }
+}
+@keyframes gather-lens {
+  from { transform: translate(-388px, 18px); opacity: 0; animation-timing-function: cubic-bezier(.35, .1, .25, 1); }
+  12% { opacity: 1; }
+  46% { transform: translate(-170px, -6px); animation-timing-function: cubic-bezier(.3, .1, .2, 1); }
+}
+@keyframes gather-star { from { transform: translate(var(--from)); opacity: .45; } }
+@keyframes gather-join { from { stroke-dashoffset: 1.05; } }
+@keyframes gather-thin { from { opacity: 0; } }
+@keyframes look-lens {
+  from { transform: none; }
+  23%, 37% { transform: translate(-96px, -10px) rotate(-14deg); }
+  63%, 77% { transform: translate(96px, 2px) rotate(16deg); }
+}
+@keyframes look-eye {
+  from, 23%, 49%, 94% { transform: none; }
+  30% { transform: translate(-20px, -6px); }
+  70% { transform: translate(20px, -4px); }
+}
 h1 { margin-block: 0 var(--gc-space-5); font-size: var(--gc-type-title); line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
 form.search { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gc-space-3); }
 .box { display: flex; gap: var(--gc-space-2); padding: var(--gc-space-1); background: var(--gc-surface); border: 1px solid var(--gc-outline); border-radius: var(--gc-radius-lg); }
@@ -214,4 +261,4 @@ footer { padding-block: var(--gc-space-5); border-block-start: 1px solid var(--g
   .introduction .actions .primary { flex: 0 1 auto; }
   .introduction > svg { mask-image: linear-gradient(to right, transparent, #000 11%); }
 }
-@media (forced-colors: active) { .welcome > svg, .sky > svg { display: none; } fieldset label:has(:checked) { outline: 2px solid Highlight; } }
+@media (forced-colors: active) { .welcome > svg, .sky > svg { display: none; } .sky:is(.gathered, .nothing) { padding-block-end: calc(var(--edge) + 1rem); } fieldset label:has(:checked) { outline: 2px solid Highlight; } }

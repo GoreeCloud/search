@@ -4,10 +4,15 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.33 |
+| Internal document revision | rev.34 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T10:30:00Z |
+| Last edited | 2026-12-26T12:17:13Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-26 — animations of its own (unreleased)
+When results open, the lens of the sign-in page crosses the sky, gathers ten scattered stars and joins them into a cloud. It takes three seconds, behind the page: the list is there from the start. When nothing is found, the lens looks to the left and to the right, then rests. "Nothing found" is now a heading of normal size.
+
+There is still no script; styles do all of it. People who ask their device for less movement see the finished picture at once. Further lists of the same search stay still.
 
 ## 2026-12-26 — a last resort (unreleased)
 `web_last_resort = "mwmbl"` names one engine that is asked only when all the others gave no result, so a refusal of the large engines no longer ends in an empty list. The examples name Yahoo instead of Bing, because Bing answers a server with "There are no results" after a few searches.
