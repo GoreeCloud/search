@@ -106,7 +106,7 @@ _NAVIGATION = Template(f"""<nav aria-label="Pages">$websites<a href="/help">{_gl
 
 # How people know the engines. The command shows the names that the settings use.
 _ENGINES = {"bing": "Bing", "brave": "Brave", "duckduckgo": "DuckDuckGo", "google": "Google",
-            "google cse": "Google", "startpage": "Startpage", "wikipedia": "Wikipedia",
+            "google cse": "Google", "mwmbl": "Mwmbl", "startpage": "Startpage", "wikipedia": "Wikipedia",
             "yahoo": "Yahoo"}
 
 
@@ -195,7 +195,7 @@ def start(person: Person, service: str | None) -> bytes:
     """The first page, which also says what happens to the words."""
     if service and person.web:
         told = (f"To search the web, your words go to {_text(service)}, which passes them to"
-                " search engines such as Google and Bing. They see that server, not you.")
+                " search engines such as Google and Yahoo. They see that server, not you.")
         if person.readable:
             told += " \u201cOnly my pages\u201d sends nothing anywhere."
     else:
@@ -212,7 +212,7 @@ def _steps(person: Person, service: str | None) -> list[tuple[str, str, str]]:
     if web:
         about = (f"""<p>Search the web{' and the pages you keep, in one list' if both else ''}.</p>
 <p>Your words go to {_text(web)}, which passes them to search engines such as Google and
-Bing. They see that server, not you. Search itself keeps no history.</p>""")
+Yahoo. They see that server, not you. Search itself keeps no history.</p>""")
     else:
         about = """<p>Find things in the pages that are saved for you.</p>
 <p>Your words are sent nowhere, and Search keeps no history.</p>"""

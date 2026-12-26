@@ -36,7 +36,8 @@ def web_search(settings: Settings) -> Web | None:
         return service  # The service chooses, so it also has to spare its engines.
     names = [name.strip() for name in settings.web_engines.split(",")]
     return PatientWeb(service, names,
-                      Pauses(Path(STATE_FOLDER).expanduser() / "engine-pauses.json"))
+                      Pauses(Path(STATE_FOLDER).expanduser() / "engine-pauses.json"),
+                      last_resort=settings.web_last_resort)
 
 
 def main(arguments: list[str]) -> int:

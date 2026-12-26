@@ -275,6 +275,27 @@ class StandInTests(PauseCase):
         given = PatientWeb(self.service, ["alpha"], self.pauses).ask("river")
         self.assertEqual((given.silent, given.reasons), (("alpha", "delta"), ("", "too slow")))
 
+    def test_the_last_resort(self):
+        def ask(**engines):
+            self.path.unlink(missing_ok=True)
+            self.engines = Engines(**engines)
+            web = PatientWeb(self.engines, ["alpha|beta", "gamma"], self.pauses, last_resort="omega")
+            return web.ask("river", 2)
+        given = ask(alpha=self.REFUSED, beta=(), gamma=("c",), omega=("o",))
+        self.assertNotIn(("omega",), self.engines.asked)
+        self.assertEqual([hit.title for hit in given.hits], ["c"])
+        given = ask(alpha=self.REFUSED, beta=self.REFUSED, gamma="too slow", omega=("o", "p"))
+        self.assertEqual(self.engines.asked[-1], ("omega",))
+        self.assertEqual([hit.title for hit in given.hits], ["o", "p"])
+        self.assertEqual((len(given.silent), given.silent[1], given.reasons[1]), (2, "gamma", "too slow"))
+        for nothing in (self.REFUSED, (), ProviderError("timeout")):
+            given = ask(alpha=self.REFUSED, beta=self.REFUSED, gamma=self.REFUSED, omega=nothing)
+            self.assertEqual((self.engines.asked[-1], given.hits, len(given.silent)), (("omega",), (), 2))
+            self.assertNotIn("omega", self.path.read_text())
+        with self.assertRaises(ProviderError):  # The service itself is away.
+            ask(alpha=ProviderError("x"), beta=ProviderError("x"), gamma=(), omega=("o",))
+        self.assertNotIn(("omega",), self.engines.asked)
+
     def test_one_list_from_two_rounds(self):
         def hits(name, *sites):
             return [WebHit(f"https://{site}.example.com/", site, "", None, (name,)) for site in sites]

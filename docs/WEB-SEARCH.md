@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.9 |
+| Internal document revision | rev.10 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T10:02:00Z |
+| Last edited | 2026-12-26T10:30:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -21,12 +21,17 @@ It is off until you name a service, with `gc-search setup` or in `~/.config/gore
 ```toml
 web_search = "https://searxng.example.org/"
 web_language = "en-US"
-web_engines = "google cse|google, bing|yahoo"
+web_engines = "google cse|google, yahoo"
+web_last_resort = "mwmbl"
 web_search_address = "192.0.2.10"
 ```
 `web_engines` names up to ten engines of the service, in small letters and exactly as the service spells them. They are asked even if the service leaves them out by default, and no others are. Without this line the service chooses. The service ignores a name it does not know, so check with `gc-search web` that each engine appears. Name engines that do not depend on each other: if one refuses, the other still answers.
 
-**A bar between names means "either".** With `bing|yahoo`, each search asks one of the two, and different words take turns, so each is asked half as often. If that one refuses, fails or finds nothing, the same search asks the other. The list only names them when neither answered. Put engines together that know the same websites: Yahoo's results come from Bing. Up to five names can share a place.
+**A bar between names means "either".** With `google cse|google`, each search asks one of the two, and different words take turns, so each is asked half as often. If that one refuses, fails or finds nothing, the same search asks the other. The list only names them when neither answered. Put engines together that know the same websites. Up to five names can share a place.
+
+`web_last_resort` names one engine that is asked only when all the others together gave no result, for example because they refused. Choose one that welcomes programs. [Mwmbl](https://mwmbl.org/) is open source and non-profit, with an index of its own; it finds less precisely than the large ones.
+
+**Test an engine more than once.** Many answer a server's first search and refuse the next ones, some with a page that claims there are no results. On December 26, 2026, Bing and GMX did that, and Qwant, Yep, Fireball, Fastbot and Zapmeta refused at once.
 
 The last line is only for a service whose name DNS does not answer correctly on this computer. The certificate still has to prove the name.
 The service must be a [SearXNG](https://github.com/searxng/searxng) server with an HTTPS address and the `json` format enabled. Remove the line to turn web search off again.
@@ -38,7 +43,7 @@ Asking a search engine again right after it has refused only prolongs the refusa
 
 ## What leaves this computer
 - Only `gc-search web`, the API operation `/v1/web/search` and "The web and my pages" on the [web page](WEB-PAGE.md) send anything. `gc-search search` never does.
-- The service receives the words, the language and the page number. It passes the words to search engines such as Google and Bing, which see the address of the service instead of yours. Do not search the web for anything you would not want them to read.
+- The service receives the words, the language and the page number. It passes the words to search engines such as Google and Yahoo, which see the address of the service instead of yours. Do not search the web for anything you would not want them to read.
 - Nothing about your collections is sent: not their names, not their pages, not what matched.
 - The words travel in the body of the request, so they do not appear in addresses. Search keeps no history and no log. The [web page](WEB-PAGE.md) remembers answers for a short time, in memory only.
 

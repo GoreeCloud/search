@@ -13,7 +13,7 @@ from urllib.parse import parse_qs
 
 import test_transport
 from cli.main import main
-from cli.settings import Settings, settings_from
+from cli.settings import Settings, SettingsError, settings_from
 from cli.web import web_search
 from crawling.job import TransportError
 from federation.answer import (MAX_RESULTS, ProviderError, WebAnswer, WebHit, explain_silent,
@@ -206,6 +206,15 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(service._groups, [["google cse", "google"], ["bing", "yahoo"]])
         self.assertEqual(service._web._fields["engines"], "google cse,google,bing,yahoo")
         self.assertEqual(settings_from({"web_engines": "a|b|c|d|e,f"}).web_engines, "a|b|c|d|e,f")
+        self.assertIsNone(service._last_resort)
+        service = web_search(Settings(web_search="https://example.com/", web_engines="yahoo",
+                                      web_last_resort="mwmbl"))
+        self.assertEqual((service._groups, service._last_resort), ([["yahoo"]], "mwmbl"))
+        for values in ({"web_last_resort": "mwmbl"}, {"web_engines": "a", "web_last_resort": "a,b"},
+                       {"web_engines": "a", "web_last_resort": "a|b"},
+                       {"web_engines": "a", "web_last_resort": "A"}):
+            with self.subTest(values=values), self.assertRaises(SettingsError):
+                settings_from(values)
 
     def test_compressed_answers(self):
         answer = self.ask(JSON + b"Content-Encoding: gzip\r\n\r\n" + gzip.compress(body(entry())))
