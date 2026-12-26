@@ -12,6 +12,7 @@ import os
 import tempfile
 import time
 from collections.abc import Callable, Collection, Sequence
+from contextlib import suppress
 from dataclasses import replace
 from itertools import zip_longest
 from pathlib import Path
@@ -111,13 +112,16 @@ class PatientWeb:
 
     ``engines`` can name engines that stand in for each other, such as "bing|yahoo".
     They take turns, so that each is asked less often. When one of them fails, the
-    same search asks the next one, and nobody has to hear about it.
+    same search asks the next one, and nobody has to hear about it. ``last_resort``
+    is asked only when all the others together gave no result.
     """
 
-    def __init__(self, web: ChoosingWeb, engines: Sequence[str], pauses: Pauses) -> None:
+    def __init__(self, web: ChoosingWeb, engines: Sequence[str], pauses: Pauses, *,
+                 last_resort: str | None = None) -> None:
         self._web = web
         self._groups = [[name.strip() for name in names.split("|")] for names in engines]
         self._pauses = pauses
+        self._last_resort = last_resort
 
     @property
     def service(self) -> str:
@@ -162,6 +166,10 @@ class PatientWeb:
                 if waiting[number]:
                     again[number] = waiting[number].pop(0)
             asked = again
+        if self._last_resort and not any(answer.hits for answer in answers):
+            with suppress(ProviderError):  # It is no loss: there was nothing before.
+                answers.append(replace(self._web.ask(query, page, engines=[self._last_resort]),
+                                       silent=(), reasons=()))
         named = {name for group in self._groups for name in group}
         others = [(name, reason) for name, reason in zip_longest(
             answers[0].silent, answers[0].reasons, fillvalue="") if name not in named]
