@@ -38,7 +38,8 @@ HOSTILE = "\"'><script>alert(1)</script><img src=x onerror=alert(1)>\x1b[31m\u20
 VOID = {"meta", "link", "img", "input", "br"}
 OUR_DRAWINGS = {("0 0 800 760", None, "true"), ("0 0 24 24", "glyph", "true"),
                 (None, "stars-above", "true"), ("0 0 1600 100", "horizon", "true"),
-                ("0 0 1600 360", "horizon", "true")}
+                ("0 0 1600 360", "horizon", "true"), ("0 0 390 110", "gather", "true"),
+                ("0 0 390 110", "gather moves", "true"), ("0 0 390 236", "look", "true")}
 
 
 class Outline(HTMLParser):
@@ -477,6 +478,43 @@ class AccessibilityTests(PageCase):
                                         luminance(theme[f"--gc-{back}"])))
                 with self.subTest(front=front, back=back, dark=theme is dark):
                     self.assertGreaterEqual((second + .05) / (first + .05), least)
+
+
+class AnimationTests(PageCase):
+    """The lens belongs to Search alone. It never holds back a result or moves against a wish."""
+
+    def drawings(self):
+        return [a["class"] for a in self.outline.all("svg") if a.get("viewbox", "").startswith("0 0 390")]
+
+    def test_it_gathers_on_the_first_list_only(self):
+        self.service.answer = WebAnswer(tuple(
+            WebHit(f"https://example.com/{n}", "Web", "Web", None, ("alpha",)) for n in range(12)), ())
+        self.search("river")
+        self.assertEqual(self.drawings(), ["gather moves"])
+        self.search("river", form={"where": "everything", "page": "2"})
+        self.assertEqual(self.drawings(), ["gather"])
+
+    def test_it_looks_around_when_nothing_is_found(self):
+        self.service.answer = WebAnswer((), ())
+        self.search("zzzz")
+        self.assertIn("Nothing found", self.text)
+        self.assertEqual(self.drawings(), ["look"])
+
+    def test_other_pages_stay_still(self):
+        for address in ("/", "/help", "/pages/notes/1"):
+            with self.subTest(address=address):
+                self.ask("GET", address)
+                self.assertEqual(self.drawings(), [])
+
+    def test_nothing_moves_for_people_who_want_less_movement(self):
+        styles = (ROOT / "webapp/static/search.css").read_text()
+        start = styles.index("@media (prefers-reduced-motion: no-preference) {")
+        end = styles.index("\n}\n", start)
+        outside = styles[:start] + styles[end:]
+        self.assertRegex(styles[start:end], r"animation: gather-lens")
+        self.assertNotRegex(outside, r"animation(-name)?\s*:|transition\s*:")
+        # Every animation starts away from the finished picture and ends in it, once.
+        self.assertNotRegex(styles, r"infinite|forwards|\bboth\b|(?m:^\s*(to|100%)\s*\{)")
 
 
 class PeopleTests(PageCase):

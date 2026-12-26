@@ -120,8 +120,10 @@ def _text(value: str) -> str:
 
 
 def _page(title: str, content: str, person: Person | None, *, top: str = "",
-          first: bool = False) -> bytes:
-    """``top`` stands in the sky at the top; on the ``first`` page, the sky is all there is."""
+          first: bool = False, sky: tuple[str, str] | None = None) -> bytes:
+    """``top`` stands in the sky at the top; on the ``first`` page, the sky is all there is.
+    ``sky`` is another kind of sky: its name and its drawing."""
+    kind, drawing = sky or (("first", _START) if first else ("", _SKY))
     navigation = _NAVIGATION.substitute(
         sign_out=SIGN_OUT, websites=f'<a href="/websites">{_glyph("websites")}My websites</a>\n'
         if person.websites else "") if person else ""
@@ -129,8 +131,7 @@ def _page(title: str, content: str, person: Person | None, *, top: str = "",
         "Search keeps no history of what you look for.")
     return _FRAME.substitute(title=f"{_text(title)} \u2013 GoreeCloud Search",
                              navigation=navigation, content=content, top=top,
-                             sky="sky first" if first else "sky",
-                             above=_START if first else _SKY, footer=footer).encode("utf-8")
+                             sky=f"sky {kind}".strip(), above=drawing, footer=footer).encode("utf-8")
 
 
 _WELCOME = Template(_FRAME.template[:_FRAME.template.index("<a class=\"skip\"")] + """\
@@ -147,6 +148,7 @@ what you look for.</p>
 </html>
 """)
 _ARTWORK, _SKY, _START = map(_artwork, ("sign-in.svg", "sky.svg", "start.svg"))
+_GATHERED, _NOTHING = map(_artwork, ("gathered.svg", "nothing.svg"))
 _WORDS, _KEPT, _QUOTED = map(_artwork, ("words.svg", "kept.svg", "quoted.svg"))
 _INTRODUCTION = Template(_FRAME.template[:_FRAME.template.index("<header>")] + """\
 <main class="welcome introduction" id="content" tabindex="-1">
@@ -306,6 +308,9 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
                + (" \u201cMy page\u201d opens the text that Search saved." if person.readable else "")
                + " After you open a result, go back in your browser to return to this list.",
                tip_at) if tip_at and count else ""
+    # The lens gathers its stars on the first list only. On the next ones, they are joined already.
+    sky = (("nothing", _NOTHING) if not count else
+           ("gathered", _GATHERED.replace('class="gather"', 'class="gather moves"') if page == 1 else _GATHERED))
     more = ""
     if findings.next_page:
         more = f"""<form method="post" action="/">
@@ -318,10 +323,10 @@ def results(person: Person, service: str | None, query: str, where: str, page: i
         for number, found in enumerate(findings.results, 1))
     listed = (f'<ol class="results">{found_here}</ol>' if count
               else "<p>Check the spelling, or use fewer or more general words.</p>")
-    return _page("Results", f"""<section aria-labelledby="found"><h1 id="found" class="soft">{heading}</h1>
+    return _page("Results", f"""<section aria-labelledby="found"><h1 id="found"{' class="soft"' if count else ""}>{heading}</h1>
 {''.join(f'<p class="note" role="status">{note}</p>' for note in notes)}
 {quiet}{tip}{listed}
-{more}</section>""", person, top=_form(query, where, person, service))
+{more}</section>""", person, top=_form(query, where, person, service), sky=sky)
 
 
 def document(person: Person, collection: str, record: Record) -> bytes:
