@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.19 |
+| Internal document revision | rev.20 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T20:25:00Z |
+| Last edited | 2026-12-26T09:45:00Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | Reports of the Firefox add-on pass the web server again. |
 | 2026-12-23 | A sign-in page of its own. Searches from GoreeCloud Launcher work. |
 | 2026-12-23 | Search can add websites that a person opens often. Off by default. |
 | 2026-12-23 | An engine that refuses is left out for some hours. |
