@@ -1,5 +1,5 @@
 # The web page of GoreeCloud Search, and nothing else. See docs/CONTAINER.md.
-FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM docker.io/library/python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 ARG REVISION
 LABEL org.opencontainers.image.source="https://github.com/GoreeCloud/search" \
       org.opencontainers.image.licenses="Apache-2.0" \
@@ -7,8 +7,10 @@ LABEL org.opencontainers.image.source="https://github.com/GoreeCloud/search" \
 WORKDIR /opt/search
 COPY engines/trafilatura/requirements-linux-x86_64.lock locks/extraction.lock
 COPY crawling/requirements-linux-x86_64.lock locks/crawling.lock
+# The installer goes again: the page never uses it, and it brings older copies of libraries.
 RUN python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: \
-        --require-hashes -r locks/extraction.lock -r locks/crawling.lock
+        --require-hashes -r locks/extraction.lock -r locks/crawling.lock \
+    && python -m pip uninstall --yes --quiet pip
 COPY . .
 # A clone can be readable for its owner only, and the image keeps that.
 RUN printf '%s\n' "$REVISION" > REVISION && mkdir -p /home/search /run/search \

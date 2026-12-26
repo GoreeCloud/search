@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T17:09:00Z |
+| Last edited | 2026-12-26T23:31:30Z |
 | Format | UTF-8 Markdown |
 
 The [web page](WEB-PAGE.md) can run in a container instead of the service that `gc-search site on` makes. Everything else stays outside: the installed command, crawls and scheduled updates. The page only reads and writes the same files.
@@ -25,7 +25,7 @@ Fill in `deploy/.env` first. `SEARCH_REVISION` names the image, so use the commi
 - It opens no port. It listens on the private file socket only, and the web server in front reaches it there.
 - It runs as your user without any privileges. Its own files cannot be changed, and it sees four of your folders: the socket, the settings, which it can only read, the collections, and the state of Search.
 - Memory, processes and logs are limited. It logs no requests.
-- The base image is fixed by its digest, and packages by their hashes. Rebuild with a newer digest to get security updates.
+- The base image is fixed by its digest, and packages by their hashes. Rebuild with a newer digest to get security updates. The package installer is removed after the build.
 
 `SEARCH_NETWORK=host` is for a web search service that accepts requests from this computer only. The page still opens no port then, but the container no longer has a network of its own.
 
