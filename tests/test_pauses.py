@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from federation.answer import ProviderError, WebAnswer, read_answer
-from federation.pauses import SCHEMA, Pauses, PatientWeb
+from federation.answer import ProviderError, WebAnswer, WebHit, read_answer
+from federation.pauses import SCHEMA, Pauses, PatientWeb, _together
 from federation.search import find
 from library.store import Library
 from test_web_page import PageCase
@@ -154,6 +154,151 @@ class FileTests(PauseCase):
         self.assertEqual(self.ask(), (["beta"], ("alpha",)))
         Pauses(self.path, lambda: self.now).note(["alpha"], WebAnswer(HITS))
         self.assertEqual(self.ask(), (["alpha", "beta"], ()))
+
+
+class Engines:
+    """An invented service whose engines each do what a test wants."""
+    service = "searxng.example.com"
+
+    def __init__(self, **engines):
+        self.engines = engines
+        self.asked = []
+
+    def ask(self, query, page=1, *, engines=None):
+        self.asked.append(tuple(engines))
+        hits, silent, reasons, unusable = [], [], [], []
+        for name in engines:
+            does = self.engines[name]
+            if isinstance(does, Exception):
+                raise does
+            if type(does) is tuple:
+                hits += [WebHit(f"https://{site}.example.com/", site, "", None, (name,)) for site in does]
+            elif does == "unusable":
+                unusable.append(name)
+            else:
+                silent.append(name)
+                reasons.append(does)
+        return WebAnswer(tuple(hits), tuple(silent), tuple(reasons), unusable=tuple(unusable))
+
+
+class StandInTests(PauseCase):
+    REFUSED = "asked too often"
+
+    def search(self, engines, names=("alpha|beta", "gamma"), query="river", page=1):
+        self.engines = engines
+        engines.asked.clear()
+        return PatientWeb(engines, names, self.pauses).ask(query, page)
+
+    def test_they_take_turns_and_a_list_stays_with_one(self):
+        engines, first = Engines(alpha=("a",), beta=("b",), gamma=("c",)), []
+        for number in range(200):
+            self.search(engines, query=f"river {number}")
+            self.assertEqual(len(engines.asked), 1)
+            self.assertEqual(engines.asked[0][1], "gamma")
+            first.append(engines.asked[0][0])
+            for page in (2, 3):
+                self.search(engines, query=f"  RIVER   {number} ", page=page)
+                self.assertEqual(engines.asked[0][0], first[-1])
+        self.assertEqual(set(first), {"alpha", "beta"})
+        self.assertTrue(70 < first.count("alpha") < 130, first.count("alpha"))
+
+    def test_another_one_answers_in_the_same_search(self):
+        for problem in (self.REFUSED, "wants proof of a person", "too slow", "", "a new error"):
+            with self.subTest(problem=problem):
+                self.path.unlink(missing_ok=True)
+                engines = Engines(alpha=problem, beta=("b",), gamma=("c",))
+                query = next(f"river {n}" for n in range(99)
+                             if self.search(engines, query=f"river {n}") and len(engines.asked) == 2)
+                self.assertEqual(engines.asked, [("alpha", "gamma"), ("beta",)])
+                self.path.unlink(missing_ok=True)
+                given = self.search(engines, query=query)
+                self.assertEqual([hit.title for hit in given.hits], ["c", "b"])
+                self.assertEqual((given.silent, given.left_out), ((), ()))
+                self.search(engines, query=query)  # Only a slow one is asked again at once.
+                self.assertEqual(engines.asked[0][0], "alpha" if problem == "too slow" else "beta")
+                self.assertEqual(self.search(engines, query=query).left_out, ())
+
+    def test_only_when_nobody_answers_it_is_said(self):
+        engines = Engines(alpha=self.REFUSED, beta="wants proof of a person", gamma=("c",))
+        given = self.search(engines)
+        self.assertEqual(len(engines.asked), 2)
+        self.assertEqual(sorted(engines.asked[0] + engines.asked[1]), ["alpha", "beta", "gamma"])
+        self.assertEqual((len(given.silent), given.left_out), (1, ()))
+        self.assertIn(given.reasons[0], (self.REFUSED, "wants proof of a person"))
+        given = self.search(engines)
+        self.assertEqual((engines.asked, given.silent, given.left_out),
+                         ([("gamma",)], (), ("alpha",)))
+        self.now += 2 * HOUR
+        engines.engines["alpha"] = engines.engines["beta"] = ("a", "b")
+        self.assertEqual(self.search(engines).left_out, ())
+
+    def test_one_of_them_is_always_asked(self):
+        engines = Engines(alpha=self.REFUSED, beta=self.REFUSED)
+        self.search(engines, ("alpha|beta",))
+        self.now += HOUR
+        self.search(engines, ("alpha|beta",))
+        self.assertEqual(len(engines.asked), 1)
+
+    def test_nothing_found_is_no_failure(self):
+        engines = Engines(alpha=(), beta=(), gamma=())
+        given = self.search(engines)
+        self.assertEqual((len(engines.asked), given), (2, WebAnswer()))
+        self.assertFalse(self.path.exists())
+
+    def test_useless_addresses_are_a_failure(self):
+        engines = Engines(alpha="unusable", beta=("b",), gamma=("c",))
+        for number in range(20):
+            given = self.search(engines, query=f"river {number}")
+            self.assertEqual(given.silent, ())
+            self.assertEqual({hit.title for hit in given.hits}, {"b", "c"})
+        self.assertEqual(self.pauses.choose(["alpha", "beta"]), (["beta"], ["alpha"]))
+        given = self.search(Engines(alpha="unusable"), ("alpha",))
+        self.assertEqual((given.silent, given.reasons), (("alpha",), ("its answer could not be used",)))
+
+    def test_the_service_fails_in_the_second_round(self):
+        engines = Engines(alpha=("a",), beta=ProviderError("timeout"), gamma=("c",))
+        engines.engines["alpha"] = self.REFUSED
+        kept = 0
+        for number in range(12):
+            self.path.unlink(missing_ok=True)
+            try:
+                given = self.search(engines, query=f"river {number}")
+            except ProviderError:
+                self.assertIn("beta", engines.asked[0])
+                continue
+            kept += 1
+            self.assertEqual(([hit.title for hit in given.hits], given.silent), (["c"], ("alpha",)))
+        self.assertGreater(kept, 0)
+
+    def test_engines_that_the_service_adds_are_still_named(self):
+        self.service.answer = WebAnswer(HITS, ("delta", "alpha"), ("too slow", ""))
+        given = PatientWeb(self.service, ["alpha"], self.pauses).ask("river")
+        self.assertEqual((given.silent, given.reasons), (("alpha", "delta"), ("", "too slow")))
+
+    def test_one_list_from_two_rounds(self):
+        def hits(name, *sites):
+            return [WebHit(f"https://{site}.example.com/", site, "", None, (name,)) for site in sites]
+        both = _together([hits("alpha", "a", "b", "d"), hits("beta", "c", "b")])
+        self.assertEqual([hit.title for hit in both], ["a", "c", "b", "d"])
+        self.assertEqual([hit.engines for hit in both],
+                         [("alpha",), ("beta",), ("alpha", "beta"), ("alpha",)])
+
+    def test_the_first_reason_is_told(self):
+        engines = Engines(alpha=self.REFUSED, beta="too slow", gamma=("c",))
+        for number in range(8):
+            self.path.unlink(missing_ok=True)
+            given = self.search(engines, query=f"river {number}")
+            self.assertEqual(given.silent, (engines.asked[0][0],))
+
+    def test_what_counts_as_useless(self):
+        def results(good, bad, engine="alpha"):
+            return [*({"url": f"https://a{n}.example.com/", "engines": [engine]} for n in range(good)),
+                    *({"url": f"http:///url?q={n}", "engines": [engine]} for n in range(bad))]
+        for good, bad, useless in ((0, 3, True), (0, 2, False), (1, 9, False), (3, 0, False)):
+            answer = read_answer(json.dumps({"results": results(good, bad)}).encode())
+            self.assertEqual((len(answer.hits), answer.unusable), (good, ("alpha",) if useless else ()))
+        answer = read_answer(json.dumps({"results": [*results(0, 5), *results(4, 0, "beta"), 7]}).encode())
+        self.assertEqual((len(answer.hits), answer.unusable), (4, ("alpha",)))
 
 
 class PageTests(PageCase):

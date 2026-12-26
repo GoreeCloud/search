@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.31 |
+| Internal document revision | rev.32 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T09:45:00Z |
+| Last edited | 2026-12-26T10:02:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-26 — engines that stand in for each other (unreleased)
+`web_engines = "google cse|google, bing|yahoo"`: engines with a bar between them take turns, so each is asked less often. When one refuses, fails or finds nothing, the same search asks the next one, and the list names them only when none answered. An engine whose results have no usable address rests like one that refused. Settings without a bar work as before.
 
 ## 2026-12-26 — reports of the Firefox add-on (unreleased)
 Fixed: with the rules for GoreeCloud Identity, the web server takes away every header that starts with `X-GoreeCloud-`, so the reports of the Firefox add-on would have been refused. The add-on now uses `X-Search-Add-On`, and a test compares the two. The add-on needs version 0.1.1; no earlier one was ever installed.

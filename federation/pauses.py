@@ -11,13 +11,16 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
+from itertools import zip_longest
 from pathlib import Path
 from threading import Lock
 from typing import Any, Protocol
+from zlib import crc32
 
-from federation.answer import PAUSED, REFUSALS, WebAnswer
+from federation.answer import (PAUSED, REFUSALS, SLOW, UNUSABLE, ProviderError, WebAnswer,
+                               WebHit)
 
 SCHEMA = "goreecloud.search.pauses/1"
 FIRST_SECONDS, LONGEST_SECONDS = 2 * 3600, 24 * 3600
@@ -76,17 +79,23 @@ class Pauses:
             del paused[min(paused, key=paused.__getitem__)]
         return [name for name in engines if name not in paused], list(paused)
 
-    def note(self, asked: Sequence[str], answer: WebAnswer) -> None:
-        """Learn from an answer which of the engines asked have refused."""
+    def note(self, asked: Sequence[str], answer: WebAnswer,
+             replaceable: Collection[str] = ()) -> None:
+        """Learn from an answer which of the engines asked have refused.
+
+        An engine that others can stand in for also rests after any other failure,
+        except when it was only slow. Without a stand-in, trying again is better.
+        """
         reasons = dict(zip(answer.silent, answer.reasons, strict=False))
         with self._lock:
             known = self._read()
             after = {name: dict(entry) for name, entry in known.items()}
             for name in asked:
                 reason = reasons.get(name, "")
-                if name not in answer.silent:
+                if name not in answer.silent and name not in answer.unusable:
                     after.pop(name, None)
-                elif reason.startswith(REFUSALS):
+                elif (name in answer.unusable or reason.startswith(REFUSALS)
+                      or name in replaceable and reason != SLOW):
                     # When the service itself did not ask, this is no new refusal.
                     count = after.get(name, {"refusals": 0})["refusals"] + (
                         not reason.endswith(PAUSED))
@@ -98,11 +107,16 @@ class Pauses:
 
 
 class PatientWeb:
-    """A web search service whose refusing engines are spared for a while."""
+    """A web search service whose refusing engines are spared for a while.
+
+    ``engines`` can name engines that stand in for each other, such as "bing|yahoo".
+    They take turns, so that each is asked less often. When one of them fails, the
+    same search asks the next one, and nobody has to hear about it.
+    """
 
     def __init__(self, web: ChoosingWeb, engines: Sequence[str], pauses: Pauses) -> None:
         self._web = web
-        self._engines = list(engines)
+        self._groups = [[name.strip() for name in names.split("|")] for names in engines]
         self._pauses = pauses
 
     @property
@@ -110,7 +124,59 @@ class PatientWeb:
         return self._web.service
 
     def ask(self, query: str, page: int = 1) -> WebAnswer:
-        asked, left_out = self._pauses.choose(self._engines)
-        answer = self._web.ask(query, page, engines=asked)
-        self._pauses.note(asked, answer)
-        return replace(answer, left_out=tuple(left_out))
+        # The same words always lead to the same turn, or the second page of a list
+        # would come from another engine than the first.
+        turn = crc32(" ".join(query.split()).casefold().encode("utf-8", "replace"))
+        engines = [name for group in self._groups for name in group]
+        ready, _ = self._pauses.choose(engines)
+        waiting = [[name for name in group if name in ready] for group in self._groups]
+        waiting = [names[turn % len(names):] + names[:turn % len(names)] if names else []
+                   for names in waiting]
+        left_out = tuple(group[0] for group, names in zip(self._groups, waiting, strict=True)
+                         if not names)
+        answers: list[WebAnswer] = []
+        failed: dict[int, tuple[str, str]] = {}  # What a group without an answer said first.
+        asked = {number: names.pop(0) for number, names in enumerate(waiting) if names}
+        while asked:
+            try:
+                answer = self._web.ask(query, page, engines=list(asked.values()))
+            except ProviderError:
+                if not answers:
+                    raise
+                break  # The first engines did answer.
+            self._pauses.note(list(asked.values()), answer, {
+                name for number, name in asked.items() if len(self._groups[number]) > 1})
+            answers.append(answer)
+            reasons = dict(zip(answer.silent, answer.reasons, strict=False))
+            again = {}
+            for number, name in asked.items():
+                silent = name in answer.silent or name in answer.unusable
+                if silent:
+                    failed.setdefault(number, (name, UNUSABLE if name in answer.unusable
+                                               else reasons.get(name, "")))
+                elif any(name in hit.engines for hit in answer.hits):
+                    failed.pop(number, None)
+                    continue
+                else:  # It found nothing, which can be the truth.
+                    failed.pop(number, None)
+                if waiting[number]:
+                    again[number] = waiting[number].pop(0)
+            asked = again
+        named = {name for group in self._groups for name in group}
+        others = [(name, reason) for name, reason in zip_longest(
+            answers[0].silent, answers[0].reasons, fillvalue="") if name not in named]
+        said = [*(failed[number] for number in sorted(failed)), *others]
+        return WebAnswer(_together([answer.hits for answer in answers]),
+                         tuple(name for name, _ in said), tuple(reason for _, reason in said),
+                         left_out)
+
+
+def _together(lists: Sequence[Sequence[WebHit]]) -> tuple[WebHit, ...]:
+    """Put lists from several rounds into one, best places first, each page once."""
+    found: dict[str, WebHit] = {}
+    for places in zip_longest(*lists):
+        for hit in filter(None, places):
+            kept = found.get(hit.url)
+            found[hit.url] = hit if kept is None else replace(
+                kept, engines=tuple(dict.fromkeys((*kept.engines, *hit.engines))))
+    return tuple(found.values())

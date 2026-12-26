@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-23T18:32:00Z |
+| Last edited | 2026-12-26T10:02:00Z |
 | Format | UTF-8 Markdown |
 
 No private index can hold the whole web. `gc-search web` therefore asks a web search service that you run or trust, and puts its results and matching pages from your own collections in one list.
@@ -21,22 +21,24 @@ It is off until you name a service, with `gc-search setup` or in `~/.config/gore
 ```toml
 web_search = "https://searxng.example.org/"
 web_language = "en-US"
-web_engines = "google cse, yahoo"
+web_engines = "google cse|google, bing|yahoo"
 web_search_address = "192.0.2.10"
 ```
 `web_engines` names up to ten engines of the service, in small letters and exactly as the service spells them. They are asked even if the service leaves them out by default, and no others are. Without this line the service chooses. The service ignores a name it does not know, so check with `gc-search web` that each engine appears. Name engines that do not depend on each other: if one refuses, the other still answers.
+
+**A bar between names means "either".** With `bing|yahoo`, each search asks one of the two, and different words take turns, so each is asked half as often. If that one refuses, fails or finds nothing, the same search asks the other. The list only names them when neither answered. Put engines together that know the same websites: Yahoo's results come from Bing. Up to five names can share a place.
 
 The last line is only for a service whose name DNS does not answer correctly on this computer. The certificate still has to prove the name.
 The service must be a [SearXNG](https://github.com/searxng/searxng) server with an HTTPS address and the `json` format enabled. Remove the line to turn web search off again.
 
 ## Engines that refuse
-Asking a search engine again right after it has refused only prolongs the refusal. With `web_engines`, Search therefore leaves such an engine out for two hours, and the list says so. Each further refusal doubles that, up to a day; an answer ends it. A slow engine is not left out. At least one engine is always asked, and nothing is asked in the background.
+Asking a search engine again right after it has refused only prolongs the refusal. With `web_engines`, Search therefore leaves such an engine out for two hours, and the list says so. Each further refusal doubles that, up to a day; an answer ends it. A slow engine is not left out. An engine with a stand-in also rests after any other failure, and when none of its results has a usable address. At least one engine is always asked, and nothing is asked in the background.
 
 `~/.local/state/goreecloud/search/engine-pauses.json` holds the names and times, never your words. Delete it to ask every engine again at once.
 
 ## What leaves this computer
 - Only `gc-search web`, the API operation `/v1/web/search` and "The web and my pages" on the [web page](WEB-PAGE.md) send anything. `gc-search search` never does.
-- The service receives the words, the language and the page number. It passes the words to search engines such as Google, which see the address of the service instead of yours. Do not search the web for anything you would not want them to read.
+- The service receives the words, the language and the page number. It passes the words to search engines such as Google and Bing, which see the address of the service instead of yours. Do not search the web for anything you would not want them to read.
 - Nothing about your collections is sent: not their names, not their pages, not what matched.
 - The words travel in the body of the request, so they do not appear in addresses. Search keeps no history and no log. The [web page](WEB-PAGE.md) remembers answers for a short time, in memory only.
 

@@ -28,7 +28,7 @@ def web_search(settings: Settings) -> Web | None:
         return None
     try:
         service = WebSearch(settings.web_search, settings.web_language,
-                            engines=settings.web_engines,
+                            engines=settings.web_engines and settings.web_engines.replace("|", ","),
                             address=settings.web_search_address)
     except ValueError as error:
         raise SettingsError(f"web_search cannot be used: {error}") from None
