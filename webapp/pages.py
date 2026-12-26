@@ -52,7 +52,7 @@ _FRAME = Template("""<!doctype html>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 """ + _LINKED + """
-<link rel="search" href="/opensearch.xml" type="application/opensearchdescription+xml" title="GoreeCloud Search">
+<link rel="search" href="/opensearch.xml" type="application/opensearchdescription+xml" title="Search">
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
@@ -127,7 +127,7 @@ def _page(title: str, content: str, person: Person | None, *, top: str = "",
         if person.websites else "") if person else ""
     footer = (f"Signed in as {_text(person.name)}. " if person else "") + (
         "Search keeps no history of what you look for.")
-    return _FRAME.substitute(title=f"{_text(title)} \u2013 GoreeCloud Search",
+    return _FRAME.substitute(title=f"{_text(title)} \u2013 Search",
                              navigation=navigation, content=content, top=top,
                              sky="sky first" if first else "sky",
                              above=_START if first else _SKY, footer=footer).encode("utf-8")
@@ -167,7 +167,7 @@ def sign_in(address: str, *, searching: bool) -> bytes:
     """What people see before they sign in. ``address`` is where the button leads."""
     lead = ("Sign in, and the results of your search open right away." if searching
             else "Search the web and the pages you keep.")
-    return _WELCOME.substitute(title="Sign in \u2013 GoreeCloud Search", artwork=_ARTWORK,
+    return _WELCOME.substitute(title="Sign in \u2013 Search", artwork=_ARTWORK,
                                lead=lead, address=_text(address)).encode("utf-8")
 
 
@@ -247,7 +247,7 @@ def introduction(person: Person, service: str | None, number: int) -> bytes | No
     leave = f"""<form method="post" action="/introduction/done"><button class="quiet" type="submit">\
 {'Close the introduction' if is_last else 'Skip'}</button></form>"""
     return _INTRODUCTION.substitute(
-        title=f"{heading}, step {number} of {many} \u2013 GoreeCloud Search", artwork=artwork,
+        title=f"{heading}, step {number} of {many} \u2013 Search", artwork=artwork,
         stars="".join(f'<span{" class=\"reached\"" if step <= number else ""}></span>'
                       for step in range(1, many + 1)),
         number=number, many=many, heading=heading, content=content,
