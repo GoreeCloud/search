@@ -41,6 +41,7 @@ class FileTests(unittest.TestCase):
         self.assertNotRegex(self.compose, r"(?m)^\s*(ports|expose|privileged|devices|cap_add):")
         self.assertRegex(self.build, r"(?m)^FROM \S+@sha256:[0-9a-f]{64}$")
         self.assertIn("--require-hashes", self.build)
+        self.assertIn("pip uninstall --yes --quiet pip\n", self.build)
         self.assertIn("chmod -R a+rX /opt/search", self.build)  # A clone can be private.
         self.assertRegex(self.build, r"(?m)^USER 65534:65534$")
 

@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.34 |
+| Internal document revision | rev.35 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T12:17:13Z |
+| Last edited | 2026-12-26T23:31:30Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-26 — security updates in the container (unreleased)
+The container starts from a newer Python image with current Debian packages. The package installer `pip` is removed after the build, because the page never uses it and it carries older copies of libraries. Build the image again to get this.
 
 ## 2026-12-26 — animations of its own (unreleased)
 When results open, the lens of the sign-in page crosses the sky, gathers ten scattered stars and joins them into a cloud. It takes three seconds, behind the page: the list is there from the start. When nothing is found, the lens looks to the left and to the right, then rests. "Nothing found" is now a heading of normal size.

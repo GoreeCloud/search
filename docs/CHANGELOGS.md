@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.23 |
+| Internal document revision | rev.24 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T12:18:33Z |
+| Last edited | 2026-12-26T23:31:30Z |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | The container starts from a newer Python image and no longer contains the package installer. |
 | 2026-12-26 | Animations of its own: the lens gathers stars above the results, and looks around when nothing is found. |
 | 2026-12-26 | One engine as a last resort when the others give nothing. |
 | 2026-12-26 | Search engines take turns and stand in for each other. |
