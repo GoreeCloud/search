@@ -13,7 +13,7 @@ from urllib.parse import parse_qs
 
 import test_transport
 from cli.main import main
-from cli.settings import Settings
+from cli.settings import Settings, settings_from
 from cli.web import web_search
 from crawling.job import TransportError
 from federation.answer import (MAX_RESULTS, ProviderError, WebAnswer, WebHit, explain_silent,
@@ -195,10 +195,17 @@ class ProviderTests(unittest.TestCase):
         for engines in ("google cse, yahoo", None):
             service = web_search(Settings(web_search="https://example.com/", web_engines=engines))
             if engines:
-                self.assertEqual(service._engines, ["google cse", "yahoo"])
+                self.assertEqual(service._groups, [["google cse"], ["yahoo"]])
                 service = service._web
             self.assertEqual(service._fields.get("engines"),
                              "google cse,yahoo" if engines else None)
+
+    def test_engines_that_stand_in_for_each_other(self):
+        service = web_search(Settings(web_search="https://example.com/",
+                                      web_engines="google cse|google, bing| yahoo"))
+        self.assertEqual(service._groups, [["google cse", "google"], ["bing", "yahoo"]])
+        self.assertEqual(service._web._fields["engines"], "google cse,google,bing,yahoo")
+        self.assertEqual(settings_from({"web_engines": "a|b|c|d|e,f"}).web_engines, "a|b|c|d|e,f")
 
     def test_compressed_answers(self):
         answer = self.ask(JSON + b"Content-Encoding: gzip\r\n\r\n" + gzip.compress(body(entry())))
@@ -370,7 +377,7 @@ class CommandTests(unittest.TestCase):
                      'web_search = "https://example.com/"\nweb_language = "english"',
                      'web_search = "https://example.com/"\nweb_language = "en&x=1"',
                      *(f'web_search = "https://example.com/"\nweb_engines = "{names}"' for names in
-                       ("a,,b", ",a", "a,", "Yahoo", "a&b", "a" * 41, "a,b,c,d,e,f,g,h,i,j,k"))):
+                       ("a,,b", ",a", "a,", "a|", "|a", "a||b", "a|b|c|d|e|f", "a|B", "Yahoo", "a&b", "a" * 41, "a,b,c,d,e,f,g,h,i,j,k"))):
             self.settings(text)
             with (self.subTest(text=text), contextlib.redirect_stderr(io.StringIO()) as errors,
                   patch("transports.provider.WebSearch.ask", side_effect=AssertionError)):

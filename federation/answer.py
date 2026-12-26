@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass
 from itertools import zip_longest
 from typing import Any
@@ -21,9 +22,13 @@ MAX_NAMES = 50
 # What the service says about an engine that did not answer, and how people read it.
 REFUSALS = ("asked too often", "wants proof of a person", "refuses this server")
 PAUSED = ", paused for now"
+SLOW = "too slow"
 LEFT_OUT = "left out for now after a refusal"
+UNUSABLE = "its answer could not be used"
+# So many results without a usable address are no accident.
+_TOO_MANY_BAD = 3
 _REASONS = (*zip(("too many requests", "captcha", "access denied"), REFUSALS, strict=True),
-            ("timeout", "too slow"))
+            ("timeout", SLOW))
 _MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9:.]{5,15}(?:Z|[+-][0-9:]{4,6})?)?")
 
 
@@ -51,6 +56,7 @@ class WebAnswer:
     silent: tuple[str, ...] = ()
     reasons: tuple[str, ...] = ()  # For each silent engine; empty when unknown.
     left_out: tuple[str, ...] = ()  # Engines that Search did not ask this time.
+    unusable: tuple[str, ...] = ()  # Engines whose results all had unusable addresses.
 
 
 def _reason(value: Any) -> str:
@@ -104,11 +110,16 @@ def read_answer(body: bytes) -> WebAnswer:
             raise ValueError("unexpected shape")
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise ProviderError("unexpected_answer") from None
-    hits = {}
+    hits, bad, good = {}, Counter(), set()
     for entry in results[:MAX_RESULTS]:
         if (hit := _hit(entry)) is not None:
             hits.setdefault(hit.url, hit)
+            good.update(hit.engines)
+        elif type(entry) is dict:
+            bad.update(_names(entry.get("engines")))
     pairs = [item if type(item) is list and item else [item] for item in silent[:MAX_NAMES]]
     names = _names([pair[0] for pair in pairs])
     said = {_line(pair[0], 60): pair[1] for pair in reversed(pairs) if len(pair) > 1}
-    return WebAnswer(tuple(hits.values()), names, tuple(_reason(said.get(name)) for name in names))
+    return WebAnswer(tuple(hits.values()), names, tuple(_reason(said.get(name)) for name in names),
+                     unusable=tuple(name for name, times in bad.items()
+                                    if times >= _TOO_MANY_BAD and name not in good))

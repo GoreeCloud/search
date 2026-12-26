@@ -195,7 +195,7 @@ def start(person: Person, service: str | None) -> bytes:
     """The first page, which also says what happens to the words."""
     if service and person.web:
         told = (f"To search the web, your words go to {_text(service)}, which passes them to"
-                " search engines such as Google. They see that server, not you.")
+                " search engines such as Google and Bing. They see that server, not you.")
         if person.readable:
             told += " \u201cOnly my pages\u201d sends nothing anywhere."
     else:
@@ -211,8 +211,8 @@ def _steps(person: Person, service: str | None) -> list[tuple[str, str, str]]:
     both = web and person.readable
     if web:
         about = (f"""<p>Search the web{' and the pages you keep, in one list' if both else ''}.</p>
-<p>Your words go to {_text(web)}, which passes them to search engines such as Google. They see that
-server, not you. Search itself keeps no history.</p>""")
+<p>Your words go to {_text(web)}, which passes them to search engines such as Google and
+Bing. They see that server, not you. Search itself keeps no history.</p>""")
     else:
         about = """<p>Find things in the pages that are saved for you.</p>
 <p>Your words are sent nowhere, and Search keeps no history.</p>"""

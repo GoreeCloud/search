@@ -36,6 +36,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Introduction and tips | Shown once to each person on the web page, can be skipped and shown again, without script. Viewed in Chromium at 320, 390 and 1000 pixels, light and dark. |
 | Web search | Results of one SearXNG service named by the owner and own pages in one list with sources. Off by default; ordinary searches send nothing. |
 | Sparing engines | An engine that refuses is left out for 2 to 24 hours; the list says so, and one engine is always asked. |
+| Engines that stand in for each other | Take turns by the words of a search; the next one answers in the same search. Tested with invented engines. |
 | Search API | Version 1 lists collections, searches and returns pages. Loopback only, a key for every request, permission per collection, strict requests and limits. Every answer is tested against its OpenAPI contract. Off by default. |
 | Crawls through the API | Start, follow, list and cancel crawls, with a permission of their own. The listening service only writes to a private queue; a separate process crawls. Tested over an in-memory site: orderly restarts, crashes, cancelling, limits and other keys. Off by default |
 | Websites from the page | People with the permission add, follow, read again, stop and remove websites, without script. The page process only writes to the queue. Tested over an in-memory site |
