@@ -4,10 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.30 |
+| Internal document revision | rev.31 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-24T18:00:00Z |
+| Last edited | 2026-12-26T09:45:00Z |
 | Format | UTF-8 Markdown |
+
+## 2026-12-26 — reports of the Firefox add-on (unreleased)
+Fixed: with the rules for GoreeCloud Identity, the web server takes away every header that starts with `X-GoreeCloud-`, so the reports of the Firefox add-on would have been refused. The add-on now uses `X-Search-Add-On`, and a test compares the two. The add-on needs version 0.1.1; no earlier one was ever installed.
 
 ## 2026-12-24 — signing in with GoreeCloud Identity (unreleased)
 The page works with the sign-in gate of GoreeCloud Identity and no longer with Authentik. **This needs changed rules in the web server; see `docs/WEB-PAGE.md`.** For people, nothing looks different: the page before signing in, the button, and a search that goes on right after signing in stay as they are.

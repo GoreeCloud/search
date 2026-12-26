@@ -39,7 +39,8 @@ SEARCHES_PER_MINUTE = 30
 RESULTS_SECONDS, RESULTS_KEPT = 3600, 200
 ANSWER_SECONDS, ANSWERS_KEPT = 600, 200
 # The add-on says so in a header that no other website can send.
-ADD_ON_HEADER, ADD_ON_NAMES = "x-goreecloud-search", 50
+# Not X-GoreeCloud-...: the web server takes those away, so that nobody can claim an account.
+ADD_ON_HEADER, ADD_ON_NAMES = "x-search-add-on", 50
 REFRESH_AFTER = timedelta(days=7)
 _STATIC = Path(__file__).with_name("static")
 # Launcher and browsers open "/search?q=WORDS". This has to keep working.

@@ -1,9 +1,11 @@
 """Websites that are added by themselves, with invented websites and days."""
 import json
 import os
+import re
 import tempfile
 import unittest
 from datetime import UTC, date, datetime, timedelta
+from fnmatch import fnmatchcase
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,7 +13,7 @@ from federation.answer import WebAnswer
 from test_web_page import ANN, BEN
 from test_web_search import FakeService, web
 from test_websites import WebsiteCase
-from webapp.application import WebPage
+from webapp.application import ACCOUNT_HEADER, ADD_ON_HEADER, WebPage
 from webapp.habits import MAX_NAMES, SCHEMA, Habit, Habits
 from webapp.unsuitable import owner, site_name
 
@@ -210,7 +212,7 @@ class PageCase(WebsiteCase):
         return [a["href"] for a in self.outline.all("a") if a.get("rel")]
 
     def report(self, names, **options):
-        headers = {"x-goreecloud-search": "add-on", "sec-fetch-site": "cross-site"}
+        headers = {"x-search-add-on": "add-on", "sec-fetch-site": "cross-site"}
         return self.ask("POST", "/automatic/visited", names=names,
                         headers={**headers, **options.pop("headers", {})}, **options).status
 
@@ -294,6 +296,18 @@ class OpeningTests(PageCase):
         self.assertFalse(self.habits.of(BEN).on)
 
 
+class HeaderTests(unittest.TestCase):
+    def test_the_web_server_lets_the_header_of_the_add_on_through(self):
+        """It takes headers away that could claim an account. That once took this one too."""
+        rules = (Path(__file__).parents[1] / "docs/WEB-PAGE.md").read_text()
+        taken = re.findall(r"^ +request_header -(\S+)$", rules, re.M)
+        self.assertIn("X-GoreeCloud-*", taken)
+        for pattern in taken:
+            self.assertFalse(fnmatchcase(ADD_ON_HEADER, pattern.lower()), pattern)
+            self.assertIn("the header `X-Search-Add-On: add-on`", rules)
+        self.assertTrue(any(fnmatchcase(ACCOUNT_HEADER, pattern.lower()) for pattern in taken))
+
+
 class AddOnTests(PageCase):
     def setUp(self):
         super().setUp()
@@ -309,13 +323,13 @@ class AddOnTests(PageCase):
         self.assertEqual(self.names(), ["example.com/"])
 
     def test_only_the_add_on_may_report(self):
-        for headers in ({"x-goreecloud-search": ""}, {"x-goreecloud-search": "x"},
-                        {"x-goreecloud-search": "", "sec-fetch-site": "same-origin"}):
+        for headers in ({"x-search-add-on": ""}, {"x-search-add-on": "x"},
+                        {"x-search-add-on": "", "sec-fetch-site": "same-origin"}):
             self.assertEqual(self.report("example.com", headers=headers), 403)
         self.assertEqual(self.report("example.com", account="c" * 64), 403)
         for action in ("on", "off", "clear", "allow"):
             reply = self.ask("POST", f"/automatic/{action}", headers={
-                "x-goreecloud-search": "add-on", "sec-fetch-site": "cross-site"})
+                "x-search-add-on": "add-on", "sec-fetch-site": "cross-site"})
             self.assertEqual(reply.status, 403)
         self.assertEqual(self.ask("OPTIONS", "/automatic/visited").status, 405)
         self.assertEqual(self.names(), [])
