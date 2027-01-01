@@ -382,6 +382,13 @@ class AddOnTests(PageCase):
         self.report("one.example.org")
         self.assertEqual(self.names(), ["example.com/", "one.example.org/"])
 
+    def refresh_boundary(self):
+        # The synthetic crawler has its own clock. Measure age from its saved page.
+        with self.library.open("chosen", read_seconds=5) as collection:
+            read_at = collection.websites()[0].read_at
+        self.assertIsNotNone(read_at)
+        return datetime.fromisoformat(read_at) + timedelta(days=7)
+
     def test_old_links_do_nothing_after_turning_it_off(self):
         self.habits.clear(ANN)
         first = self.results()[0]
@@ -389,7 +396,8 @@ class AddOnTests(PageCase):
         self.report("example.com")
         self.run_jobs()
         self.set("off")
-        with patch("webapp.application.REFRESH_AFTER", timedelta(0)):
+        with patch("webapp.application.datetime", wraps=datetime) as clock:
+            clock.now.return_value = self.refresh_boundary() + timedelta(seconds=1)
             self.assertEqual(self.ask("GET", first).status, 303)
         self.assertEqual(len(self.queue.latest()), 1)
         self.assertEqual(self.habits.of(ANN).visits, {})
@@ -406,11 +414,13 @@ class AddOnTests(PageCase):
     def test_old_copies_are_read_again(self):
         self.report("example.com")
         self.run_jobs()
-        self.report("example.com")
-        self.assertEqual(len(self.queue.latest()), 1)
-        with patch("webapp.application.REFRESH_AFTER", timedelta(0)):
-            self.report("example.com")
-        self.assertEqual(len(self.queue.latest()), 2)
+        boundary = self.refresh_boundary()
+        with patch("webapp.application.datetime", wraps=datetime) as clock:
+            for seconds, expected in [(-1, 1), (0, 1), (1, 2)]:
+                with self.subTest(seconds_from_boundary=seconds):
+                    clock.now.return_value = boundary + timedelta(seconds=seconds)
+                    self.assertEqual(self.report("example.com"), 204)
+                    self.assertEqual(len(self.queue.latest()), expected)
 
     def test_somebody_else_removes_it(self):
         self.report("example.com")
