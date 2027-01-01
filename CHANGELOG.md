@@ -4,10 +4,14 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.35 |
+| Internal document revision | rev.36 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T23:31:30Z |
+| Last edited | 2027-01-01T10:27:35+00:00 |
 | Format | UTF-8 Markdown |
+
+## 2027-01-01 — automatic website refresh tests (unreleased)
+
+The refresh test compared a saved page from a fixed date with the real clock. It began failing once the page was over a week old. The tests now use a controlled clock and check one second before, exactly at and one second after seven days. They also verify that opening an old link after turning off automatic additions queues no refresh. Runtime behavior is unchanged.
 
 ## 2026-12-26 — security updates in the container (unreleased)
 The container starts from a newer Python image with current Debian packages. The package installer `pip` is removed after the build, because the page never uses it and it carries older copies of libraries. Build the image again to get this.
