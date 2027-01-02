@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.11 |
+| Internal document revision | rev.12 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:20:00+00:00 |
+| Last edited | 2027-01-02T08:31:18+00:00 |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and works with scripts turned off.
@@ -71,6 +71,11 @@ gc-search site person move alex --account NEW-IDENTIFIER
 A browser can add Search to the home screen of a phone or computer. The page names its icons in `/manifest.webmanifest`: one for Android, one that Android may cut into any shape, and `/apple-touch-icon.png` for iPhones. Devices fetch these files without signing in, so the gateway has to let the paths in `@open` through. With older rules everything else still works, and the device draws an icon of its own.
 
 Search then opens in a window of its own.
+
+## While Search looks
+A search can take some seconds. After 0.15 seconds, `/app.js` shows the outlines of the results in the open page, and the lens goes over them. The form is sent as always, so nothing changes without scripts. Leaving the page puts back what was there, and so does a minute without an answer. With less movement set on the device, all of it is still.
+
+`scripts/check-outlines.py` tries this in Chrome or Chromium.
 
 ## Without a connection
 `/app.js` registers the service worker `/worker.js`. It steps in only when a page cannot be opened, or when the web server answers 502 or 504 because Search is not running, and shows `/offline` instead.

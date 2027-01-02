@@ -85,6 +85,9 @@ main:has(> .first) { padding: 0; }
   .gather.moves .found :nth-child(10) { --from: -75.1px, -19.7px; animation-delay: 1.10s; animation-duration: 0.78s; }
   .look .lens { animation: look-lens 3.6s cubic-bezier(.45, 0, .3, 1) .2s backwards; }
   .look .eye { animation: look-eye 3.6s cubic-bezier(.45, 0, .3, 1) .2s backwards; }
+  /* Twelve rounds take almost a minute. After a minute, app.js takes the outlines away. */
+  .outlines > div { animation: seek 4.8s cubic-bezier(.45, 0, .3, 1) 12; }
+  .outlines i { animation: seen 4.8s 12; } .outlines li:nth-child(2) i { animation-delay: 1.35s; } .outlines li:nth-child(3) i { animation-delay: 2.7s; }
 }
 @keyframes gather-lens {
   from { transform: translate(-388px, 18px); opacity: 0; animation-timing-function: cubic-bezier(.35, .1, .25, 1); }
@@ -261,4 +264,17 @@ footer { padding-block: var(--gc-space-5); border-block-start: 1px solid var(--g
   .introduction .actions .primary { flex: 0 1 auto; }
   .introduction > svg { mask-image: linear-gradient(to right, transparent, #000 11%); }
 }
+/* While Search looks: the outlines of the results, and the lens that goes over them. */
+.sky.looking { padding-block-end: calc(var(--edge) + 4.125rem); }
+.sky.looking.high > .horizon { block-size: max(var(--edge), 13vw); }
+.sky.looking > :is(.gather, .look), .sky.looking > .wide > :is(h1, p), .sky.looking .joined { display: none; }
+.outlines { --outline: color-mix(in srgb, var(--gc-brand) 15%, var(--gc-canvas)); --outline-lit: color-mix(in srgb, var(--gc-brand) 42%, var(--gc-canvas)); position: relative; overflow: clip; margin-block-start: 3.25rem !important; }
+.outlines i { display: block; inline-size: 92%; block-size: .6875rem; margin-block-start: .6875rem; border-radius: 1rem; background: var(--outline); }
+.outlines .h { inline-size: 74%; block-size: 1.125rem; margin: 0; } .outlines .a { inline-size: 46%; } .outlines .t + .t { inline-size: 62%; } .outlines .s { inline-size: 5.5rem; block-size: 1.625rem; margin-block-start: .875rem; }
+.outlines li:nth-child(2) .h { inline-size: 62%; } .outlines li:nth-child(2) .a { inline-size: 52%; } .outlines li:nth-child(2) .t + .t { inline-size: 74%; }
+.outlines > div { position: absolute; inset: 0; translate: 64% 4%; pointer-events: none; }
+.seeking { display: block; inline-size: 5.75rem; } .seeking .rim { fill: color-mix(in srgb, var(--glass-lit) 38%, transparent); stroke-width: 6; } .seeking .handle { stroke-width: 10; } .seeking .shine { stroke-width: 4; }
+@keyframes seek { 0%, 100% { translate: 0 1%; } 20% { translate: 62% 4%; } 30% { translate: 60% 34%; } 50% { translate: 0 38%; } 60% { translate: 2% 67%; } 80% { translate: 62% 71%; } }
+@keyframes seen { 0%, 34%, 100% { background: var(--outline); } 10%, 20% { background: var(--outline-lit); } }
+
 @media (forced-colors: active) { .welcome > svg, .sky > svg { display: none; } .sky:is(.gathered, .nothing) { padding-block-end: calc(var(--edge) + 1rem); } fieldset label:has(:checked) { outline: 2px solid Highlight; } }
