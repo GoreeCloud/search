@@ -4,12 +4,12 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.10 |
+| Internal document revision | rev.11 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2026-12-26T12:17:13Z |
+| Last edited | 2027-01-02T08:33:44+00:00 |
 | Format | UTF-8 Markdown |
 
-`gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and needs no script.
+`gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and works with scripts turned off.
 
 ## How access works
 1. A web server in front receives every request over HTTPS and asks the sign-in service about it. Without a valid sign-in, Search only shows its page with the sign-in button.
@@ -37,7 +37,7 @@ search.example.org {
         request_header -X-GoreeCloud-*
         @open {
             method GET
-            path /icon.svg /favicon.ico /apple-touch-icon.png /icon-192.png /icon-512.png /icon-maskable.png /manifest.webmanifest /tokens.css /search.css /opensearch.xml
+            path /icon.svg /favicon.ico /apple-touch-icon.png /icon-192.png /icon-512.png /icon-maskable.png /manifest.webmanifest /tokens.css /search.css /opensearch.xml /app.js /worker.js /offline
         }
         handle @open {
             reverse_proxy unix//run/search/search.sock
@@ -69,6 +69,22 @@ gc-search site person move alex --account NEW-IDENTIFIER
 
 ## On the home screen
 A browser can add Search to the home screen of a phone or computer. The page names its icons in `/manifest.webmanifest`: one for Android, one that Android may cut into any shape, and `/apple-touch-icon.png` for iPhones. Devices fetch these files without signing in, so the gateway has to let the paths in `@open` through. With older rules everything else still works, and the device draws an icon of its own.
+
+Search then opens in a window of its own.
+
+## Without a connection
+`/app.js` registers the service worker `/worker.js`. It steps in only when a page cannot be opened, or when the web server answers 502 or 504 because Search is not running, and shows `/offline` instead.
+
+- **What the device keeps:** the offline page, two style files, `app.js` and the icon. They are the same for everybody and hold nothing private, so signing out has nothing to remove. Each is checked against the checksum in the worker.
+- **A search** keeps its words in the box and "Only my pages" chosen. The words are in the open page only and are stored nowhere.
+- **Other pages** try again by themselves, at first after a second and in the end once a minute. A search or a change is never repeated by itself.
+- **Forms of other websites** never pass through the worker, so it cannot make them look like our own. Neither do addresses below `/sign-in/`.
+- **Updates:** a changed file makes a new version. It replaces the old one only when all of its files have arrived.
+- **Taking it back:** start the page with `--withdraw-offline`. Each device then deletes what it kept the next time it opens Search. In a container, add the line to `command`.
+
+`/app.js`, `/worker.js` and `/offline` are asked for without signing in, so the web server has to let them through. With older rules, nothing is kept and everything else works.
+
+`scripts/check-offline.py` tries all of this in Chrome or Chromium.
 
 ## Other apps and browsers
 GoreeCloud Launcher, browsers and other apps can open a search by its address. **This address stays as it is:**
@@ -110,18 +126,18 @@ The first visit leads to an introduction of two or three steps. "Skip", "Close t
 A search opened with `?q=` comes first; the introduction then waits for the next visit without words. What an account has seen is in `~/.local/state/goreecloud/search/seen.json`: its identifier and up to three fixed names. If that file cannot be used, nothing is shown and searching goes on.
 
 ## Animations
-Above the results, a lens gathers stars and joins them; when nothing is found, it looks around. The drawings are `gathered.svg` and `nothing.svg`, and the last blocks for them in `search.css` move them.
+Above the results, a lens gathers stars and joins them; when nothing is found, it looks around. Without a connection, the two ends of a broken thread reach for each other. The drawings are `gathered.svg`, `nothing.svg` and `apart.svg`, and one block in `search.css` moves them.
 
-- What the style file says outside `prefers-reduced-motion: no-preference` is the finished picture. Every animation starts away from it and ends in it, so without animations nothing is missing.
-- Going back to a list opens the page again, and the animation plays again. Without a script, the page cannot know that it was seen before.
+- What the style file says outside `prefers-reduced-motion: no-preference` is the finished picture. Every animation ends in it, so without animations nothing is missing.
+- Going back to a list opens the page again, and the animation plays again. The page does not keep track of what was seen before.
 
 ## Rules
-- Text from websites is shown as text. The page allows no script, no frames and no content from elsewhere.
+- Text from websites is shown as text. The page allows one script, its own `app.js`, and no frames or content from elsewhere.
 - Words travel in the body of a request. `https://search.example.org/?q=words` also works, so that another application can open a search. The page then moves on to an address without the words. If the sign-in has expired, the sign-in service sees that address too.
 - A search or a change that another website sends is refused.
 - "Only my pages" sends nothing to the web search service.
 - Each person has 300 requests and 30 searches in a minute.
-- Search keeps no history of searches, no log of requests and nothing in the browser. Names of opened websites are counted only for people who turned that on.
+- Search keeps no history of searches, no log of requests, and in the browser only [files that are the same for everybody](#without-a-connection). Names of opened websites are counted only for people who turned that on.
 - Results have an address of their own that only this person can open, for an hour at most. Going back to them therefore works and does not search again. They are kept in memory only, 200 at most, and are gone when the page restarts, when the person gets other permissions, or when somebody changes the list of websites.
 - The same search by the same person within ten minutes does not ask the web again, if every engine answered the first time.
 

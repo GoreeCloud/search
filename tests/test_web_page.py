@@ -39,7 +39,8 @@ VOID = {"meta", "link", "img", "input", "br"}
 OUR_DRAWINGS = {("0 0 800 760", None, "true"), ("0 0 24 24", "glyph", "true"),
                 (None, "stars-above", "true"), ("0 0 1600 100", "horizon", "true"),
                 ("0 0 1600 360", "horizon", "true"), ("0 0 390 110", "gather", "true"),
-                ("0 0 390 110", "gather moves", "true"), ("0 0 390 236", "look", "true")}
+                ("0 0 390 110", "gather moves", "true"), ("0 0 390 236", "look", "true"),
+                ("0 0 390 236", "apart", "true")}
 
 
 class Outline(HTMLParser):
@@ -58,7 +59,10 @@ class Outline(HTMLParser):
         names = [name for name, _ in attrs]
         if len(set(names)) != len(names):
             self.wrong.append(f"repeated attribute in {tag}")
-        if tag in ("script", "iframe", "object", "embed", "style", "base") or (
+        if tag == "script" and not (names == ["src", "defer"] and re.fullmatch(
+                r"/app\.js\?v=[0-9a-f]{12}", dict(attrs)["src"])):
+            self.wrong.append(tag)
+        if tag in ("iframe", "object", "embed", "style", "base") or (
                 tag == "svg" and (dict(attrs).get("viewbox"), dict(attrs).get("class"),
                                   dict(attrs).get("aria-hidden")) not in OUR_DRAWINGS):
             self.wrong.append(tag)
@@ -114,7 +118,9 @@ class PageCase(unittest.TestCase):
             reply = self.page.reply(Request("GET", self.moved, given, lambda: b""))
         self.assertIn("form-action 'self' https://auth.example.com",
                       reply.headers["Content-Security-Policy"])
-        self.assertNotIn("script-src", reply.headers["Content-Security-Policy"])
+        self.assertIn("script-src https://search.example.com/app.js; "
+                      "worker-src https://search.example.com/worker.js; ",
+                      reply.headers["Content-Security-Policy"])
         if "html" in reply.headers["Content-Type"]:
             self.outline = Outline(reply.content)
             self.assertEqual(self.outline.wrong, [])
@@ -511,9 +517,9 @@ class AnimationTests(PageCase):
         start = styles.index("@media (prefers-reduced-motion: no-preference) {")
         end = styles.index("\n}\n", start)
         outside = styles[:start] + styles[end:]
-        self.assertRegex(styles[start:end], r"animation: gather-lens")
+        self.assertRegex(styles[start:end], r"animation: gather-lens(?s:.*)animation: reach-right")
         self.assertNotRegex(outside, r"animation(-name)?\s*:|transition\s*:")
-        # Every animation starts away from the finished picture and ends in it, once.
+        # Every animation ends in the finished picture, after one or two turns.
         self.assertNotRegex(styles, r"infinite|forwards|\bboth\b|(?m:^\s*(to|100%)\s*\{)")
 
 

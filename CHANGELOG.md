@@ -4,10 +4,19 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.36 |
+| Internal document revision | rev.37 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-01T10:27:35+00:00 |
+| Last edited | 2027-01-02T08:33:44+00:00 |
 | Format | UTF-8 Markdown |
+
+## 2027-01-02 — installable, and open without a connection (unreleased)
+Search can be installed in a window of its own. Without a connection, or while the server is away, a page of Search says so instead of the error page of the browser. The words of a search stay in the box, and "Only my pages" stays chosen, so a later try sends no words to the web that were not meant for it. Other pages open by themselves when Search can be reached again. Searches and changes are never repeated by themselves.
+
+- The device keeps five files of Search that are the same for everybody. It keeps no words, results, saved pages or accounts.
+- The page now has one small script. The rules for scripts name this file and allow nothing else, and everything works with scripts turned off.
+- The offline page has a drawing of its own: the thread between the lens and the cloud of stars has come apart. Its ends reach for each other twice, then rest.
+- A new version is taken over completely or not at all. `--withdraw-offline` takes a faulty one off every device.
+- **This needs three more paths in the web server; see `docs/WEB-PAGE.md`.** With older rules, everything else works as before.
 
 ## 2027-01-01 — automatic website refresh tests (unreleased)
 
