@@ -82,12 +82,16 @@ def main() -> int:
                            "computer": {"viewport": {"width": 1280, "height": 860}}}.items():
             page = visit(**kind)
             page.fill("#q", f"river {name}")
+            check(f"{name}: the empty live region is outside the busy content", page.evaluate(
+                """[document.getElementById("search-waiting").textContent,
+                document.getElementById("search-waiting").closest("#content")]""") == ["", None])
             pretend(page)
             page.wait_for_timeout(700)
             check(f"{name}: three outlines, and a screen reader hears that it searches", page.evaluate(
                 """[document.querySelectorAll(".outlines li").length, document.querySelector(".outlines").ariaHidden,
-                document.querySelector("[role=status]").textContent, document.getElementById("content").ariaBusy]""")
-                == [3, "true", "Searching", "true"])
+                document.getElementById("search-waiting").textContent, document.getElementById("content").ariaBusy,
+                document.getElementById("search-waiting").closest("[aria-busy=true]")]""")
+                == [3, "true", "Searching", "true", None])
             check(f"{name}: the words stay", page.input_value("#q") == f"river {name}")
             check(f"{name}: nothing is wider than the screen", page.evaluate(
                 "document.documentElement.scrollWidth <= innerWidth"))
@@ -108,7 +112,8 @@ def main() -> int:
             page.go_back()
             check(f"{name}: going back leads to the page as it was",
                   page.inner_text("h1") == "What are you looking for?"
-                  and not page.locator(".outlines").count())
+                  and not page.locator(".outlines").count()
+                  and page.locator("#search-waiting").inner_text() == "")
             page.context.close()
 
         page = visit(viewport={"width": 390, "height": 844}, reduced_motion="reduce")

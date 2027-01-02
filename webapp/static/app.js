@@ -25,6 +25,13 @@ if (sky && list) {
     for (const [key, value] of Object.entries(given)) part.setAttribute(key, value);
     return part;
   };
+  // A live region has to exist before its words change, and must not be inside
+  // the busy region whose updates a screen reader may otherwise hold back.
+  const said = document.createElement("p");
+  said.id = "search-waiting";
+  said.className = "hidden";
+  said.setAttribute("role", "status");
+  main.before(said);
   let before = null, wait = 0;
   // Going back leads to the page as it was, not to outlines.
   const restore = () => {
@@ -33,11 +40,12 @@ if (sky && list) {
     sky.className = before.sky;
     list.replaceChildren(...before.list);
     main.removeAttribute("aria-busy");
+    said.textContent = "";
     before = null;
   };
   const look = () => {
     before = { sky: sky.className, list: [...list.childNodes] };
-    const results = document.createElement("ol"), said = document.createElement("p"), lens = svg("svg", { viewBox: "0 0 92 92", class: "seeking" });
+    const results = document.createElement("ol"), lens = svg("svg", { viewBox: "0 0 92 92", class: "seeking" });
     for (let number = 0; number < 3; number++) {
       const item = document.createElement("li");
       item.append(...["h", "a", "t", "t", "s"].map((kind) => Object.assign(document.createElement("i"), { className: kind })));
@@ -49,12 +57,10 @@ if (sky && list) {
     results.append(path);
     results.className = "results outlines";
     results.setAttribute("aria-hidden", "true");
-    said.className = "hidden";
-    said.setAttribute("role", "status");
     // The clouds of the first page are higher than those above the results.
     sky.className = `sky looking${sky.classList.contains("first") ? " high" : ""}`;
     main.setAttribute("aria-busy", "true");
-    list.replaceChildren(said, results);
+    list.replaceChildren(results);
     said.textContent = "Searching";
     scrollTo(0, 0);
     // Nobody waits for ever, for example after the browser was told to stop.

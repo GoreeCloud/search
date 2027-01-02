@@ -4,13 +4,13 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.38 |
+| Internal document revision | rev.39 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:58:59+00:00 |
+| Last edited | 2027-01-02T14:01:48+00:00 |
 | Format | UTF-8 Markdown |
 
 ## 2027-01-02 — outlines while Search looks (unreleased)
-While the server looks for results, the page shows their outlines, and the lens of Search goes over them. Before, it stood still until the results came. The words stay in the box, a quick answer shows no outlines, and going back leads to the page as it was. Without scripts, everything works as before.
+While the server looks for results, the page shows their outlines, and the lens of Search goes over them. Before, it stood still until the results came. The words stay in the box, a quick answer shows no outlines, and going back leads to the page as it was. Without scripts, everything works as before. The waiting announcement lives outside the busy content and is cleared when the original view returns.
 
 ## 2027-01-02 — installable, and open without a connection (unreleased)
 Search can be installed in a window of its own. Without a connection, or while the server is away, a page of Search says so instead of the error page of the browser. The words of a search stay in the box, and "Only my pages" stays chosen, so a later try sends no words to the web that were not meant for it. Other pages open by themselves when Search can be reached again. Searches and changes are never repeated by themselves.
