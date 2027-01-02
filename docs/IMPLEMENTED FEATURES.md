@@ -6,7 +6,7 @@
 | Status | Active development candidate; not released |
 | Internal document revision | rev.23 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:20:00+00:00 |
+| Last edited | 2027-01-02T08:33:44+00:00 |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released. The founder uses development versions.
@@ -31,7 +31,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Web page | Search and saved pages in any browser, light and dark. Works with scripts turned off. Needs a web server in front that checks the sign-in; own list of people and collections. |
 | Web page in a container | Docker Compose, without privileges or ports. CI builds the image and checks that the page answers. |
 | Sign-in page of its own | Icon, artwork and one button, light and dark. People who are signed in skip it. |
-| Animations of its own | The lens gathers stars above the first list of results, and looks around when nothing is found. Made with styles, plays once when the page opens, holds nothing back, and stands still for people who want less movement. Looked at in Chromium only. |
+| Animations of its own | The lens gathers stars above the first list of results, and looks around when nothing is found. Without a connection, a broken thread tries to join. Made with styles, plays when the page opens and then rests, holds nothing back, and stands still for people who want less movement. Looked at in Chromium only. |
 | Installable, with an offline page | Opens in a window of its own. Without a connection, a page of Search keeps the words of a search. Tested in Chrome 159 and Firefox 153 on Linux with invented data, including a withdrawal; updates and an incomplete version in Chrome only. Safari, phones and a real installation are not tested. |
 | Searches from other apps | `/search?q=WORDS` and a description for browsers. |
 | Websites opened often | Added by themselves for people who turn it on; names and days only. Tested with invented websites. Whether a name is sensitive is a judgment by lists and can miss some. |

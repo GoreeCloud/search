@@ -39,7 +39,8 @@ VOID = {"meta", "link", "img", "input", "br"}
 OUR_DRAWINGS = {("0 0 800 760", None, "true"), ("0 0 24 24", "glyph", "true"),
                 (None, "stars-above", "true"), ("0 0 1600 100", "horizon", "true"),
                 ("0 0 1600 360", "horizon", "true"), ("0 0 390 110", "gather", "true"),
-                ("0 0 390 110", "gather moves", "true"), ("0 0 390 236", "look", "true")}
+                ("0 0 390 110", "gather moves", "true"), ("0 0 390 236", "look", "true"),
+                ("0 0 390 236", "apart", "true")}
 
 
 class Outline(HTMLParser):
@@ -516,9 +517,9 @@ class AnimationTests(PageCase):
         start = styles.index("@media (prefers-reduced-motion: no-preference) {")
         end = styles.index("\n}\n", start)
         outside = styles[:start] + styles[end:]
-        self.assertRegex(styles[start:end], r"animation: gather-lens")
+        self.assertRegex(styles[start:end], r"animation: gather-lens(?s:.*)animation: reach-right")
         self.assertNotRegex(outside, r"animation(-name)?\s*:|transition\s*:")
-        # Every animation starts away from the finished picture and ends in it, once.
+        # Every animation ends in the finished picture, after one or two turns.
         self.assertNotRegex(styles, r"infinite|forwards|\bboth\b|(?m:^\s*(to|100%)\s*\{)")
 
 

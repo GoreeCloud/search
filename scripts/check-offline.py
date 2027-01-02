@@ -116,6 +116,7 @@ def main() -> int:
             f"--host-resolver-rules=MAP * 127.0.0.1:{gateway.server_port}"])
         context = browser.new_context(viewport={"width": 390, "height": 844})
         page = context.new_page()
+        devices = context.new_cdp_session(page)
         problems: list[str] = []
         page.on("console", lambda note: problems.append(note.text) if "Content Security" in note.text
                 or "Refused" in note.text else None)
@@ -135,6 +136,11 @@ def main() -> int:
             if waiting:  # It opens by itself now.
                 page.wait_for_selector("#again", state="detached")
                 page.wait_for_load_state()
+
+        def looks_right() -> bool:
+            return page.evaluate("""document.querySelector("header img").naturalWidth > 0
+                && getComputedStyle(document.querySelector("header")).height === "64px"
+                && getComputedStyle(document.querySelector("svg.apart .thread")).fill === "none" """)
 
         def sent() -> tuple[str, str, str, str]:
             return [seen for seen in gateway.seen if seen[0] == "POST"][-1]
@@ -205,7 +211,9 @@ def main() -> int:
               and sent()[2:] == ("q=private+words&where=own", "same-origin"))
 
         no_connection(True)
+        devices.send("Network.clearBrowserCache")
         page.goto(SEARCH + "/search?q=from+launcher")
+        check("offline, icon and styles come from the device", looks_right())
         check("a search from another app keeps its words", page.input_value("#q") == "from launcher")
         page.goto(SEARCH + "/help")
         check("another page", "opens by itself" in page.inner_text("main"))
@@ -225,8 +233,10 @@ def main() -> int:
         check("and is not repeated", not any("kept.example" in seen[2] for seen in gateway.seen))
 
         gateway.down = True
+        devices.send("Network.clearBrowserCache")  # Otherwise the browser helps out.
         page.goto(SEARCH + "/help")
         check("when only Search is down", heading() == "Search does not answer")
+        check("with its icon and styles", looks_right())
         picture("silent")
         gateway.down = False
         page.wait_for_selector("#again", state="detached")

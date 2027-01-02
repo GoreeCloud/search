@@ -65,6 +65,7 @@ class OfflineTests(PageCase):
                 outline = Outline(shown.replace("%ADDRESS%", "/x").encode())
                 self.assertEqual(outline.wrong, [], about)
                 self.assertEqual(len(outline.all("h1")), 1)
+                self.assertIn("apart", [svg["class"] for svg in outline.all("svg")])
                 hidden = {field["name"]: field["value"] for field in outline.all("input")
                           if field["type"] == "hidden"}
                 self.assertEqual(hidden, {"where": "own"} if "own" in about else {})

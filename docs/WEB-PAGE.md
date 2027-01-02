@@ -6,7 +6,7 @@
 | Status | Active development candidate; not released |
 | Internal document revision | rev.11 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:20:00+00:00 |
+| Last edited | 2027-01-02T08:33:44+00:00 |
 | Format | UTF-8 Markdown |
 
 `gc-search site` serves a page where people search the web and their own saved pages from any browser after signing in. It uses the design values of GoreeCloud UI, follows the light or dark setting of the device, and works with scripts turned off.
@@ -126,9 +126,9 @@ The first visit leads to an introduction of two or three steps. "Skip", "Close t
 A search opened with `?q=` comes first; the introduction then waits for the next visit without words. What an account has seen is in `~/.local/state/goreecloud/search/seen.json`: its identifier and up to three fixed names. If that file cannot be used, nothing is shown and searching goes on.
 
 ## Animations
-Above the results, a lens gathers stars and joins them; when nothing is found, it looks around. The drawings are `gathered.svg` and `nothing.svg`, and the last blocks for them in `search.css` move them.
+Above the results, a lens gathers stars and joins them; when nothing is found, it looks around. Without a connection, the two ends of a broken thread reach for each other. The drawings are `gathered.svg`, `nothing.svg` and `apart.svg`, and one block in `search.css` moves them.
 
-- What the style file says outside `prefers-reduced-motion: no-preference` is the finished picture. Every animation starts away from it and ends in it, so without animations nothing is missing.
+- What the style file says outside `prefers-reduced-motion: no-preference` is the finished picture. Every animation ends in it, so without animations nothing is missing.
 - Going back to a list opens the page again, and the animation plays again. The page does not keep track of what was seen before.
 
 ## Rules
