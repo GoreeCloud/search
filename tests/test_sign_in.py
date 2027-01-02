@@ -33,7 +33,7 @@ class SignInTests(SignInCase):
         self.assertIn("Search the web and the pages you keep.", self.text)
         reply = self.visit("/")
         self.assertIn(b"<svg", reply.content)
-        self.assertNotIn(b"<script", reply.content)
+        self.assertEqual(reply.content.count(b"<script"), 1)  # See Outline.
         self.assertNotRegex(reply.content, rb"<(form|input)|style=|https?://(?!www.w3.org/)")
         self.assertIn("default-src 'none'", reply.headers["Content-Security-Policy"])
         self.assertEqual(reply.headers["Cache-Control"], "no-store")
@@ -55,7 +55,8 @@ class SignInTests(SignInCase):
             self.assertEqual(self.button(target), "/", target[:40])
         hostile = '/?q="><script>alert(1)</script>'
         self.assertEqual(self.button(hostile), hostile)
-        self.assertNotIn(b"<script", self.visit(hostile).content)
+        self.assertEqual(self.visit(hostile).content.count(b"<script"), 1)  # See Outline.
+        self.assertNotIn(b"<script>", self.visit(hostile).content)
 
     def test_only_the_page_and_its_files_without_signing_in(self):
         for name, kind in (("icon.svg", "image/svg+xml"), ("tokens.css", "text/css"),
@@ -98,6 +99,7 @@ class SignInTests(SignInCase):
         self.assertEqual(size("/apple-touch-icon.png"), "180x180")
         manifest = json.loads(self.visit("/manifest.webmanifest").content)
         self.assertEqual((manifest["start_url"], manifest["scope"]), ("/", "/"))
+        self.assertEqual(manifest["display"], "standalone")  # A window of its own.
         self.assertEqual({icon["purpose"] for icon in manifest["icons"]}, {"any", "maskable"})
         for icon in manifest["icons"]:
             self.assertEqual(size(icon["src"]), icon["sizes"])

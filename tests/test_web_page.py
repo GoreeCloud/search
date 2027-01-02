@@ -58,7 +58,10 @@ class Outline(HTMLParser):
         names = [name for name, _ in attrs]
         if len(set(names)) != len(names):
             self.wrong.append(f"repeated attribute in {tag}")
-        if tag in ("script", "iframe", "object", "embed", "style", "base") or (
+        if tag == "script" and not (names == ["src", "defer"] and re.fullmatch(
+                r"/app\.js\?v=[0-9a-f]{12}", dict(attrs)["src"])):
+            self.wrong.append(tag)
+        if tag in ("iframe", "object", "embed", "style", "base") or (
                 tag == "svg" and (dict(attrs).get("viewbox"), dict(attrs).get("class"),
                                   dict(attrs).get("aria-hidden")) not in OUR_DRAWINGS):
             self.wrong.append(tag)
@@ -114,7 +117,9 @@ class PageCase(unittest.TestCase):
             reply = self.page.reply(Request("GET", self.moved, given, lambda: b""))
         self.assertIn("form-action 'self' https://auth.example.com",
                       reply.headers["Content-Security-Policy"])
-        self.assertNotIn("script-src", reply.headers["Content-Security-Policy"])
+        self.assertIn("script-src https://search.example.com/app.js; "
+                      "worker-src https://search.example.com/worker.js; ",
+                      reply.headers["Content-Security-Policy"])
         if "html" in reply.headers["Content-Type"]:
             self.outline = Outline(reply.content)
             self.assertEqual(self.outline.wrong, [])

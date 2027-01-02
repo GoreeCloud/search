@@ -1,7 +1,8 @@
 """Write the pages. Everything that varies is escaped here, and only here.
 
 Titles, excerpts, addresses and page text come from websites. They are put in
-as text, never as markup, and the pages allow no script at all.
+as text, never as markup. The only script is ``app.js``, which is the same for
+everybody; the pages allow no other and work without it.
 """
 from __future__ import annotations
 
@@ -36,8 +37,10 @@ def _current(name: str) -> str:
     return f"/{name}?v={sha256(_STATIC.joinpath(name).read_bytes()).hexdigest()[:12]}"
 
 
-STYLES = {_current(name): f"/{name}" for name in ("tokens.css", "search.css")}
-_LINKED = "\n".join(f'<link rel="stylesheet" href="{address}">' for address in STYLES)
+FILES = {_current(name): f"/{name}" for name in ("tokens.css", "search.css", "app.js")}
+_LINKED = "\n".join(f'<script src="{address}" defer></script>' if file.endswith(".js")
+                    else f'<link rel="stylesheet" href="{address}">'
+                    for address, file in FILES.items())
 _FRAME = Template("""<!doctype html>
 <html lang="en" data-gc-theme="auto">
 <head>
@@ -173,10 +176,10 @@ def sign_in(address: str, *, searching: bool) -> bytes:
                                lead=lead, address=_text(address)).encode("utf-8")
 
 
-def _form(query: str, where: str, person: Person, service: str | None, *,
-          focus: bool = False) -> str:
-    choice = ""
-    if service and person.web and person.readable:
+def _form(query: str, where: str, person: Person | None, service: str | None, *,
+          focus: bool = False, more: str = "") -> str:
+    choice = more
+    if service and person and person.web and person.readable:
         def option(value: str, label: str) -> str:
             checked = " checked" if value == where else ""
             return (f'<label><input type="radio" name="where" value="{value}"{checked}>'
@@ -571,3 +574,27 @@ def problem(heading: str, message: str, person: Person | None = None) -> bytes:
         f'<p><a href="{SIGN_OUT}">Sign out and use another account</a></p>')
     return _page(heading, f'<p class="note bad" role="alert">{_text(message)}</p>{back}', person,
                  top=f"<h1>{_text(heading)}</h1>")
+
+
+def offline() -> bytes:
+    """What a device shows when Search cannot be reached. The same for everybody.
+
+    ``worker.js`` keeps the parts between ``if`` and ``end`` that apply, and puts in what
+    was looked for, or the address that did not open. Parts are never inside each other.
+    """
+    def when(name: str, text: str) -> str:
+        return f"<!--if {name}-->{text}<!--end-->"
+
+    own = f'<input type="hidden" name="where" value="{OWN}">'
+    before, after = _form("%WORDS%", EVERYTHING, None, None, more="\0").split("\0")
+    return _page("Not connected", "", None, top="".join((
+        when("offline", "<h1>You are offline</h1>"),
+        when("silent", "<h1>Search does not answer</h1>"
+             "<p>Your connection may be interrupted, or the server is starting again.</p>"),
+        when("search", "<p>Your words are still here. Search again when you are connected.</p>"
+             + before), when("own", own), when("search", after),
+        when("own", '<p class="soft">This looks in your own pages only.</p>'),
+        when("page", "<p>This page opens by itself when Search can be reached again.</p>"
+             '<p><a class="button primary" id="again" href="%ADDRESS%">Try again</a></p>'),
+        when("change", "<p>What you just did may not have been saved. Look again when you are "
+             'connected.</p><p><a class="button primary" href="/">Back to the search</a></p>'))))

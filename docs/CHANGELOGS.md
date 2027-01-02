@@ -4,15 +4,16 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.25 |
+| Internal document revision | rev.26 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-01T10:27:35+00:00 |
+| Last edited | 2027-01-02T08:20:00+00:00 |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.
 
 | Date | Change |
 | --- | --- |
+| 2027-01-02 | Search can be installed and shows a page of its own without a connection. |
 | 2027-01-01 | Test automatic website refresh at the seven-day boundary with a controlled clock. |
 | 2026-12-26 | The container starts from a newer Python image and no longer contains the package installer. |
 | 2026-12-26 | Animations of its own: the lens gathers stars above the results, and looks around when nothing is found. |

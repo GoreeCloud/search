@@ -15,10 +15,11 @@ Use CPython 3.12 or 3.13 on Linux x86_64 with both hash-locked requirement files
 - `library/` never uses the network. Keep each collection in its own file, and change pages and index in one transaction.
 - Send a query to another computer only through `transports/provider.py`, and only for `gc-search web`, `/v1/web/search`, the web page and `benchmarks/coverage.py ask`. Nothing else may.
 - Get the web search service from `cli.web.web_search`, so that refusing engines are spared, and never ask an engine only to see whether it answers.
-- Write HTML only in `webapp/pages.py` and pass everything that varies through `_text` or `escape`. Never add script. Never give the web page a network address.
+- Write HTML only in `webapp/pages.py` and pass everything that varies through `_text` or `escape`. The only scripts are `app.js` and the service worker `worker.js`, which are the same for everybody. Never add another, never loosen the rules for scripts, and keep everything working without them. Never give the web page a network address.
 - `/search?q=WORDS` is opened by GoreeCloud Launcher and browsers. Never change or remove it; `tests/test_sign_in.py` pins it.
 - The page before signing in is the only one for strangers. It may lead only to addresses of Search itself, and never shows words that came with the address.
 - `webapp/habits.py` keeps names of websites and days, only for people who turned it on. Never add addresses, times or words. Pass every name through `webapp/unsuitable.py` first, and change that list together with `names.js` of the Firefox add-on.
+- `webapp/static/worker.js` keeps only the files in `webapp/offline.py`. Never let a device keep words, results, saved pages, accounts or sign-in pages, never repeat a search or a change by itself, and never pass on a form of another website. Run `scripts/check-offline.py` after a change.
 - `webapp/seen.py` holds only names from its fixed list, and a problem with it must never stop anybody from searching.
 - `deploy/` is for the web page only. Keep the base image fixed by digest and never add a port, a privilege or another folder.
 - What listens never crawls: it only writes to `crawls/queue.py`. Every change on the web page needs a form that this page has sent. Every crawl in the background holds the lock of `cli/background.py`.

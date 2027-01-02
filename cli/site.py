@@ -61,6 +61,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--address", required=True, metavar="URL",
                              help="where people open the page")
         command.add_argument("--sign-in", metavar="URL", help="where people sign in")
+        command.add_argument("--withdraw-offline", action="store_true",
+                             help="take what devices keep for use without a connection off them "
+                                  "again, if that part is faulty")
     commands.add_parser("off", help="Stop serving in the background.")
     person = commands.add_parser("person", help="Choose who may use the page.").add_subparsers(
         dest="action", required=True)
@@ -95,7 +98,7 @@ def _run(people: People, options: argparse.Namespace) -> int:
     page = WebPage(Library(Path(settings.collections).expanduser()), people, options.address,
                    web=web_search(settings), sign_in=options.sign_in,
                    crawls=jobs.queue(), crawls_are_on=jobs.are_on, seen=_seen(),
-                   habits=_habits())
+                   habits=_habits(), offline_is_withdrawn=options.withdraw_offline)
     with Server(page, options.socket.expanduser()) as server:
         # Only take a note: an exception raised in a handler can get lost.
         previous = {number: signal.signal(number, lambda number, frame: asked.append(number))
@@ -113,6 +116,8 @@ def _turn_on(options: argparse.Namespace) -> None:
     given = [f"--socket={options.socket.expanduser().absolute()}", f"--address={options.address}"]
     if options.sign_in:
         given.append(f"--sign-in={options.sign_in}")
+    if options.withdraw_offline:
+        given.append("--withdraw-offline")
     # Quoting for a shell and for systemd differ, so only plain values are taken.
     if any(not re.fullmatch(r"[A-Za-z0-9_./:=@+-]+", part) or shlex.quote(part) != part
            for part in given):

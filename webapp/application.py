@@ -25,7 +25,7 @@ from library.store import Library, LibraryError
 from serving.http import Refused, Reply, Request
 from serving.limits import Rate
 from serving.recent import Recent
-from webapp import pages
+from webapp import offline, pages
 from webapp.habits import Habits
 from webapp.people import People, PeopleError, Person
 from webapp.seen import INTRODUCTION, RESULTS, WEBSITES, Seen
@@ -55,7 +55,9 @@ _FILES = {"/icon.svg": "image/svg+xml",
           "/manifest.webmanifest": "application/manifest+json; charset=utf-8",
           "/opensearch.xml": "application/opensearchdescription+xml; charset=utf-8",
           "/tokens.css": "text/css; charset=utf-8",
-          "/search.css": "text/css; charset=utf-8"}
+          "/search.css": "text/css; charset=utf-8",
+          "/app.js": "text/javascript; charset=utf-8"}
+_WORKER = "/worker.js"
 _WEBSITE = re.compile(r"/websites/([1-9][0-9]{0,17})")
 _ACTION = re.compile(r"/websites/(add|read|stop|remove)")
 _RESULTS = re.compile(r"/results/([A-Za-z0-9_-]{22})")
@@ -92,11 +94,13 @@ class WebPage:
                  crawls: Queue | None = None,
                  crawls_are_on: Callable[[], bool] = lambda: True,
                  seen: Seen | None = None, habits: Habits | None = None,
+                 offline_is_withdrawn: bool = False,
                  clock: Callable[[], float] = time.monotonic) -> None:
         """``address`` is where people open the page; ``sign_in`` where they sign in.
 
         Without ``seen`` there is no introduction and there are no tips. Without
-        ``habits`` no website is ever added by itself.
+        ``habits`` no website is ever added by itself. ``offline_is_withdrawn`` takes what
+        devices keep for use without a connection off them again.
         """
         self._origin = _origin(address)
         self._library = library
@@ -106,6 +110,7 @@ class WebPage:
         self._crawls_are_on = crawls_are_on
         self._seen = seen
         self._habits = habits if crawls is not None else None
+        self._worker = offline.withdrawn() if offline_is_withdrawn else offline.worker()
         self._requests = Rate(REQUESTS_PER_MINUTE, clock)
         self._searches = Rate(SEARCHES_PER_MINUTE, clock)
         self._results: Recent[tuple[Person, Callable[..., bytes], tuple[str, ...]]] = Recent(
@@ -116,6 +121,7 @@ class WebPage:
         self._headers = {
             "Content-Security-Policy":
                 "default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; "
+                f"script-src {self._origin}/app.js; worker-src {self._origin}{_WORKER}; "
                 f"base-uri 'none'; frame-ancestors 'none'; form-action {targets}",
             "Cache-Control": "no-store", "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Resource-Policy": "same-origin",
@@ -127,9 +133,15 @@ class WebPage:
     def reply(self, request: Request) -> Reply:
         if request.headers.get("host", "").lower() != self._origin.partition("://")[2]:
             raise Refused(421, "wrong_host", "This page has another address.")
-        file = pages.STYLES.get(request.target, request.target)
-        if request.method == "GET" and file in _FILES:
-            return self._file(file)  # Also for the page before signing in.
+        file = pages.FILES.get(request.target, request.target)
+        if request.method == "GET":  # These also come before signing in.
+            if file in _FILES:
+                return self._file(file)
+            if file == _WORKER:
+                return self._for_offline(self._worker, "text/javascript; charset=utf-8")
+            if file == offline.PAGE_ADDRESS:
+                # Plain text: only the worker makes a page of it.
+                return self._for_offline(offline.PAGE, "text/plain; charset=utf-8")
         person = self._recognize(request)
         if isinstance(person, Reply):
             return person
@@ -176,6 +188,13 @@ class WebPage:
             content = content.replace(b"$address", self._origin.encode())
         return Reply(200, content, {**self._headers, "Content-Type": _FILES[path],
                                     "Cache-Control": "private, max-age=3600"})
+
+    def _for_offline(self, content: bytes, kind: str) -> Reply:
+        headers = {**self._headers, "Content-Type": kind, "Cache-Control": "no-cache"}
+        if kind.startswith("text/javascript"):  # The worker itself may only ask this server.
+            headers["Content-Security-Policy"] = (
+                "default-src 'none'; connect-src 'self'; frame-ancestors 'none'")
+        return Reply(200, content, headers)
 
     def _page(self, request: Request, person: Person, path: str, query: str) -> Reply:
         action = _ACTION.fullmatch(path) if person.websites and self._crawls else None
