@@ -6,7 +6,7 @@
 | Status | Active development candidate; not released |
 | Internal document revision | rev.38 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:31:18+00:00 |
+| Last edited | 2027-01-02T08:58:59+00:00 |
 | Format | UTF-8 Markdown |
 
 ## 2027-01-02 — outlines while Search looks (unreleased)
@@ -17,6 +17,7 @@ Search can be installed in a window of its own. Without a connection, or while t
 
 - The device keeps five files of Search that are the same for everybody. It keeps no words, results, saved pages or accounts.
 - The page now has one small script. The rules for scripts name this file and allow nothing else, and everything works with scripts turned off.
+- The offline page has a drawing of its own: the thread between the lens and the cloud of stars has come apart. Its ends reach for each other twice, then rest.
 - A new version is taken over completely or not at all. `--withdraw-offline` takes a faulty one off every device.
 - **This needs three more paths in the web server; see `docs/WEB-PAGE.md`.** With older rules, everything else works as before.
 

@@ -34,7 +34,8 @@ self.addEventListener("fetch", (event) => {
   if (address.origin !== location.origin || address.pathname.startsWith("/sign-in/")) return;
   if (request.mode !== "navigate") {
     if (request.method === "GET" && address.pathname + address.search in FILES) {
-      event.respondWith(fetch(request).catch(() => kept(request.url)));
+      event.respondWith(fetch(request).then((reply) => reply.ok ? reply : kept(request.url),
+        () => kept(request.url)));
     }
     return;
   }

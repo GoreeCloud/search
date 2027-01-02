@@ -6,7 +6,7 @@
 | Status | Active development candidate; not released |
 | Internal document revision | rev.27 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:31:18+00:00 |
+| Last edited | 2027-01-02T08:58:59+00:00 |
 | Format | UTF-8 Markdown |
 
 The root [CHANGELOG](../CHANGELOG.md) is the full record. There are no releases.

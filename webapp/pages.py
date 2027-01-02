@@ -152,6 +152,7 @@ what you look for.</p>
 """)
 _ARTWORK, _SKY, _START = map(_artwork, ("sign-in.svg", "sky.svg", "start.svg"))
 _GATHERED, _NOTHING = map(_artwork, ("gathered.svg", "nothing.svg"))
+_APART = _artwork("apart.svg")
 _WORDS, _KEPT, _QUOTED = map(_artwork, ("words.svg", "kept.svg", "quoted.svg"))
 _INTRODUCTION = Template(_FRAME.template[:_FRAME.template.index("<header>")] + """\
 <main class="welcome introduction" id="content" tabindex="-1">
@@ -587,7 +588,7 @@ def offline() -> bytes:
 
     own = f'<input type="hidden" name="where" value="{OWN}">'
     before, after = _form("%WORDS%", EVERYTHING, None, None, more="\0").split("\0")
-    return _page("Not connected", "", None, top="".join((
+    return _page("Not connected", "", None, sky=("apart", _APART), top="".join((
         when("offline", "<h1>You are offline</h1>"),
         when("silent", "<h1>Search does not answer</h1>"
              "<p>Your connection may be interrupted, or the server is starting again.</p>"),

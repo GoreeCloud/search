@@ -68,6 +68,20 @@ main:has(> .first) { padding: 0; }
 .gather .shine { stroke-width: 4; } .look .shine { stroke-width: 6; }
 .look .lens { transform-origin: 195px 104px; transform: rotate(8deg); }
 .look .eye { fill: var(--found); opacity: .5; } .look .loose { fill: var(--found); opacity: .55; }
+/* Without a connection: the thread between the lens and the cloud of stars has come apart. Its ends
+   reach for each other twice, then rest. What stands here is the finished picture. */
+.sky.apart { flex: 1; --edge: max(clamp(6rem, 18vh, 11rem), 14vw); padding-block: clamp(6rem, 15vh, 10rem) calc(var(--edge) + 14.5rem); }
+.sky.apart + .wide { display: none; }
+main:has(> .apart) { padding: 0; }
+.sky.apart h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
+.sky > svg.apart { inset: auto 0 calc(var(--edge) * .62); margin-inline: auto; inline-size: min(24.375rem, 100%); block-size: auto; overflow: visible; pointer-events: none; }
+.apart .far { opacity: .62; } .apart .link { stroke-width: 6; stroke-dasharray: 11 9; } .apart .link.thin { stroke-width: 3.5; stroke-dasharray: none; }
+.apart .thread { fill: none; stroke: var(--found); stroke-width: 3.5; stroke-linecap: round; }
+.apart .end, .apart .eye { fill: var(--found); } .apart .eye { opacity: .5; } .apart .shine { stroke-width: 6; }
+@media (min-width: 52rem) {
+  .sky.apart { padding-block-end: calc(var(--edge) + 9rem); }
+  .sky > svg.apart { inset-inline: auto max(0px, (100% - 52rem) / 2); }
+}
 @media (prefers-reduced-motion: no-preference) {
   .gather.moves .lens { animation: gather-lens 1.7s backwards; }
   .gather.moves .found circle { animation: gather-star 1s cubic-bezier(.5, 0, .2, 1) backwards; }
@@ -85,6 +99,8 @@ main:has(> .first) { padding: 0; }
   .gather.moves .found :nth-child(10) { --from: -75.1px, -19.7px; animation-delay: 1.10s; animation-duration: 0.78s; }
   .look .lens { animation: look-lens 3.6s cubic-bezier(.45, 0, .3, 1) .2s backwards; }
   .look .eye { animation: look-eye 3.6s cubic-bezier(.45, 0, .3, 1) .2s backwards; }
+  .apart .from-lens { animation: reach-right 3.4s cubic-bezier(.45, 0, .3, 1) .4s 2; }
+  .apart .from-cloud { animation: reach-left 3.4s cubic-bezier(.45, 0, .3, 1) .4s 2; }
   /* Twelve rounds take almost a minute. After a minute, app.js takes the outlines away. */
   .outlines > div { animation: seek 4.8s cubic-bezier(.45, 0, .3, 1) 12; }
   .outlines i { animation: seen 4.8s 12; } .outlines li:nth-child(2) i { animation-delay: 1.35s; } .outlines li:nth-child(3) i { animation-delay: 2.7s; }
@@ -107,6 +123,8 @@ main:has(> .first) { padding: 0; }
   30% { transform: translate(-20px, -6px); }
   70% { transform: translate(20px, -4px); }
 }
+@keyframes reach-right { 34%, 42% { transform: translate(11px, -8px); } 70% { transform: none; } }
+@keyframes reach-left { 34%, 42% { transform: translate(-11px, 8px); } 70% { transform: none; } }
 h1 { margin-block: 0 var(--gc-space-5); font-size: var(--gc-type-title); line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
 form.search { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gc-space-3); }
 .box { display: flex; gap: var(--gc-space-2); padding: var(--gc-space-1); background: var(--gc-surface); border: 1px solid var(--gc-outline); border-radius: var(--gc-radius-lg); }

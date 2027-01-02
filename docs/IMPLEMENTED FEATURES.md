@@ -4,9 +4,9 @@
 | --- | --- |
 | Authority | GoreeCloud founder |
 | Status | Active development candidate; not released |
-| Internal document revision | rev.23 |
+| Internal document revision | rev.24 |
 | External document version | 1.0.0 (internal documentation edition) |
-| Last edited | 2027-01-02T08:20:00+00:00 |
+| Last edited | 2027-01-02T08:58:59+00:00 |
 | Format | UTF-8 Markdown |
 
 Each item is verified by automated tests on synthetic data. Nothing here is released. The founder uses development versions.
@@ -31,7 +31,7 @@ Each item is verified by automated tests on synthetic data. Nothing here is rele
 | Web page | Search and saved pages in any browser, light and dark. Works with scripts turned off. Needs a web server in front that checks the sign-in; own list of people and collections. |
 | Web page in a container | Docker Compose, without privileges or ports. CI builds the image and checks that the page answers. |
 | Sign-in page of its own | Icon, artwork and one button, light and dark. People who are signed in skip it. |
-| Animations of its own | The lens gathers stars above the first list of results, and looks around when nothing is found. Made with styles, plays once when the page opens, holds nothing back, and stands still for people who want less movement. Looked at in Chromium only. |
+| Animations of its own | The lens gathers stars above the first list of results, and looks around when nothing is found. Without a connection, a broken thread tries to join. Made with styles, plays when the page opens and then rests, holds nothing back, and stands still for people who want less movement. Looked at in Chromium only. |
 | Outlines while Search looks | The shape of the results, with the lens of Search going over them, until they come. A quick answer shows none. Without scripts, the browser shows that it waits. Tested in Chromium on Linux with invented data; phones and the live server are not tested. |
 | Installable, with an offline page | Opens in a window of its own. Without a connection, a page of Search keeps the words of a search. Tested in Chrome 159 and Firefox 153 on Linux with invented data, including a withdrawal; updates and an incomplete version in Chrome only. Safari, phones and a real installation are not tested. |
 | Searches from other apps | `/search?q=WORDS` and a description for browsers. |
